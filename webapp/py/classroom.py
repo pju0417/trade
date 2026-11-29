@@ -784,6 +784,20 @@ class Session:
         p = self.g.operating_policy
         return {'fuel': list(p.fuel_rounds), 'ore': list(p.ore_rounds)}
 
+    def settlement_plan(self):
+        """정산 달력(읽기만): 1~9라운드 끝 정산에 필요한 물건. 식량·전자제품은 라운드마다, 연료·광물은 정해진 라운드만.
+        settlement_preview와 같은 계산(food_need, pop, operating_policy)을 미래 라운드에 적용한 것."""
+        g, p = self.g, self.g.operating_policy
+        plan = []
+        for r in range(1, 10):
+            rows = [{'good': f, 'label': GOOD_KO[f], 'need': g.food_need(r), 'kind': 'food'} for f in FOOD]
+            rows.append({'good': 'electronics', 'label': GOOD_KO['electronics'], 'need': math.ceil(g.pop(r) / 2), 'kind': 'life'})
+            for h, rounds in (('fuel', p.fuel_rounds), ('ore', p.ore_rounds)):
+                if r in rounds:
+                    rows.append({'good': h, 'label': GOOD_KO[h], 'need': 1, 'kind': 'operating'})
+            plan.append({'round': r, 'rows': rows})
+        return plan
+
     def settlement_preview(self, c):
         """What this round's settlement will need, from free (unlisted) stock."""
         g = self.g
@@ -844,6 +858,7 @@ class Session:
                 'quotes': {k: {gen: g.quote(k, gen) for gen in ((1, 2, 3) if k in DURABLES else (1,))} for k in GOODS},
                 'population': g.pop(), 'food_need': g.food_need(),
                 'operating_schedule': self._operating_schedule(),
+                'settlement_plan': self.settlement_plan(),
                 'market': [self._order_view(o) for o in sorted(g.orders.values(), key=lambda o: (o.good, o.gen, o.price, o.oid))],
                 # for the world map: every country's industries and all trades of this round
                 'profiles': {n: {'main': c.main, 'expand': c.expand, 'focus': c.focus, 'levels': dict(c.levels),

@@ -58,6 +58,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `market` | 모든 판매 목록 `[{oid, seller, seller_label, seller_is_student, good, label, gen, qty, price, reference}]` |
 | `settlement` | 이번 라운드 정산에 필요한 것 `{settled, rows:[{good, label, purpose, need, have, short}]}` |
 | `operating_schedule` | `{fuel:[3,6,9], ore:[4,8]}` |
+| `settlement_plan` | 정산 달력(읽기만) `[{round, rows:[{good, label, need, kind}]}]` 1~9라운드. `kind` = `food`(밀·바나나, 1→5R 2→8R 3개) · `life`(전자제품, 없어지지 않음) · `operating`(연료·광물 1개). `settlement_preview`와 같은 계산 |
 | `invest_options` | `[{good, label, level, next_level, new_industry, main, cost, ore, machine_gen, ok, reasons:[...]}]` |
 | `offers` | 나와 관련된 제안 `[{id, round, from, to, kind, give, get, cash, status, note}]` |
 | `transactions_this_round` | `[{channel, legs:[{seller, buyer, good, label, gen, qty}], cash:{payer, payee, amount}}]` |

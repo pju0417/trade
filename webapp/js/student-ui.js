@@ -137,7 +137,7 @@ async function ensureWorld() {
   try {
     const { createWorld } = await import('./world-engine.js');
     world = await createWorld($('#world'), {
-      panel: false, political: false, theme: 'game', card: false, me: S.country, natBar: !matchMedia('(max-width: 700px)').matches,
+      panel: false, political: false, theme: 'game', card: false, me: S.country, flagBase: new URL('../assets/flags/', import.meta.url).href, natBar: !matchMedia('(max-width: 700px)').matches,
       onSelect: (key) => { if (key && key !== S?.country) openNation(key); },
     });
     world.update(S);
@@ -181,6 +181,7 @@ function drawTop() {
   render($('#hud-top'), `
     <div class="hud-stock"><div class="res money" title="돈">${uiIcon('coin', 'coin')}<b>${S.cash}<small class="unit">G</small></b></div>${res}</div>
     <div class="res turn"><strong>${esc(S.label)} · ${esc(phase)}</strong><span id="clock">${S.room?.paused ? '잠시 멈춤' : ''}</span></div>
+    ${settleChip()}
     ${S.event ? `<div class="res event-chip" title="${esc(S.event.text)}">${goodIcon(S.event.good)}<span><small>이번 라운드 사건</small><b>${esc(S.event.title)}</b></span></div>` : ''}`, drafts);
   updateClock();
 }
@@ -403,6 +404,73 @@ function investWindow() {
     ${S.phase === 'invest' ? `<h3>주력 산업</h3>${focus}` : ''}`];
 }
 
+// ---------------------------------------------------------------- 정산 달력·나라 소개
+// 정산 = 라운드가 끝날 때 창고에서 필요한 물건을 쓰는 것(state.settlement_plan: 1~9라운드에 필요한 개수)
+const CAL_GOODS = ['wheat', 'banana', 'electronics', 'fuel', 'ore'];
+const GOOD_STORY = {
+  banana: '햇볕이 뜨거운 따뜻한 나라라 바나나 농장이 많아요.', wheat: '넓은 들판에서 밀을 많이 길러요.',
+  fuel: '땅속에 석유가 많아 연료를 만들어요.', ore: '산과 광산이 많아 광물을 캐요.',
+  machine: '공장이 많아 기계를 잘 만들어요.', electronics: '기술이 뛰어나 전자제품을 만들어요.',
+};
+const needIn = (r, good) => ((S.settlement_plan || []).find((x) => x.round === r)?.rows.find((x) => x.good === good) || {}).need || 0;
+// 이번 라운드 정산이 끝났으면(투자 단계) 다음 라운드부터 본다
+const planFrom = () => (S.phase === 'invest' || S.settlement?.settled ? S.round + 1 : S.round);
+// 다가오는 정산 마감: 연료·광물은 다음에 쓰는 라운드, 식량은 늘어나는 라운드
+function deadlines() {
+  if (!S.settlement_plan || S.phase === 'finished') return [];
+  const from = planFrom(), out = [];
+  for (const g of ['fuel', 'ore']) {
+    for (let r = from; r <= 9; r++) { const n = needIn(r, g); if (n) { out.push({ round: r, good: g, need: n, have: stockOf(g).free }); break; } }
+  }
+  for (let r = Math.max(from, 2); r <= 9; r++) if (needIn(r, 'wheat') > needIn(r - 1, 'wheat')) { out.push({ round: r, food: true, need: needIn(r, 'wheat') }); break; }
+  return out.sort((a, b) => a.round - b.round);
+}
+function deadlineText(x) {
+  return x.food ? `${x.round}라운드부터 밀·바나나가 ${x.need}개씩 필요해요`
+    : `${x.round}라운드 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요 (지금 창고 ${x.have}개)`;
+}
+function deadlineList() {
+  const d = deadlines();
+  return d.length ? `<ul class="deadlines">${d.map((x) => `<li class="${x.food ? '' : x.have >= x.need ? 'ok' : 'short'}">${x.food ? icon('wheat') + icon('banana') : icon(x.good)}<span class="dl-text">${esc(deadlineText(x))}</span>${x.food ? '' : `<em>${x.have >= x.need ? '준비됨' : `${x.need - x.have}개 더`}</em>`}</li>`).join('')}</ul>` : '';
+}
+function calendarHtml() {
+  const plan = S.settlement_plan || []; if (!plan.length) return '';
+  const cur = S.phase === 'finished' ? 10 : S.round;
+  const cls = (r) => (r === cur ? 'now' : r < cur ? 'past' : '');
+  const head = plan.map((p) => `<th class="${cls(p.round)}">${p.round}R</th>`).join('');
+  const rows = CAL_GOODS.map((g) => `<tr><th>${icon(g)}<span>${esc(label(g))}</span></th>${plan.map((p) => { const n = needIn(p.round, g); return `<td class="${cls(p.round)}${n && (g === 'fuel' || g === 'ore') ? ' op' : ''}">${n || ''}</td>`; }).join('')}<td class="have">${stockOf(g).free}</td></tr>`).join('');
+  return `<div class="cal-wrap"><table class="settle-cal"><thead><tr><th>라운드</th>${head}<th class="have">창고</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="win-note">숫자는 그 라운드가 끝날 때 정산에 필요한 개수예요. 밀·바나나·연료·광물은 쓰면 없어지고, 전자제품은 가지고만 있으면 돼요. 판매 중인 물건은 정산에 쓸 수 없어요.</p>`;
+}
+// HUD: 다음 정산 준비(연료·광물 마감)
+function settleChip() {
+  const d = deadlines().filter((x) => !x.food).slice(0, 2);
+  if (!d.length) return '';
+  const tip = d.map(deadlineText).join(' / ');
+  return `<button class="res settle-chip" data-act="win" data-win="goals" title="${esc(tip)}" aria-label="정산 준비: ${esc(tip)}"><small>정산 준비</small>
+    ${d.map((x) => `<span class="sc-line ${x.have >= x.need ? 'ok' : 'short'}">${icon(x.good)}<b>${x.round}R까지 ${x.need}개</b><i>${x.have >= x.need ? '준비됨' : `지금 ${x.have}개`}</i></span>`).join('')}</button>`;
+}
+const introKey = () => `trade-intro:${S.room?.code || 'solo'}:${S.country}`;
+function introSeen() { try { return localStorage.getItem(introKey()) === '1'; } catch (e) { return false; } }
+function markIntro() { try { localStorage.setItem(introKey(), '1'); } catch (e) { /* private mode */ } }
+function introWindow() {
+  const made = Object.entries(S.levels).filter(([, lv]) => lv > 0).map(([g]) => g);
+  const buy = CAL_GOODS.filter((g) => !made.includes(g));
+  const target = S.progress?.export_target;
+  return [`${S.label}에 온 걸 환영해요`, `
+    <p class="intro-lead">${esc(GOOD_STORY[S.main] || '')} 이제 여러분이 ${esc(S.label)}를 이끌어요.</p>
+    <div class="intro-grid">
+      <div class="intro-box main"><small>대표 산업(처음 주력 산업)</small><b>${icon(S.main)} ${esc(label(S.main))} <span class="lv">Lv.${S.levels[S.main] || 0}</span></b>
+        <p>우리 나라가 가장 잘 만드는 물건이에요. 다른 나라에 팔아 수출 목표를 채워요. 이 산업을 한 번 이상 키우면 산업 점수 만점이에요.</p></div>
+      <div class="intro-box"><small>우리가 만드는 물건</small><b>${made.map((g) => `${icon(g)} ${esc(label(g))} <span class="lv">Lv.${S.levels[g]}</span>`).join('<br>')}</b></div>
+      <div class="intro-box need"><small>다른 나라에서 구해야 하는 물건</small><b>${buy.map((g) => `${icon(g)} ${esc(label(g))}`).join('<br>') || '없어요'}</b>
+        <p>정산에 필요한데 우리가 만들지 않는 물건이에요.</p></div>
+      ${target ? `<div class="intro-box"><small>수출 목표</small><b>${target}G</b><p>다른 나라가 실제로 쓴 우리 물건의 값을 모아요.</p></div>` : ''}
+    </div>
+    <h3>정산 달력</h3>${deadlineList()}${calendarHtml()}
+    <p class="intro-go"><button class="btn" data-act="win" data-win="market">시장으로 가기</button></p>`];
+}
+
 function goalsWindow() {
   const p = S.progress;
   const pct = p.export_target > 0 ? Math.min(100, p.export_value / p.export_target * 100) : 0;
@@ -416,7 +484,8 @@ function goalsWindow() {
     <div class="stat"><span>급히 산 자원 비용</span><b>${p.emergency_paid}G</b></div>
     <h3>배지</h3>${fun ? fun.badgesHtml() : ''}
     <h3>이번 라운드 정산</h3><table><thead><tr><th>물건</th><th>쓰임</th><th>필요</th><th>창고</th><th>상태</th></tr></thead><tbody>${st}</tbody></table>
-    <p class="win-note">판매 중인 물건은 정산에 쓸 수 없어요. 연료는 ${S.operating_schedule.fuel.join('·')}라운드, 광물은 ${S.operating_schedule.ore.join('·')}라운드에 써요.</p>`];
+    <h3>다가오는 정산</h3>${deadlineList()}${calendarHtml()}
+    <p><button class="btn ghost" data-act="win" data-win="intro">우리 나라 소개 다시 보기</button></p>`];
 }
 
 function logWindow() {
@@ -431,6 +500,7 @@ function nationWindow() {
   const levels = Object.entries(p.levels || {}).filter(([, lv]) => lv > 0).map(([g, lv]) => `${icon(g)} ${esc(label(g))} Lv.${lv}`).join(' · ');
   const canTrade = trading() && S.countries.includes(key);
   return [gname(key), `<p>${p.student ? '학생이 운영해요' : 'AI가 운영해요'}${p.evaluated === false ? ' · AI 전용 나라' : ''}</p>
+    ${GOOD_STORY[p.main] ? `<p class="intro-lead">${esc(GOOD_STORY[p.main])}</p>` : ''}
     <p>대표 산업 <b>${esc(label(p.main) || '-')}</b> · 주력 <b>${esc(label(p.focus) || '-')}</b></p><p>${levels}</p>
     <h3>시장에 내놓은 물건</h3><ul class="rows">${listings.map((o) => `<li class="row">${icon(o.good)}<div class="name"><b>${esc(o.label)}${genTxt(o.good, o.gen)}</b><small>${o.qty}개</small></div>
       <div class="price">${o.price}G<small>기준 ${o.reference}G</small></div>${trading() ? buyCtl(o) : ''}</li>`).join('') || '<li class="row">지금 내놓은 물건이 없어요.</li>'}</ul>
@@ -444,13 +514,13 @@ function resultWindow() {
     ${Object.entries(PARTS).map(([k, t]) => `<div class="stat"><span>${t}</span><b>${fmt(r.parts[k])}점</b></div>`).join('')}`];
 }
 
-const WINDOWS = { market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, log: logWindow, nation: nationWindow, result: resultWindow };
+const WINDOWS = { intro: introWindow, market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, log: logWindow, nation: nationWindow, result: resultWindow };
 function drawWindow() {
   const el = $('#window');
   if (!win || !S || !WINDOWS[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); return; }
   const [title, body] = WINDOWS[win]();
   el.hidden = false; el.className = `hud-window win-${win}`;
-  const emblem = win === 'nation' ? countryFlag(nationKey) : uiIcon(win);
+  const emblem = win === 'nation' ? countryFlag(nationKey) : win === 'intro' ? countryFlag(S.country) : uiIcon(win);
   render(el, `<header class="win-head"><span class="win-emblem">${emblem}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">×</button></header>
     <div class="win-body">${lastMsg ? `<p class="win-note" role="status">${esc(lastMsg)}</p>` : ''}${body}</div>`, drafts);
   syncOfferForm();
@@ -483,6 +553,8 @@ function onPhase() {
   else if (S.phase === 'trading') { marketTab = 'buy'; win = 'market'; }
   else if (S.phase === 'invest') win = 'invest';
   else if (S.phase === 'finished') win = 'result';
+  // 처음 시작: 우리 나라 소개(대표 산업·필요한 물건·정산 달력)를 한 번 보여 준다
+  if (S.round === 1 && S.phase === 'listing' && S.is_student && !introSeen()) { win = 'intro'; markIntro(); }
   const [ico, title, text] = PHASE_START[S.phase] || [];
   if (title && !(first && S.phase === 'finished')) pushToast({ icon: ico, title: `${S.round}라운드 · ${title}`, text, ms: 5000, kind: 'ok' });
 }

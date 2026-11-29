@@ -1586,6 +1586,9 @@ function createWorldMap(container, THREE, opts) {
     home: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'
   };
   function svgI(name, px, color, sw) { return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '" fill="none" stroke="' + (color || 'currentColor') + '" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex:none;">' + GPATH[name] + '</svg>'; }
+  // 나라 국기(opts.flagBase = 국기 그림 폴더 URL, 파일 이름은 나라 키 소문자.png). 없으면 대표 물건 아이콘
+  var FLAG_BASE = opts.flagBase || '';
+  function flagHtml(n, h) { h = h || 14; return FLAG_BASE ? '<img src="' + esc(FLAG_BASE + n.key.toLowerCase() + '.png') + '" alt="" width="' + Math.round(h * 1.5) + '" height="' + h + '" style="vertical-align:-2px;flex:none;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,0.35);">' : gi(n.good); }
   function gi(g, px) { return GAME ? svgI(g, px || 14, GOODS[g].color, 2.2) : GOODS[g].icon; } // 물건 아이콘
   var ui = el('div', 'position:absolute;inset:0;pointer-events:none;font-family:' + FONT + ';color:#1f2933;'); container.appendChild(ui);
   var labelLayer = el('div', 'position:absolute;inset:0;pointer-events:none;overflow:hidden;'); ui.appendChild(labelLayer);
@@ -1618,13 +1621,13 @@ function createWorldMap(container, THREE, opts) {
         l.el.style.minWidth = '104px'; l.el.style.padding = '6px 9px 6px 8px'; l.el.style.borderRadius = '5px'; l.el.style.textAlign = 'left'; l.el.style.boxShadow = '0 3px 12px rgba(7,28,40,0.35)';
         l.el.style.background = isMe ? 'linear-gradient(115deg,rgba(56,92,67,0.94),rgba(33,62,53,0.94))' : 'linear-gradient(115deg,rgba(242,229,188,0.93),rgba(215,199,154,0.93))';
         l.el.style.border = isMe ? '2px solid #efd08b' : '1px solid rgba(147,167,135,0.8)'; l.el.style.color = isMe ? '#fff1c6' : '#1f2a24';
-        l.el.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-weight:800;font-size:14px;">' + esc(names[n.key] || n.ko) + '</span><span style="font-size:10px;font-weight:600;opacity:0.75;">' + kind + '</span></div><div style="font-size:12px;font-weight:600;margin-top:2px;">' + (GOODS[main] ? gi(main) + ' ' + GOODS[main].ko : '') + (lv ? ' <b>Lv.' + lv + '</b>' : '') + '</div>';
+        l.el.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:5px;">' + (FLAG_BASE ? flagHtml(n, 13) : '') + esc(names[n.key] || n.ko) + '</span><span style="font-size:10px;font-weight:600;opacity:0.75;">' + kind + '</span></div><div style="font-size:12px;font-weight:600;margin-top:2px;">' + (GOODS[main] ? gi(main) + ' ' + GOODS[main].ko : '') + (lv ? ' <b>Lv.' + lv + '</b>' : '') + '</div>';
         return;
       }
       var badge = isMe ? '<span style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#2f6fd6;color:#ffffff;font-size:10px;vertical-align:2px;">우리 나라</span>' : stu ? '<span style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#1f2933;color:#ffffff;font-size:10px;vertical-align:2px;">학생</span>' : '';
       l.el.innerHTML = '<div style="font-weight:800;font-size:14px;letter-spacing:0.5px;color:#1d2731;text-shadow:0 0 3px #ffffff,0 0 3px #ffffff,0 0 2px #ffffff;">' + esc(names[n.key] || n.ko) + badge + '</div><div style="font-size:11px;font-weight:700;color:#3a4652;text-shadow:0 0 3px #ffffff,0 0 3px #ffffff;">' + levelsLine(n) + '</div>';
     });
-    portLabels.forEach(function (l) { var n = l.p.n; l.el.innerHTML = gi(n.good) + ' ' + esc(names[n.key] || n.ko) + ' 항구'; });
+    portLabels.forEach(function (l) { var n = l.p.n; l.el.innerHTML = flagHtml(n, 12) + ' ' + esc(names[n.key] || n.ko) + ' 항구'; });
     capLabels.forEach(function (l) { l.el.innerHTML = (GAME ? svgI('capital', 13, '#5b4a2f') : '🏛️') + ' ' + esc(names[l.s.n.key] || l.s.n.ko) + ' 수도'; });
   }
   var hasPanel = opts.panel !== false;
@@ -1654,7 +1657,7 @@ function createWorldMap(container, THREE, opts) {
 
   var natBar = el('div', 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);display:flex;gap:6px;overflow-x:auto;padding:6px;border-radius:' + (GAME ? 10 : 14) + 'px;pointer-events:auto;' + TH.panel + (opts.nationBar === false ? 'display:none;' : ''));
   var natBtns = NATIONS.map(function (n) { var b = el('button', 'flex:none;border:none;border-radius:' + (GAME ? 6 : 10) + 'px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit;display:flex;align-items:center;gap:5px;' + TH.chip + 'border-bottom:4px solid ' + n.color + ';'); b.addEventListener('click', function () { flyToNation(n.key); }); natBar.appendChild(b); return b; });
-  function refreshNatBar() { natBtns.forEach(function (b, i) { var n = NATIONS[i]; b.innerHTML = gi(n.good) + ' ' + esc(names[n.key] || n.ko) + (me === n.key ? (GAME ? '' : ' ★') : ''); if (GAME) b.style.outline = me === n.key ? '2px solid #e9c46a' : 'none'; }); }
+  function refreshNatBar() { natBtns.forEach(function (b, i) { var n = NATIONS[i]; b.innerHTML = flagHtml(n, 13) + ' ' + esc(names[n.key] || n.ko) + (me === n.key ? (GAME ? '' : ' ★') : ''); if (GAME) b.style.outline = me === n.key ? '2px solid #e9c46a' : 'none'; }); }
   if (opts.natBar === false) natBar.style.display = 'none'; // 게임 화면이 좁을 때 아래쪽 나라 버튼 줄을 숨긴다
   ui.appendChild(natBar);
 
@@ -1672,7 +1675,7 @@ function createWorldMap(container, THREE, opts) {
     var n = NATIONS[i], prof = profiles[n.key] || {}; terrU.uSel.value = i;
     var lv = prof.levels || {}, rows = GOOD_KEYS.filter(function (g) { return lv[g] > 0; }).map(function (g) { return '<div style="display:flex;justify-content:space-between;gap:10px;"><span>' + gi(g) + ' ' + GOODS[g].ko + (g === prof.main || (!prof.main && g === n.good) ? ' <b style="color:' + TH.main + ';">대표</b>' : '') + (g === prof.focus ? ' <b style="color:' + TH.focus + ';">주력</b>' : '') + '</span><span style="font-weight:800;">Lv' + lv[g] + '</span></div>'; }).join('');
     var sold = 0, bought = 0; routes.forEach(function (r) { if (r.info.s === n.key) sold += r.info.qty; if (r.info.b === n.key) bought += r.info.qty; });
-    card.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;"><div><div style="font-weight:800;font-size:16px;color:' + TH.title + ';"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + n.color + ';margin-right:6px;"></span>' + esc(names[n.key] || n.ko) + '</div><div style="color:' + TH.muted + ';font-size:11px;">대표 산업 ' + gi(prof.main || n.good) + ' ' + GOODS[prof.main || n.good].ko + (me === n.key ? ' · 우리 나라' : prof.student ? ' · 학생' : prof.evaluated === false ? ' · AI 전용' : ' · AI') + '</div></div><button data-x style="border:none;color:' + TH.text + ';background:' + TH.soft + ';border-radius:8px;width:26px;height:26px;cursor:pointer;font-size:14px;color:#4a5866;">✕</button></div>' +
+    card.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;"><div><div style="font-weight:800;font-size:16px;color:' + TH.title + ';">' + (FLAG_BASE ? flagHtml(n, 15) + ' ' : '<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + n.color + ';margin-right:6px;"></span>') + esc(names[n.key] || n.ko) + '</div><div style="color:' + TH.muted + ';font-size:11px;">대표 산업 ' + gi(prof.main || n.good) + ' ' + GOODS[prof.main || n.good].ko + (me === n.key ? ' · 우리 나라' : prof.student ? ' · 학생' : prof.evaluated === false ? ' · AI 전용' : ' · AI') + '</div></div><button data-x style="border:none;color:' + TH.text + ';background:' + TH.soft + ';border-radius:8px;width:26px;height:26px;cursor:pointer;font-size:14px;color:#4a5866;">✕</button></div>' +
       (rows ? '<div style="margin-top:8px;display:flex;flex-direction:column;gap:2px;">' + rows + '</div>' : '') +
       '<div style="margin-top:8px;color:' + TH.body + ';">이번 라운드: 판 물건 <b>' + sold + '</b>개 · 산 물건 <b>' + bought + '</b>개</div>' +
       '<button data-go style="margin-top:10px;width:100%;border:none;background:' + TH.accent + ';color:' + TH.accentText + ';border-radius:' + (GAME ? 7 : 10) + 'px;padding:8px 0;font-weight:700;font-size:12px;cursor:pointer;font-family:inherit;">항구로 가기</button>';

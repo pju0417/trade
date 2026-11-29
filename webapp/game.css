@@ -446,3 +446,45 @@
 .board-note span .resource-icon { width: 18px; height: 18px; color: #8a5a1f; }
 .board-note small { color: #7a5a3a; font-size: .75rem; }
 .board-tip { margin: -4px 0 8px; font-size: .8rem; color: #f0dcb4; }
+
+/* 정산 준비(HUD) · 정산 달력 · 나라 소개 */
+.game .res.settle-chip { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; border: 0; background: rgba(233, 196, 106, .08); color: var(--hud-text); font: inherit; cursor: pointer; text-align: left; box-shadow: inset 1px 0 0 rgba(217, 184, 106, .16); }
+.game .res.settle-chip:hover { background: rgba(233, 196, 106, .18); }
+.settle-chip small { font-size: .62rem; color: var(--hud-muted); }
+.settle-chip .sc-line { display: flex; align-items: center; gap: 4px; font-size: .8rem; line-height: 1.15; }
+.settle-chip .sc-line .resource-icon { width: 16px; height: 16px; }
+.settle-chip .sc-line b { font-family: var(--game-font); font-weight: 400; }
+.settle-chip .sc-line i { font-style: normal; font-size: .7rem; padding: 0 5px; border-radius: 7px; }
+.settle-chip .sc-line.ok i { color: #12301a; background: var(--hud-good); }
+.settle-chip .sc-line.short i { color: #fff; background: var(--hud-bad); }
+.deadlines { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.deadlines li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .25); }
+.deadlines li .dl-text { flex: 1; }
+.deadlines li .resource-icon { width: 22px; height: 22px; }
+.deadlines li em { font-style: normal; font-family: var(--game-font); font-size: .82rem; padding: 1px 8px; border-radius: 9px; }
+.deadlines li.ok em { color: #12301a; background: var(--hud-good); }
+.deadlines li.short { box-shadow: inset 0 0 0 1px rgba(231, 111, 81, .6); }
+.deadlines li.short em { color: #fff; background: var(--hud-bad); }
+.cal-wrap { overflow-x: auto; }
+.game .settle-cal { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.game .settle-cal th, .game .settle-cal td { padding: 4px 3px; text-align: center; border-bottom: 1px solid rgba(217, 184, 106, .15); }
+.game .settle-cal tbody th { text-align: left; white-space: nowrap; font-weight: 400; display: flex; align-items: center; gap: 4px; }
+.game .settle-cal .resource-icon { width: 18px; height: 18px; }
+.game .settle-cal thead th { color: var(--hud-muted); font-weight: 400; font-size: .75rem; }
+.game .settle-cal .past { opacity: .35; }
+.game .settle-cal .now { background: rgba(233, 196, 106, .18); color: var(--hud-gold); font-weight: 700; }
+.game .settle-cal td.op { color: #ffd38a; font-family: var(--game-font); font-size: 1rem; }
+.game .settle-cal .have { color: var(--hud-gold); border-left: 1px solid rgba(217, 184, 106, .35); }
+.win-intro .win-emblem:has(.country-flag) { border-radius: 0; background: none; box-shadow: none; }
+.win-intro .win-emblem .country-flag { width: 36px; height: 24px; }
+.intro-lead { font-size: 1rem; line-height: 1.5; }
+.intro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 4px; }
+.intro-box { padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .3); }
+.intro-box.main { background: rgba(233, 196, 106, .14); box-shadow: inset 0 0 0 2px rgba(233, 196, 106, .6); }
+.intro-box small { display: block; color: var(--hud-muted); font-size: .74rem; margin-bottom: 3px; }
+.intro-box b { font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; line-height: 1.5; }
+.intro-box b .resource-icon { width: 20px; height: 20px; vertical-align: -4px; }
+.intro-box .lv { color: var(--hud-gold); font-size: .85rem; }
+.intro-box p { margin: 4px 0 0; font-size: .8rem; color: var(--hud-muted); line-height: 1.4; }
+.intro-go { margin-top: 12px; text-align: right; }
+@media (max-width: 700px) { .hud-top .res.settle-chip { padding: 4px 8px; border-top: 1px solid rgba(217, 184, 106, .2); } }
