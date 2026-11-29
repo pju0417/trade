@@ -95,7 +95,7 @@ await countOnline(serverList()[0])             // 지금 접속 인원(연결을
 const engine = new EngineClient(); await engine.init();          // Pyodide + 엔진 (처음 몇 초)
 const cls = new ClassHost({ engine, server: await openServer('1'), storage: browserStorage, onChange: (summary) => draw(summary) });
 await cls.create({ students: ['Tropia', 'Oilia', 'Mineria'], rooms: 3,
-                   settings: { mode: 'ready_timer', firstRoundTeacher: true, countdownSec: 5,
+                   settings: { mode: 'ready_timer', firstRoundTeacher: true, countdownSec: 2,
                                timer: { listing: 90, trading: 150, invest: 60 } } });
 // 또는 이어하기: await cls.restore(savedClasses(browserStorage)[0])
 cls.startTicker();                             // 타이머·자동 진행(0.5초마다 확인)

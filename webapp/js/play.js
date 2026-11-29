@@ -23,7 +23,7 @@ const storage = {
     .filter((k) => k && k.startsWith(PREFIX)).map((k) => k.slice(PREFIX.length)),
 };
 // Ready → next phase right away; round 1 is not teacher-led; no phase timer.
-const SETTINGS = { mode: 'ready', firstRoundTeacher: false, countdownSec: 1, timer: { listing: 0, trading: 0, invest: 0 }, advisor: 'normal' };
+const SETTINGS = { mode: 'ready', firstRoundTeacher: false, countdownSec: 0, timer: { listing: 0, trading: 0, invest: 0 }, advisor: 'normal' };
 const ADVISOR = { many: '많이(매 라운드 코치)', normal: '보통(점점 줄어듦)', alerts: '경고만', off: '끔' };
 
 const drafts = { seed: '', advisor: 'normal', events: 'off' };

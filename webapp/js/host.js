@@ -21,7 +21,7 @@ export const ORIGINAL = ['Tropia', 'Grainia', 'Oilia', 'Mechania', 'Mineria', 'T
 export const DEFAULT_SETTINGS = {
   mode: 'ready_timer',
   firstRoundTeacher: true,
-  countdownSec: 5,
+  countdownSec: 2,
   timer: { listing: 90, trading: 150, invest: 60 }, // 라운드당 최대 5분: 2~9라운드가 타이머 끝까지 가도 40분(수업안 53분 안)
   advisor: 'normal', // 학생 화면 '마루 선장' 도움 수준: many | normal | alerts | off (advisor-ui.js)
   events: 'off',     // 세계 사건 카드(RULES_v1 §10): off | random. 수업을 만들 때 정하고 게임 중에는 바뀌지 않는다
@@ -100,7 +100,10 @@ export class RoomHost {
     }
     if (action.type === 'ready') {
       return this._queue(() => this._setReady(country, !!action.ready)).then(async (r) => {
-        remember(r); await this._schedulePublish(); return r;
+        remember(r); await this._schedulePublish();
+        // 기다림 0초: 다음 시계(0.5초)를 기다리지 않고 바로 넘긴다
+        if (this.countdownAt !== null && this.cls.settings.countdownSec === 0) this.tick(this.cls.now());
+        return r;
       });
     }
     if (TEACHER_ONLY.has(action.type)) return Promise.resolve({ ok: false, msg: '선생님만 할 수 있어요.' });
