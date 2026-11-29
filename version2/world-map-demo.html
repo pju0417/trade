@@ -1579,6 +1579,7 @@ function createWorldMap(container, THREE, opts) {
   function gi(g, px) { return GAME ? svgI(g, px || 14, GOODS[g].color, 2.2) : GOODS[g].icon; } // 물건 아이콘
   var ui = el('div', 'position:absolute;inset:0;pointer-events:none;font-family:' + FONT + ';color:#1f2933;'); container.appendChild(ui);
   var labelLayer = el('div', 'position:absolute;inset:0;pointer-events:none;overflow:hidden;'); ui.appendChild(labelLayer);
+  if (opts.labels === false) labelLayer.style.display = 'none'; // 나라·수도·항구 이름표를 숨긴다(첫 화면 배경)
   var nationLabels = NATIONS.map(function (n) {
     var d = el('div', 'position:absolute;left:0;top:0;text-align:center;white-space:nowrap;will-change:transform;cursor:pointer;pointer-events:auto;user-select:none;-webkit-user-select:none;');
     d.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
