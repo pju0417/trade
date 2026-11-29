@@ -24,7 +24,7 @@
 .host-page .back { color: var(--hud-gold); font-family: var(--game-font); }
 .host-page .host-h2 { display: flex; align-items: center; gap: 10px; font-family: var(--game-font); font-weight: 400; font-size: 1.35rem; color: var(--hud-gold); margin: 0 0 .8rem; }
 .host-page .host-h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(217, 184, 106, .5), transparent); }
-.host-page .h2-ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #2f6274, #143444); color: var(--hud-gold); box-shadow: inset 0 0 0 2px #c99a3a, inset 0 0 0 4px rgba(10, 24, 32, .8); }
+.host-page .h2-ico { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #2f6274, #143444); color: var(--hud-gold); box-shadow: inset 0 0 0 2px #c99a3a, inset 0 0 0 4px rgba(10, 24, 32, .8); }
 .host-page .h2-ico .ui-icon { width: 19px; height: 19px; vertical-align: 0; }
 .host-page h3 { font-family: var(--game-font); font-weight: 400; color: var(--hud-gold); }
 .host-page small, .host-page legend { color: var(--hud-muted); }

@@ -35,18 +35,23 @@ const SFX = {
 
 // ---------------------------------------------------------------- badges
 const BADGES = [
-  ['first-export', '첫 수출', '다른 나라에 처음으로 물건을 팔았어요', 'ship'],
-  ['first-import', '첫 수입', '다른 나라 물건을 처음으로 들여왔어요', 'trade'],
-  ['direct', '협상가', '직접 거래를 성사시켰어요', 'mail'],
-  ['barter', '물물교환', '돈 없이 물건끼리 바꿨어요', 'trading'],
-  ['bigseller', '큰손', '한 라운드에 물건을 10개 넘게 팔았어요', 'market'],
-  ['partners5', '세계의 친구', '다섯 나라와 거래했어요', 'nation'],
-  ['industry', '공장 확장', '대표 산업을 키웠어요', 'invest'],
-  ['export50', '수출 반환점', '수출 목표의 절반을 채웠어요', 'goals'],
-  ['export100', '수출 목표 달성', '수출 목표를 다 채웠어요', 'result'],
-  ['thrifty', '알뜰 살림', '4라운드까지 연료·광물을 급히 사지 않았어요', 'coin'],
-  ['happy', '행복한 나라', '국민 만족도가 90을 넘었어요', 'happy'],
+  ['first-export', '첫 수출', '다른 나라에 처음으로 물건을 팔았어요'],
+  ['first-import', '첫 수입', '다른 나라 물건을 처음으로 들여왔어요'],
+  ['direct', '협상가', '직접 거래를 성사시켰어요'],
+  ['barter', '물물교환', '돈 없이 물건끼리 바꿨어요'],
+  ['bigseller', '큰손', '한 라운드에 물건을 10개 넘게 팔았어요'],
+  ['partners5', '세계의 친구', '다섯 나라와 거래했어요'],
+  ['industry', '공장 확장', '대표 산업을 키웠어요'],
+  ['export50', '수출 반환점', '수출 목표의 절반을 채웠어요'],
+  ['export100', '수출 목표 달성', '수출 목표를 다 채웠어요'],
+  ['thrifty', '알뜰 살림', '4라운드까지 연료·광물을 급히 사지 않았어요'],
+  ['happy', '행복한 나라', '국민 만족도가 90을 넘었어요'],
 ];
+
+export function badgeIcon(id) {
+  const src = new URL(`../assets/marks/badge-${id}.png`, import.meta.url);
+  return `<img class="badge-art" src="${src}" width="112" height="112" alt="">`;
+}
 
 function txKey(t) { return JSON.stringify([t.channel, t.legs.map((l) => [l.seller, l.buyer, l.good, l.gen, l.qty]), t.cash]); }
 
@@ -131,14 +136,14 @@ export function createFun({ root, storageKey, toast, onAction }) {
       happy: (S.happiness || []).length > 0 && S.happiness[S.happiness.length - 1] >= 90,
     };
     const fresh = BADGES.filter(([id]) => ok[id] && !earned.has(id));
-    for (const [id, title, text, ico] of fresh) {
+    for (const [id, title, text] of fresh) {
       earned.add(id);
-      if (ready) { toast({ kind: 'ok', icon: ico, title: `배지: ${title}`, text, ms: 5000, badge: true }); play('badge'); }
+      if (ready) { toast({ kind: 'ok', badge: id, title: `배지: ${title}`, text, ms: 5000 }); play('badge'); }
     }
     if (fresh.length) store.set(storageKey + ':badges', JSON.stringify([...earned]));
   }
   function badgesHtml() {
-    return `<div class="fun-badges">${BADGES.map(([id, title, text, ico]) => `<div class="fun-badge ${earned.has(id) ? 'got' : ''}" title="${esc(text)}"><span class="fb-ico">${uiIcon(ico)}</span><b>${esc(title)}</b><small>${earned.has(id) ? esc(text) : '아직'}</small></div>`).join('')}</div>`;
+    return `<div class="fun-badges">${BADGES.map(([id, title, text]) => `<div class="fun-badge ${earned.has(id) ? 'got' : ''}" title="${esc(text)}"><span class="fb-ico">${badgeIcon(id)}</span><b>${esc(title)}</b><small>${earned.has(id) ? esc(text) : '아직'}</small></div>`).join('')}</div>`;
   }
 
   // ---- round start card: summary of round r-1 + newspaper
@@ -216,7 +221,7 @@ export function createFun({ root, storageKey, toast, onAction }) {
     const medal = { A: 'gold', B: 'silver', C: 'bronze' }[r.grade] || 'anchor';
     const confetti = Array.from({ length: 36 }, (_, k) => `<i style="--x:${Math.round(Math.random() * 100)}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--h:${k * 37 % 360}"></i>`).join('');
     show(`<div class="fun-confetti">${confetti}</div>
-      <header class="fun-head"><span class="fun-emblem">${uiIcon('result')}</span><h2>항해를 마쳤어요!</h2><button class="fun-x" data-fun="close" aria-label="닫기">×</button></header>
+      <header class="fun-head"><span class="fun-emblem voyage-mark">${badgeIcon('voyage')}</span><h2>항해를 마쳤어요!</h2><button class="fun-x" data-fun="close" aria-label="닫기">×</button></header>
       <div class="fun-medal medal-${medal}"><span class="medal-grade">${esc(r.grade)}</span></div>
       <p class="fun-score"><b>${r.total.toFixed(1)}</b>점 · ${esc(S.label)}</p>
       <h3>모은 배지 ${earned.size} / ${BADGES.length}</h3>${badgesHtml()}

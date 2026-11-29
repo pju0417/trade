@@ -56,16 +56,16 @@ function setup() {
   render($('#app'), `
     <header class="cover host-cover">
       <a class="back" href="index.html${LOCAL_FLAG ? '?local=1' : ''}">← 첫 화면</a>
-      <div class="cover-title"><span class="host-emblem">${uiIcon('ship')}</span><div><p class="eyebrow">무역 게임 · 선생님</p><h1>수업 준비</h1></div></div>
+      <div class="cover-title"><span class="host-emblem">${uiIcon('control')}</span><div><p class="eyebrow">무역 게임 · 선생님</p><h1>수업 준비</h1></div></div>
       <p role="status">${esc(status)}</p>
     </header>
     <section class="panel">
     ${isLocal ? '<p><b>로컬 시험 모드</b> — 같은 브라우저의 다른 탭에서 학생 화면을 열어 주세요.</p>' : ''}
-    ${h2('nation', '서버')}
+    ${h2('compass', '서버')}
     <div class="card-grid">${servers.map((s) => `<label class="choice good-card"><input type="radio" name="srv" value="${s.id}" ${drafts.server === s.id ? 'checked' : ''}>
       <span><strong>${esc(s.name)}</strong><small>지금 접속 ${typeof counts[s.id] === 'number' ? counts[s.id] + '명' : '확인 중 또는 알 수 없음'} · 정원 ${s.capacity}명</small></span></label>`).join('')}</div>
     <p><button data-act="counts">접속 인원 새로 보기</button></p>
-    </section><section class="panel">${h2('ship', '새 수업')}
+    </section><section class="panel">${h2('control', '새 수업')}
     <p><label>방 개수 <input data-k="rooms" type="number" min="1" max="20" size="3"></label>
        (한 방 = 한 게임. 학생이 많으면 방을 여러 개 만들고, 한 나라를 모둠이 함께 맡을 수 있어요)</p>
     <fieldset><legend>방마다 학생이 맡을 나라</legend><div class="choices">${ORIGINAL.map((n, i) => `<label class="choice nation-choice"><input type="checkbox" class="stu" data-k="stu-${n}" value="${n}" ${i % 2 === 0 ? 'checked' : ''}> ${token(n)}</label>`).join('')}</div></fieldset>
@@ -124,7 +124,7 @@ function dashboard() {
   }).join('');
   const room = S.rooms.find((r) => r.code === selected);
   render($('#app'), `
-    <header class="cover host-cover"><div class="cover-title"><span class="host-emblem">${uiIcon('ship')}</span><div><p class="eyebrow">${esc(srv.name)} · 접속 ${S.server_online}/${srv.capacity}명</p>
+    <header class="cover host-cover"><div class="cover-title"><span class="host-emblem">${uiIcon('control')}</span><div><p class="eyebrow">${esc(srv.name)} · 접속 ${S.server_online}/${srv.capacity}명</p>
       <h1><span class="plaque">수업 ${esc(S.cls)}</span> ${S.paused ? '<span class="tag attention">일시정지</span>' : ''}</h1></div></div>
       <div class="actions primary-actions"><button data-act="advall">${uiIcon('check')} 모든 방 다음 단계</button>
        <button data-act="${S.paused ? 'resume-all' : 'pause'}">${uiIcon(S.paused ? 'trading' : 'pause')} ${S.paused ? '다시 시작' : '모든 방 일시정지'}</button></div>
@@ -149,7 +149,7 @@ function dashboard() {
 }
 
 function pinsHtml() {
-  return `<section class="panel pins">${h2('mail', '접속 정보 (학생에게 알려 주세요)')}<button data-act="print-pins">방별 접속 정보 인쇄</button>
+  return `<section class="panel pins">${h2('log', '접속 정보 (학생에게 알려 주세요)')}<button data-act="print-pins">방별 접속 정보 인쇄</button>
     ${S.rooms.map((r, i) => `<article class="pin-sheet"><h3>${i + 1}번 방 · 방 코드 <b>${esc(r.code)}</b></h3><table><tr><th>나라</th><th>접속 번호</th></tr>
     ${Object.entries(r.tokens).map(([n, p]) => `<tr><td>${token(n)}</td><td><b class="pin">${p}</b></td></tr>`).join('')}</table></article>`).join('')}</section>`;
 }
@@ -168,7 +168,7 @@ function roomHtml(r) {
     <td>${Object.entries(n.levels).map(([g, lv]) => `${t.goods[g]} ${lv}`).join(', ')}</td><td>${t.goods[n.focus]}</td>
     <td>${fmt(n.happy, 0)}</td><td>${n.listed}</td><td>${n.progress ? `${fmt(n.progress.export_value, 0)}/${n.progress.export_target}` : '-'}</td>
     <td>${n.progress ? n.progress.operating_short_days : '-'}</td></tr>`).join('');
-  return `<section class="panel room-detail">${h2('nation', `방 ${esc(r.code)} · 시드 ${t.seed} · 기록된 행동 ${t.log_length}개`)}
+  return `<section class="panel room-detail">${h2('compass', `방 ${esc(r.code)} · 시드 ${t.seed} · 기록된 행동 ${t.log_length}개`)}
     <div id="room-world-map" data-persist="world-map-${esc(r.code)}" class="teacher-world-map"></div>
     <div class="table-scroll"><table><tr><th>나라</th><th>접속 번호</th><th>운영</th><th>접속</th><th>준비</th><th></th><th></th></tr>${pins}</table></div>
     <div class="table-scroll"><table><tr><th>나라</th><th>돈</th><th>산업 레벨</th><th>주력</th><th>만족도</th><th>판매 중</th><th>쓰인 수출/목표</th><th>운영 부족</th></tr>${nations}</table></div>

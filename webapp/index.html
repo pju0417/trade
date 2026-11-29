@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>무역 게임 · 아홉 나라의 바닷길</title>
   <meta name="theme-color" content="#0f2936">
+  <link rel="icon" href="assets/marks/favicon.png" sizes="32x32">
   <link rel="stylesheet" href="trade.css">
   <link rel="stylesheet" href="atlas.css">
   <link rel="stylesheet" href="assets/fonts/jua/jua.css">
@@ -16,20 +17,20 @@
   <div class="title-shade" aria-hidden="true"></div>
   <main class="title-screen">
     <header class="title-logo">
-      <p class="title-kicker">초등학교 6학년 사회 · 세계와 이어지는 우리 나라</p>
+      <img class="title-mark" src="assets/marks/trade.png" alt="" width="88" height="88">
       <h1>무역 게임</h1>
-      <p class="title-ribbon"><span>아홉 나라의 바닷길</span></p>
+      <p class="title-subtitle">아홉 나라의 바닷길</p>
     </header>
     <nav class="title-menu" aria-label="게임 입구">
-      <a class="entry entry-student menu-main" href="student.html"><span class="menu-ico" data-icon="ship"></span><span class="menu-text"><strong>학생으로 입장</strong><small>방 코드와 접속 번호로 우리 나라에 들어가요</small></span></a>
-      <a class="entry entry-host" href="host.html"><span class="menu-ico" data-icon="invest"></span><span class="menu-text"><strong>수업 준비</strong><small>선생님: 방을 만들고 세계의 흐름을 살펴봐요</small></span></a>
-      <a class="entry entry-play" href="play.html?local=1"><span class="menu-ico" data-icon="trading"></span><span class="menu-text"><strong>혼자 해 보기</strong><small>AI 나라들과 미리 한 판 해 봐요</small></span></a>
+      <a class="entry entry-student menu-main" href="student.html"><span class="menu-ico" data-icon="ship"></span><span class="menu-text"><strong>학생으로 입장</strong><small>방 코드와 접속 번호로 입장해요</small></span></a>
+      <a class="entry entry-host" href="host.html"><span class="menu-ico" data-icon="control"></span><span class="menu-text"><strong>수업 준비</strong><small>선생님이 방을 만들고 수업을 진행해요</small></span></a>
+      <a class="entry entry-play" href="play.html?local=1"><span class="menu-ico" data-icon="compass"></span><span class="menu-text"><strong>혼자 해 보기</strong><small>AI 나라들과 미리 한 판 해 봐요</small></span></a>
     </nav>
     <section class="title-servers" aria-label="서버 접속 현황">
       <h2>서버 접속 현황</h2>
       <div id="servers">불러오는 중…</div>
     </section>
-    <footer class="title-foot"><span>나라별 목표를 향해, 서로 필요한 것을 주고받아요.</span><span>9개국 · 9라운드</span></footer>
+    <footer class="title-foot">초등학교 6학년 사회 · 9개국 · 9라운드</footer>
   </main>
   <script type="module" src="js/lobby.js"></script>
 </body>

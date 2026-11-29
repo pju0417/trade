@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>무역 게임 · 혼자 해 보기</title>
+<link rel="icon" href="assets/marks/favicon.png" sizes="32x32">
 <link rel="stylesheet" href="trade.css">
 <link rel="stylesheet" href="atlas.css">
 <meta name="theme-color" content="#132e3d">
@@ -11,7 +12,7 @@
   /* Solo play: the engine runs in this page, the student screens are iframes below the bar. */
   body.play-page { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
   body.play-page > #app:not([hidden]) { overflow-y: auto; }
-  .play-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 6px 12px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; flex: none;
+  .play-bar { display: flex; gap: 8px 12px; align-items: center; padding: 6px 12px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; flex: none;
     background: #132e3d; color: #f3ead2; position: sticky; top: 0; z-index: 10; }
   .play-bar b { color: #fff; }
   .play-bar .grow { flex: 1; }
@@ -23,8 +24,8 @@
   .play-frames iframe { flex: 1; border: 0; width: 100%; height: 100%; }
   .play-frames iframe[hidden] { display: none; }
   .play-world { padding: 0 16px 16px; }
-  /* 접었을 때: 화면 위 가운데에 작은 손잡이만 */
-  .play-handle { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 20; min-height: 0; padding: 1px 12px 3px; font-size: .75rem; border: 0; border-radius: 0 0 8px 8px; background: rgba(19, 46, 61, .9); color: #e9c46a; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); cursor: pointer; }
+  /* 접었을 때: 재고 화면 위에 진행 버튼 한 줄만 표시 */
+  .play-handle { align-self: center; flex: none; min-height: 26px; padding: 2px 14px; font-size: .75rem; border: 0; border-radius: 0 0 8px 8px; background: rgba(19, 46, 61, .9); color: #e9c46a; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); cursor: pointer; }
   .play-handle[hidden] { display: none; }
 </style>
 </head>

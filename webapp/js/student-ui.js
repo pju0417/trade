@@ -12,7 +12,7 @@ import { updateWorldMap, applyMapBackground } from './world-map.js';
 import { goodIcon, uiIcon } from './good-icons.js';
 import { countryColor, countryFlag } from './country-flags.js';
 import { createAdvisor } from './advisor-ui.js';
-import { createFun } from './fun-ui.js';
+import { badgeIcon, createFun } from './fun-ui.js';
 
 applyMapBackground($('#entry-map'));
 
@@ -179,7 +179,7 @@ function drawTop() {
   }).join('');
   const phase = S.phase === 'finished' ? '게임 끝' : `${S.round}라운드 · ${S.phase_label}`;
   render($('#hud-top'), `
-    <div class="res money" title="돈">${uiIcon('coin', 'coin')}<b>${S.cash}<small class="unit">G</small></b></div>${res}
+    <div class="hud-stock"><div class="res money" title="돈">${uiIcon('coin', 'coin')}<b>${S.cash}<small class="unit">G</small></b></div>${res}</div>
     <div class="res turn"><strong>${esc(S.label)} · ${esc(phase)}</strong><span id="clock">${S.room?.paused ? '잠시 멈춤' : ''}</span></div>
     ${S.event ? `<div class="res event-chip" title="${esc(S.event.text)}">${goodIcon(S.event.good)}<span><small>이번 라운드 사건</small><b>${esc(S.event.title)}</b></span></div>` : ''}`, drafts);
   updateClock();
@@ -192,7 +192,7 @@ function drawTurn() {
   // 턴 다이얼: 바깥 고리 = 준비한 나라 수, 가운데 = 지금 단계 그림, 아래 = 누르면 할 일
   const C = 2 * Math.PI * 46, frac = R.need.length ? R.ready.length / R.need.length : 0;
   const ring = `<svg class="turn-ring" viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="46" class="track"/><circle cx="52" cy="52" r="46" class="fill" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/></svg>`;
-  const dial = (cls, attrs, label, sub) => `<button class="turn-dial ${cls}" ${attrs}>${ring}<span class="dial-core">${uiIcon(mine ? 'check' : S.phase)}</span><span class="dial-label">${label}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+  const dial = (cls, attrs, label, sub) => `<button class="turn-dial ${cls}" ${attrs} aria-label="${label}">${ring}<span class="dial-core">${uiIcon(mine ? 'check' : S.phase)}</span><span class="dial-label">${label}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
   const btn = !S.is_student ? dial('waiting', 'disabled', 'AI 운영 중', '')
     : mine ? dial('waiting', 'data-act="ready" data-on="0"', '준비 끝', '누르면 취소')
       : dial('', 'data-act="ready" data-on="1"', '준비 완료', next);
@@ -259,8 +259,8 @@ function persistentToasts() {
 }
 function drawToasts() {
   if (!S) return;
-  const list = [...persistentToasts(), ...toasts];
-  render($('#toasts'), list.map((t) => `<div class="toast ${t.kind || ''}" role="status"><span class="t-ico">${uiIcon(t.icon || 'bell')}</span>
+  const list = [...persistentToasts(), ...toasts.slice().reverse()];
+  render($('#toasts'), list.map((t) => `<div class="toast ${t.kind || ''}" role="status"><span class="t-ico">${t.badge ? badgeIcon(t.badge) : uiIcon(t.icon || 'bell')}</span>
     <div class="t-body"><b>${esc(t.title)}</b>${t.html || esc(t.text || '')}
     ${t.actions ? `<div class="t-actions">${t.actions.map(([txt, a]) => `<button class="btn ${a.endsWith(':0') ? 'ghost' : ''}" data-act="toast" data-do="${esc(a)}">${esc(txt)}</button>`).join('')}</div>` : ''}</div>
     <button class="x" data-act="dismiss" data-sig="${esc(t.sig || '')}" data-id="${t.id || ''}" aria-label="알림 닫기">×</button></div>`).join(''), drafts);
@@ -450,8 +450,8 @@ function drawWindow() {
   if (!win || !S || !WINDOWS[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); return; }
   const [title, body] = WINDOWS[win]();
   el.hidden = false; el.className = `hud-window win-${win}`;
-  const emblem = { market: 'market', trade: 'trade', invest: 'invest', goals: 'goals', log: 'log', result: 'result', nation: 'nation' }[win];
-  render(el, `<header class="win-head"><span class="win-emblem">${win === 'nation' ? countryFlag(nationKey) : uiIcon(emblem)}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">×</button></header>
+  const emblem = win === 'nation' ? countryFlag(nationKey) : uiIcon(win);
+  render(el, `<header class="win-head"><span class="win-emblem">${emblem}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">×</button></header>
     <div class="win-body">${lastMsg ? `<p class="win-note" role="status">${esc(lastMsg)}</p>` : ''}${body}</div>`, drafts);
   syncOfferForm();
 }
