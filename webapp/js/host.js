@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS = {
   mode: 'ready_timer',
   firstRoundTeacher: true,
   countdownSec: 5,
-  timer: { listing: 120, trading: 240, invest: 60 },
+  timer: { listing: 90, trading: 150, invest: 60 }, // 라운드당 최대 5분: 2~9라운드가 타이머 끝까지 가도 40분(수업안 53분 안)
   advisor: 'normal', // 학생 화면 '마루 선장' 도움 수준: many | normal | alerts | off (advisor-ui.js)
   events: 'off',     // 세계 사건 카드(RULES_v1 §10): off | random. 수업을 만들 때 정하고 게임 중에는 바뀌지 않는다
 };
@@ -48,6 +48,8 @@ export class RoomHost {
     this.deadline = null; // ms timestamp, or remaining ms while paused
     this.countdownAt = null;
     this.phaseKey = null;
+    this.stage = 0;          // advances done in this session: a request made before an advance is not applied twice
+    this.savedTiming = null; // timer and ready marks saved before a reload (restored when the same phase comes back)
   }
 
   // ---------------------------------------------------------------- lifecycle
@@ -66,6 +68,7 @@ export class RoomHost {
     this.initialStudents = saved.students;
     this.tokens = saved.tokens;
     for (const [id, r] of saved.done || []) this.done.set(id, r);
+    this.savedTiming = this.cls.storage ? readJSON(this.cls.storage.get(this.timingKey)) : null;
     await this.engine.replay(this.code, saved.seed, saved.students, saved.log, this.events);
     await this._start();
   }
@@ -76,6 +79,7 @@ export class RoomHost {
   }
 
   get storageKey() { return 'trade-room-' + this.code; }
+  get timingKey() { return 'trade-timing-' + this.code; }
 
   // ---------------------------------------------------------------- student and teacher actions
   studentAction({ id, country, token, action }) {
@@ -100,6 +104,7 @@ export class RoomHost {
       });
     }
     if (TEACHER_ONLY.has(action.type)) return Promise.resolve({ ok: false, msg: '선생님만 할 수 있어요.' });
+    if (this.cls.paused) return Promise.resolve({ ok: false, msg: '선생님이 잠시 멈췄어요. 다시 시작하면 할 수 있어요.' });
     return this._queue(() => this.engine.apply(this.code, { ...action, country })).then(async (r) => {
       remember(r); await this._schedulePublish(); return r;
     });
@@ -115,11 +120,13 @@ export class RoomHost {
     }).then(async (r) => { await this._schedulePublish(); return r; });
   }
 
-  advance(reason = 'teacher') {
+  advance(reason = 'teacher', stage = this.stage) {
     return this._queue(async () => {
       if (!this.view || this.view.phase === 'finished') return { ok: false, msg: '게임이 끝났어요.' };
+      // 시간이 끝나 자동으로 넘어간 순간 선생님도 눌렀다면 두 번째 요청은 버린다(거래 단계를 건너뛰지 않게)
+      if (stage !== this.stage) return { ok: false, msg: '이미 다음 단계로 넘어갔어요.' };
       const r = await this.engine.apply(this.code, { type: 'advance' });
-      if (r.ok) this.lastAdvance = { reason, at: this.cls.now() };
+      if (r.ok) { this.stage += 1; this.lastAdvance = { reason, at: this.cls.now() }; }
       return r;
     }).then(async (r) => { await this._schedulePublish(); return r; });
   }
@@ -151,9 +158,23 @@ export class RoomHost {
     this.deadline = null;
     if (!this.view || this.view.phase === 'finished') return;
     const secs = this.cls.settings.timer[this.view.phase];
+    const t = this.savedTiming; this.savedTiming = null;
+    if (t && t.key === key) { // 새로고침 전과 같은 단계: 남은 시간·준비 표시를 이어 간다
+      for (const n of t.ready || []) this.ready.add(n);
+      if (this.mode() === 'ready_timer' && t.left !== null && t.left !== undefined) {
+        this.deadline = this.cls.paused ? t.left : this.cls.now() + t.left;
+        return;
+      }
+    }
     if (this.mode() === 'ready_timer' && secs > 0) {
       this.deadline = this.cls.paused ? secs * 1000 : this.cls.now() + secs * 1000;
     }
+  }
+
+  saveTiming(now = this.cls.now()) {
+    if (!this.cls.storage || !this.phaseKey) return;
+    const left = this.deadline === null ? null : Math.max(0, this.cls.paused ? this.deadline : this.deadline - now);
+    this.cls.storage.set(this.timingKey, JSON.stringify({ key: this.phaseKey, left, ready: [...this.ready] }));
   }
 
   _checkReady() {
@@ -199,7 +220,7 @@ export class RoomHost {
     if (!reason) return null;
     this.countdownAt = null; this.deadline = null;
     this._ticking = true;
-    return this.advance(reason).finally(() => { this._ticking = false; });
+    return this.advance(reason, this.stage).finally(() => { this._ticking = false; });
   }
 
   info(now = this.cls.now()) {
@@ -238,6 +259,7 @@ export class RoomHost {
     const info = this.info();
     await Promise.all(countries.map((n) => this.transport.publish(n, JSON.stringify({ ...v.students[n], room: info }), this.seq)));
     await this._save();
+    this.saveTiming();
     this.cls._changed();
   }
 
@@ -351,6 +373,7 @@ export class ClassHost {
     for (const r of this.rooms.values()) r.freeze(now);
     this.paused = true;
     this._saveMeta();
+    for (const r of this.rooms.values()) r.saveTiming(now);
     return Promise.all([...this.rooms.values()].map((r) => r.republish()));
   }
 
@@ -360,6 +383,7 @@ export class ClassHost {
     for (const r of this.rooms.values()) r.thaw(now);
     this.paused = false;
     this._saveMeta();
+    for (const r of this.rooms.values()) r.saveTiming(now);
     return Promise.all([...this.rooms.values()].map((r) => r.republish()));
   }
 
@@ -372,6 +396,7 @@ export class ClassHost {
   tick() {
     const now = this.now();
     const ps = [];
+    if (now - (this._timingAt || 0) > 2000) { this._timingAt = now; for (const r of this.rooms.values()) r.saveTiming(now); }
     for (const r of this.rooms.values()) { const p = r.tick(now); if (p) ps.push(p); }
     return Promise.all(ps);
   }
@@ -411,13 +436,15 @@ export class ClassHost {
       if (clearServer && r.transport.clear) await r.transport.clear();
       r.transport.close();
       await this.engine.drop(r.code);
-      if (forget && this.storage) this.storage.remove(r.storageKey);
+      if (forget && this.storage) { this.storage.remove(r.storageKey); this.storage.remove(r.timingKey); }
     }
     if (forget && this.storage) this.storage.remove(this.storageKey);
     if (this.leave) this.leave();
     if (this.unwatch) this.unwatch();
   }
 }
+
+function readJSON(text) { try { return text ? JSON.parse(text) : null; } catch (e) { return null; } }
 
 function mergeSettings(s = {}) {
   const d = DEFAULT_SETTINGS;

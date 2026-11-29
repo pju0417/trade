@@ -96,7 +96,7 @@ const engine = new EngineClient(); await engine.init();          // Pyodide + �
 const cls = new ClassHost({ engine, server: await openServer('1'), storage: browserStorage, onChange: (summary) => draw(summary) });
 await cls.create({ students: ['Tropia', 'Oilia', 'Mineria'], rooms: 3,
                    settings: { mode: 'ready_timer', firstRoundTeacher: true, countdownSec: 5,
-                               timer: { listing: 120, trading: 240, invest: 60 } } });
+                               timer: { listing: 90, trading: 150, invest: 60 } } });
 // 또는 이어하기: await cls.restore(savedClasses(browserStorage)[0])
 cls.startTicker();                             // 타이머·자동 진행(0.5초마다 확인)
 await cls.advance('1-K7QPM-2')                 // 이 방 다음 단계

@@ -36,6 +36,7 @@ const dismissed = new Set();
 let toastSeq = 0;
 
 const MODE = { teacher: '선생님이 넘겨요', ready: '모두 준비하면 넘어가요', ready_timer: '모두 준비하거나 시간이 끝나면 넘어가요' };
+let negoReq = null;        // 의뢰 게시판에서 '협상하기'로 왔을 때 그 의뢰 {to, good, qty, price}
 let negoReply = null;      // 협상 테이블 위 상대 사절의 대답 {to, tone: 'yes'|'no'|'wait', text}
 let needWas = '';          // 지난번 주민 요청(모자란 물건) 서명: 다 구하면 '주민들이 기뻐해요'
 const COUNTRIES = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오일리아', Mechania: '메카니아', Mineria: '미네리아', Technia: '테크니아' };
@@ -52,6 +53,10 @@ const PHASE_START = {
 
 const params = new URLSearchParams(location.search);
 for (const k of ['room', 'country', 'pin']) if (params.get(k)) drafts['join-' + k] = params.get(k);
+// 새로고침해도 다시 들어가게: 이 탭에서 성공한 접속 번호를 방·나라별로 기억한다(탭을 닫으면 잊음)
+const pinKey = (room, country) => `trade-pin:${(parseRoomCode(room) || {}).code || room}:${country}`;
+const session = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
+if (drafts['join-room'] && drafts['join-country'] && !drafts['join-pin']) { const p = session.get(pinKey(drafts['join-room'], drafts['join-country'])); if (p) drafts['join-pin'] = p; }
 
 // ---------------------------------------------------------------- joining
 function joinForm() {
@@ -89,6 +94,7 @@ async function join() {
     lastMsg = r.ok ? '' : r.msg;
     if (!r.ok) { me = null; transport.close(); return; }
     leavePresence = server.presence.join({ role: 'student', room: parsed.code, country });
+    session.set(pinKey(parsed.code, country), pin);
     advisor = createAdvisor({ root: $('#advisor'), storageKey: `trade-advisor-tour:${parsed.code}:${country}`, onAction: advisorAction });
     fun = createFun({ root: $('#fun'), storageKey: `trade-fun:${parsed.code}:${country}`, toast: pushToast, onAction: advisorAction });
     history.replaceState(null, '', `?room=${parsed.code}&country=${country}${LOCAL_FLAG ? '&local=1' : ''}`);
@@ -380,8 +386,10 @@ function tradeWindow() {
       <div class="nego-table">
         <div class="tray offer-give"><h4>우리가 내놓을 것</h4>${offerSide('give', '', 'banana')}</div>
         <div class="tray offer-get"><h4>${esc(gname(to))}에게 받을 것</h4>${offerSide('get', '', 'wheat')}</div>
-        <div class="tray offer-cash"><h4>${kind === 'buy' ? '우리가 낼 돈' : '받을 돈'} (전체)</h4>${uiIcon('coin', 'coin')} ${stepper('of-cash', { max: 9999, value: 10, step: 5, label: '물건값 전체', unit: 'G' })}</div>
+        <div class="tray offer-cash"><h4>${kind === 'buy' ? '우리가 낼 돈' : '받을 돈'} (전체)</h4>${uiIcon('coin', 'coin')} ${stepper('of-cash', { max: 9999, value: 10, step: 5, label: '물건값 전체', unit: 'G' })}
+          <p class="nego-calc" aria-live="polite"></p></div>
       </div>
+      <div class="nego-hints"></div>
       ${reply}
       <p class="nego-go"><button class="btn" data-act="offer">${uiIcon('mail')} 제안서 내밀기</button></p></div>`
     : '<p class="win-note">협상은 거래 단계에서 할 수 있어요. 지도에서 나라를 누르면 그 나라 정보를 볼 수 있어요.</p>';
@@ -478,6 +486,8 @@ function mapReady() {
   const m = world.models ? world.models() : null;
   return !m || m.loaded + m.failed >= m.total || Date.now() - (ensureWorld.at || 0) > 15000;
 }
+// 늦게 들어왔거나 단계 시간이 흐르는 중이면 지도를 기다리지 않고 바로 시작할 수 있다(지도는 뒤에서 계속 불러온다)
+const hurry = () => !!S && (S.round > 1 || S.phase !== 'listing' || (S.room && S.room.deadline_ms !== null && S.room.deadline_ms !== undefined));
 function drawIntroScreen() {
   const el = $('#intro-screen');
   if (!introOpen) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } return; }
@@ -489,10 +499,10 @@ function drawIntroScreen() {
       <footer class="intro-foot"><div class="intro-load"><span class="bar"><i></i></span><b></b></div>
         <button class="btn intro-start" data-act="intro-start" disabled>게임 시작하기</button></footer></div>`;
   }
-  const btn = el.querySelector('.intro-start'), status = el.querySelector('.intro-load b');
+  const btn = el.querySelector('.intro-start'), status = el.querySelector('.intro-load b'), quick = !ready && hurry();
   el.classList.toggle('ready', ready);
-  btn.disabled = !ready;
-  const t = ready ? '지도가 준비됐어요!' : '세계 지도를 준비하고 있어요…';
+  btn.disabled = !ready && !quick;
+  const t = ready ? '지도가 준비됐어요!' : quick ? '시간이 흐르고 있어요. 바로 시작해도 지도는 곧 나타나요.' : '세계 지도를 준비하고 있어요…';
   if (status.textContent !== t) status.textContent = t;
 }
 setInterval(() => { if (introOpen) drawIntroScreen(); }, 500);
@@ -558,9 +568,31 @@ function drawWindow() {
   syncOfferForm();
 }
 
+// 협상 테이블 도움말: 전체 값 ÷ 수량 = 개당 값, 의뢰 한도(개당 값 × 수량 = 전체 최대), 판매 중이라 못 쓰는 재고
+function syncNegoHints() {
+  const form = $('.offer-form'); if (!form) return;
+  const val = (k) => form.querySelector(`input[data-k="${k}"], select[data-k="${k}"]`)?.value; // 조절기 버튼도 data-k가 있어서 입력 칸만
+  const kind = val('of-kind'), to = val('of-to'), cash = num(val('of-cash'));
+  const side = kind === 'buy' ? 'get' : 'give', good = val(`of-${side}-good`), qty = Math.max(1, num(val(`of-${side}-qty`)) || 1);
+  const calc = form.querySelector('.nego-calc'), hints = form.querySelector('.nego-hints');
+  if (calc) {
+    const per = Number.isFinite(cash) ? Math.round(cash / qty * 10) / 10 : null;
+    const req = negoReq && kind === 'sell' && negoReq.to === to && negoReq.good === good ? negoReq : null;
+    calc.innerHTML = kind === 'barter' ? '' : `${esc(label(good))} ${qty}개에 전체 <b>${Number.isFinite(cash) ? cash : '-'}G</b> = 개당 <b>${per === null ? '-' : per}G</b>`
+      + (req ? `<br><span class="${qty > req.qty || (per !== null && per > req.price) ? 'over' : 'fit'}">의뢰 한도: 개당 ${req.price}G 이하, ${req.qty}개까지 → ${Math.min(qty, req.qty)}개면 전체 <b>${Math.min(qty, req.qty) * req.price}G</b>까지 받아 줘요</span>` : '');
+  }
+  if (hints) {
+    const g = kind === 'buy' ? null : val('of-give-good'), st = g ? stockOf(g) : null;
+    hints.innerHTML = st && st.listed ? `<p class="nego-listed">${icon(g)} ${esc(label(g))} ${st.listed}개는 시장에 판매 중이라 제안에 쓸 수 없어요(창고 ${st.free}개).
+      <button class="btn ghost" data-act="unlist" data-good="${g}">판매 거두기</button></p>` : '';
+  }
+}
+document.addEventListener('input', (e) => { if (e.target.closest('.offer-form')) syncNegoHints(); });
+
 function syncOfferForm() {
   const form = $('.offer-form');
   if (!form) return;
+  setTimeout(syncNegoHints, 0);
   const kind = $('[data-k="of-kind"]', form).value;
   $('.offer-give', form).hidden = kind === 'buy';
   $('.offer-get', form).hidden = kind === 'sell';
@@ -657,14 +689,17 @@ async function act(el) {
     const box = el.closest('.stepper'), input = box.querySelector('input'), lo = Number(box.dataset.min), hi = Number(box.dataset.max), st = Number(box.dataset.step) || 1;
     let v = num(input.value); if (!Number.isFinite(v)) v = lo;
     v = Math.max(lo, Math.min(hi, v + st * Number(el.dataset.d))); input.value = v; drafts[el.dataset.k] = String(v);
+    if (el.closest('.offer-form')) syncNegoHints();
     return;
   }
   if (a === 'close') { win = null; return draw(); }
-  if (a === 'intro-start') { if (mapReady()) startGame(); return; }
+  if (a === 'intro-start') { if (mapReady() || hurry()) startGame(); return; }
   if (a === 'mtab') { marketTab = el.dataset.tab; return drawWindow(); }
   if (a === 'propose') { openTrade(el.dataset.to); return; }
   if (a === 'request') { // 의뢰 → 협상 테이블에 그 나라·팔기·물건을 놓는다(수량·값은 학생이 정한다)
     drafts['of-to'] = el.dataset.to; drafts['of-kind'] = 'sell'; drafts['of-give-good'] = el.dataset.good; negoReply = null;
+    const q = (S.requests || []).find((x) => x.country === el.dataset.to && x.good === el.dataset.good);
+    negoReq = q ? { to: q.country, good: q.good, qty: q.qty, price: q.price } : null;
     return openWin('trade');
   }
   if (a === 'nego-to') { drafts['of-to'] = el.dataset.to; return drawWindow(); }
@@ -681,7 +716,8 @@ async function act(el) {
     return openWin(d);
   }
   let r;
-  const d = (k) => (drafts[k] !== undefined ? drafts[k] : document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.value);
+  // 조절기(−/+)의 버튼에도 data-k가 붙어 있으니 입력 칸(input·select)에서만 읽는다
+  const d = (k) => (drafts[k] !== undefined ? drafts[k] : document.querySelector(`input[data-k="${CSS.escape(k)}"], select[data-k="${CSS.escape(k)}"]`)?.value);
   if (a === 'list') {
     const k = `${el.dataset.good}-${el.dataset.gen}`;
     const price = d('lp-' + k) === undefined || d('lp-' + k) === '' ? S.quotes[el.dataset.good][el.dataset.gen] : num(d('lp-' + k));
@@ -689,6 +725,10 @@ async function act(el) {
     if (r.ok) { delete drafts['lq-' + k]; delete drafts['lp-' + k]; }
   } else if (a === 'reprice') r = await me.reprice(num(el.dataset.oid), num(d('rp-' + el.dataset.oid)));
   else if (a === 'cancel') r = await me.cancel(num(el.dataset.oid));
+  else if (a === 'unlist') { // 협상에 쓰려고 그 물건의 판매를 모두 거둔다
+    for (const o of S.my_orders.filter((x) => x.good === el.dataset.good)) { r = await me.cancel(o.oid); if (!r?.ok) break; }
+    if (r?.ok) r = { ...r, msg: `${label(el.dataset.good)} 판매를 거뒀어요. 이제 제안에 쓸 수 있어요.` };
+  }
   else if (a === 'buy') { // 합쳐진 줄: 주문을 차례로 사서 원하는 수량을 채운다
     let want = num(d('bq-' + el.dataset.oid) || 1), got = 0;
     for (const oid of (el.dataset.oids || el.dataset.oid).split(',').map(Number)) {

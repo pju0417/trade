@@ -15,6 +15,7 @@ const ADVISOR = { many: '많이(매 라운드 코치)', normal: '보통(점점 �
 const MODE = { teacher: '선생님이 넘김', ready: '모두 준비하면 넘어감', ready_timer: '모두 준비하거나 시간이 끝나면 넘어감' };
 const drafts = {};
 let engine = null;
+let engineReady = false; // 엔진(Pyodide)이 다 불러와졌을 때만 수업 만들기·이어하기를 켠다
 let cls = null;
 let S = null; // latest class summary
 let summaryAt = 0;
@@ -82,9 +83,9 @@ function setup() {
       <label>투자 <input data-k="t_invest" type="number" min="0"></label>
       <label>모두 준비 후 기다림 <input data-k="countdown" type="number" min="0" max="30"></label>
     </div></fieldset>
-    <p><button class="big" data-act="new" ${engine ? '' : 'disabled'}>${uiIcon('ship')} 수업 만들기</button></p>
+    <p><button class="big" data-act="new" ${engineReady ? '' : 'disabled'}>${uiIcon('ship')} 수업 만들기</button></p>
     </section>${saved.length ? `<section class="panel">${h2('log', '이어하기')}<ul class="saved-list">${saved.map((m) => `<li>수업 ${esc(m.cls)} · 서버 ${esc(m.server)} · 방 ${m.rooms.length}개 · ${esc(m.saved)}
-      <button data-act="resume" data-cls="${esc(m.cls)}" ${engine ? '' : 'disabled'}>이어하기</button>
+      <button data-act="resume" data-cls="${esc(m.cls)}" ${engineReady ? '' : 'disabled'}>이어하기</button>
       <button data-act="forget" data-cls="${esc(m.cls)}">기록 삭제</button></li>`).join('')}</ul></section>` : ''}
     <p id="msg" role="status">${esc(lastMsg)}</p>`, drafts);
   for (const r of document.querySelectorAll('input[name="srv"]')) r.onchange = () => { drafts.server = r.value; };
@@ -187,8 +188,9 @@ function onSummary(s) { S = s; summaryAt = Date.now(); logTrades(s); dashboard()
 
 async function startClass(fn) {
   const server = await openServer(drafts.server || servers[0].id);
+  if (!engineReady) throw new Error('엔진을 아직 불러오는 중이에요. 잠시 뒤에 눌러 주세요.');
   cls = new ClassHost({ engine, server, storage: browserStorage, onChange: onSummary });
-  await fn(cls);
+  try { await fn(cls); } catch (err) { const c = cls; cls = null; S = null; await c.finish({ clearServer: false, forget: !c.restored }).catch(() => {}); throw err; }
   cls.startTicker(500);
   onSummary(cls.summary());
 }
@@ -221,7 +223,7 @@ async function act(el) {
     const meta = savedClasses(browserStorage).find((m) => m.cls === el.dataset.cls);
     drafts.server = meta.server;
     lastMsg = '기록을 다시 재생하는 중…'; setup();
-    await startClass((c) => c.restore(meta));
+    await startClass((c) => { c.restored = true; return c.restore(meta); }); // 이어하기가 실패해도 저장 기록은 지우지 않는다
     lastMsg = '이어서 진행해요.';
     return dashboard();
   }
@@ -299,5 +301,5 @@ setup();
 refreshCounts();
 setInterval(() => { if (!cls) refreshCounts(); }, 15000);
 engine = new EngineClient();
-engine.init().then((info) => { status = `엔진 준비됨 (Python ${info.python.split(' ')[0]})`; if (!cls) setup(); })
+engine.init().then((info) => { engineReady = true; status = `엔진 준비됨 (Python ${info.python.split(' ')[0]})`; if (!cls) setup(); })
   .catch((e) => { status = '엔진을 불러오지 못했어요: ' + e.message; if (!cls) setup(); });

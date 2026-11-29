@@ -514,3 +514,11 @@
 .game .btn.intro-start:disabled { opacity: .45; filter: grayscale(.7); cursor: wait; }
 @media (max-width: 700px) { .intro-screen { padding: 8px; } .intro-head h1 { font-size: 1.35rem; } .intro-head .country-flag { width: 48px; height: 32px; } .intro-foot { flex-direction: column; align-items: stretch; } }
 @media (prefers-reduced-motion: reduce) { .intro-load .bar i { animation: none; width: 60%; } }
+
+/* 협상 테이블 도움말: 개당 값·의뢰 한도·판매 중 재고 */
+.nego-calc { margin: 6px 0 0; font-size: .8rem; color: var(--hud-muted); line-height: 1.45; }
+.nego-calc b { color: var(--hud-gold); font-weight: 400; font-family: var(--game-font); }
+.nego-calc .fit { color: var(--hud-good); }
+.nego-calc .over { color: var(--hud-bad); }
+.nego-listed { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; font-size: .85rem; background: rgba(231, 111, 81, .12); box-shadow: inset 0 0 0 1px rgba(231, 111, 81, .45); }
+.nego-listed .resource-icon { width: 20px; height: 20px; }

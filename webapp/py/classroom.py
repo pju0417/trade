@@ -398,7 +398,7 @@ class Session:
             return {'ok': False, 'msg': str(e)}
         except Exception as e:  # engine invariant broken: roll back by exact replay without it
             bad = self.log.pop()
-            fresh = Session.replay(self.seed, self.initial_students, self.log)
+            fresh = Session.replay(self.seed, self.initial_students, self.log, self.events_on)  # 사건 카드 설정도 그대로
             self.__dict__.update(fresh.__dict__)
             return {'ok': False, 'msg': '처리 중 문제가 생겨 이 행동을 취소했어요.', 'error': repr(e)[:300],
                     'rejected_action': bad}
