@@ -12,22 +12,10 @@ import { goodIcon } from './good-icons.js';
 const NAME = '마루 선장';
 const GEN_GOODS = ['machine', 'electronics'];
 
-// Original 2D character: a round-faced harbour captain with a navy cap and a compass badge.
 function face(mood) {
-  const brow = mood === 'warn' ? 'M27 33 l8 -3 M53 30 l8 3' : mood === 'happy' ? 'M27 31 q4 -4 8 -1 M53 30 q4 -3 8 1' : 'M27 32 l8 -1 M53 31 l8 1';
-  const mouth = mood === 'warn' ? 'M38 58 q6 -4 12 0' : mood === 'happy' ? 'M35 54 q9 10 18 0' : 'M37 55 q7 6 14 0';
-  return `<svg viewBox="0 0 88 88" aria-hidden="true">
-    <circle cx="44" cy="46" r="40" fill="#1d4b5c"/>
-    <path d="M14 78 q30 -22 60 0 v10 h-60z" fill="#2f5d73"/><path d="M38 70 l6 8 l6 -8" fill="#f3ead2"/>
-    <ellipse cx="44" cy="48" rx="22" ry="24" fill="#f1c9a2"/>
-    <path d="M22 56 q22 26 44 0 q-4 14 -22 16 q-18 -2 -22 -16z" fill="#d8d2c4"/>
-    <circle class="eye" cx="35" cy="42" r="3" fill="#24323a"/><circle class="eye" cx="53" cy="42" r="3" fill="#24323a"/>
-    <path d="${brow}" stroke="#6b5a48" stroke-width="2.4" stroke-linecap="round" fill="none"/>
-    <path d="${mouth}" stroke="#7a3b2a" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-    <circle cx="29" cy="51" r="3.5" fill="#e9a58c" opacity=".55"/><circle cx="59" cy="51" r="3.5" fill="#e9a58c" opacity=".55"/>
-    <path d="M18 30 q26 -22 52 0 l3 6 h-58z" fill="#16324a"/><rect x="16" y="32" width="56" height="6" rx="3" fill="#0f2537"/>
-    <circle cx="44" cy="24" r="6" fill="#e9c46a"/><path d="M44 19 l1.6 5 l-1.6 5 l-1.6 -5z" fill="#16324a"/>
-  </svg>`;
+  const portrait = mood === 'warn' || mood === 'happy' ? mood : 'normal';
+  const src = new URL(`../assets/advisor/female/${portrait}.png`, import.meta.url);
+  return `<img src="${esc(src)}" alt="" width="256" height="256">`;
 }
 
 // 받침에 맞는 조사: j('바나나', '이', '가') → '바나나가'
