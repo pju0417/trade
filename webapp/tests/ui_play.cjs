@@ -40,6 +40,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
   console.log('toasts:', (await fr.locator('#toasts').innerText()).replace(/\s+/g, ' '));
   if (process.argv[5] === 'quick') { console.log('errors:', errs); await b.close(); return; }
+  const intro = fr.locator('#window.win-intro .intro-go button');
+  if (await intro.isVisible()) await intro.click();
   // sell 3 bananas at quote price
   for (let i = 0; i < 2; i++) await fr.locator('[data-act=step][data-k="lq-banana-1"][data-d="1"]').click();
   console.log('stepper qty:', await fr.locator('input[data-k="lq-banana-1"]').inputValue(), 'price:', await fr.locator('input[data-k="lp-banana-1"]').inputValue());

@@ -264,7 +264,7 @@ function drawToasts() {
   render($('#toasts'), list.map((t) => `<div class="toast ${t.kind || ''}" role="status"><span class="t-ico">${t.badge ? badgeIcon(t.badge) : uiIcon(t.icon || 'bell')}</span>
     <div class="t-body"><b>${esc(t.title)}</b>${t.html || esc(t.text || '')}
     ${t.actions ? `<div class="t-actions">${t.actions.map(([txt, a]) => `<button class="btn ${a.endsWith(':0') ? 'ghost' : ''}" data-act="toast" data-do="${esc(a)}">${esc(txt)}</button>`).join('')}</div>` : ''}</div>
-    <button class="x" data-act="dismiss" data-sig="${esc(t.sig || '')}" data-id="${t.id || ''}" aria-label="알림 닫기">×</button></div>`).join(''), drafts);
+    <button class="x" data-act="dismiss" data-sig="${esc(t.sig || '')}" data-id="${t.id || ''}" aria-label="알림 닫기">${uiIcon('cross')}</button></div>`).join(''), drafts);
 }
 
 // 물건 더미: 그림을 개수만큼(최대 5개) 겹쳐 놓고 숫자를 붙인다
@@ -521,7 +521,7 @@ function drawWindow() {
   const [title, body] = WINDOWS[win]();
   el.hidden = false; el.className = `hud-window win-${win}`;
   const emblem = win === 'nation' ? countryFlag(nationKey) : win === 'intro' ? countryFlag(S.country) : uiIcon(win);
-  render(el, `<header class="win-head"><span class="win-emblem">${emblem}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">×</button></header>
+  render(el, `<header class="win-head"><span class="win-emblem">${emblem}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">${uiIcon('cross')}</button></header>
     <div class="win-body">${lastMsg ? `<p class="win-note" role="status">${esc(lastMsg)}</p>` : ''}${body}</div>`, drafts);
   syncOfferForm();
 }

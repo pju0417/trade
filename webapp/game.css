@@ -93,7 +93,9 @@
 .win-nation .win-emblem:has(.country-flag) { border-radius: 0; background: none; box-shadow: none; }
 .win-nation .win-emblem .country-flag { width: 36px; height: 24px; }
 .win-head h2 { margin: 0; font-family: var(--game-font); font-weight: 400; font-size: 1.35rem; color: var(--hud-gold); flex: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, .6); }
-.game .win-head .close { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .35); color: var(--hud-text); font-size: 1.3rem; line-height: 1; box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .5); }
+.game :is(.win-head .close, .toast .x, button.fun-x) { display: grid; place-items: center; flex: none; padding: 0; }
+.game :is(.win-head .close, .toast .x, button.fun-x) .ui-icon { width: 22px; height: 22px; }
+.game .win-head .close { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .35); color: var(--hud-text); box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .5); }
 .win-body { min-height: 0; min-width: 0; overflow: auto; padding: 12px 14px 16px; flex: 1; }
 .win-body h3 { font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; margin: 16px 0 8px; color: var(--hud-gold); display: flex; align-items: center; gap: 6px; }
 .win-body h3::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(217, 184, 106, .5), transparent); }
@@ -153,7 +155,8 @@
 .toast .t-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .toast .t-body b { display: block; margin-bottom: 2px; font-family: var(--game-font); font-weight: 400; font-size: 1.02rem; color: var(--tone); }
 .toast .t-actions { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 6px; }
-.game .toast .x { background: transparent; border: 0; color: var(--hud-muted); font-size: 1.1rem; padding: 0 2px; }
+.game .toast .x { width: 24px; height: 24px; color: var(--hud-muted); }
+.game .toast .x .ui-icon { width: 18px; height: 18px; }
 @keyframes toast-in { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* turn dial (bottom right): ring = countries ready, core = phase, label = what happens next */
@@ -208,7 +211,8 @@
   .hud-top { position: relative; grid-row: 1; grid-column: 1; top: auto; left: auto; max-width: none; width: calc(100% - 54px); display: grid; padding: 0; overflow: hidden; }
   .hud-stock { display: grid; grid-template-columns: minmax(46px, 1.25fr) repeat(6, minmax(0, 1fr)); }
   .hud-stock .res { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 4px 1px; }
-  .hud-stock .res .resource-icon, .hud-stock .res.money .coin { width: 17px; height: 17px; }
+  .hud-stock .res .resource-icon { width: 19px; height: 19px; }
+  .hud-stock .res.money .coin { width: 17px; height: 17px; }
   .hud-stock .res b { font-size: .95rem; }
   .hud-stock .res small { font-size: .65rem; }
   .hud-stock + .res { box-shadow: none; }
@@ -267,7 +271,7 @@
 .fun-head h2 { flex: 1; margin: 0; font-family: var(--game-font); font-weight: 400; font-size: 1.7rem; color: var(--hud-gold); text-shadow: 0 2px 0 rgba(0, 0, 0, .6); }
 .fun-emblem { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--brass); color: #2a1e08; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .4), 0 0 0 2px #0a1820; }
 .fun-emblem .ui-icon { width: 26px; height: 26px; }
-.game .fun-x { flex: none; width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .35); color: var(--hud-text); font-size: 1.4rem; box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .5); }
+.game button.fun-x { width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .35); color: var(--hud-text); box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .5); }
 .fun-cols { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; }
 .fun-card h3 { font-family: var(--game-font); font-weight: 400; color: var(--hud-gold); margin: 0 0 8px; font-size: 1.15rem; }
 .fun-summary { background: rgba(11, 29, 38, .7); border-radius: 12px; padding: 12px; box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .25); }

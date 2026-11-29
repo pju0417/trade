@@ -186,7 +186,7 @@ export function createFun({ root, storageKey, toast, onAction }) {
   function roundCard() {
     const r = S.round - 1, prev = lastOfRound[r], start = roundStart[r];
     if (!prev || !start) {
-      if (S.event) { show(`<header class="fun-head"><span class="fun-emblem">${uiIcon('news')}</span><h2>${S.round}라운드</h2><button class="fun-x" data-fun="close" aria-label="닫기">×</button></header>${eventHtml()}<p class="fun-actions"><button class="btn" data-fun="close">알겠어요</button></p>`, 'round'); play('round'); }
+      if (S.event) { show(`<header class="fun-head"><span class="fun-emblem">${uiIcon('news')}</span><h2>${S.round}라운드</h2><button class="fun-x" data-fun="close" aria-label="닫기">${uiIcon('cross')}</button></header>${eventHtml()}<p class="fun-actions"><button class="btn" data-fun="close">알겠어요</button></p>`, 'round'); play('round'); }
       return;
     }
     const me = S.country, name = (n) => S.names[n] || n;
@@ -196,7 +196,7 @@ export function createFun({ root, storageKey, toast, onAction }) {
     const h = (S.happiness || [])[r - 1], m = mood(h), cash = S.cash - start.cash, emer = (p.emergency_paid || 0) - (before.emergency_paid || 0);
     const list = (xs, arrow) => xs.length ? xs.map((l) => `<li>${goodIcon(l.good)} ${esc(S.goods[l.good])} ${l.qty}개 ${arrow} ${esc(name(arrow === '→' ? l.buyer : l.seller))}</li>`).join('') : '<li class="none">없어요</li>';
     const headlines = news(prev, start);
-    show(`<header class="fun-head"><span class="fun-emblem">${uiIcon('news')}</span><h2>${S.round}라운드 시작</h2><button class="fun-x" data-fun="close" aria-label="닫기">×</button></header>
+    show(`<header class="fun-head"><span class="fun-emblem">${uiIcon('news')}</span><h2>${S.round}라운드 시작</h2><button class="fun-x" data-fun="close" aria-label="닫기">${uiIcon('cross')}</button></header>
       ${eventHtml()}
       <div class="fun-cols">
         <section class="fun-summary"><h3>${r}라운드 결산</h3>
@@ -221,7 +221,7 @@ export function createFun({ root, storageKey, toast, onAction }) {
     const medal = { A: 'gold', B: 'silver', C: 'bronze' }[r.grade] || 'anchor';
     const confetti = Array.from({ length: 36 }, (_, k) => `<i style="--x:${Math.round(Math.random() * 100)}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--h:${k * 37 % 360}"></i>`).join('');
     show(`<div class="fun-confetti">${confetti}</div>
-      <header class="fun-head"><span class="fun-emblem voyage-mark">${badgeIcon('voyage')}</span><h2>항해를 마쳤어요!</h2><button class="fun-x" data-fun="close" aria-label="닫기">×</button></header>
+      <header class="fun-head"><span class="fun-emblem voyage-mark">${badgeIcon('voyage')}</span><h2>항해를 마쳤어요!</h2><button class="fun-x" data-fun="close" aria-label="닫기">${uiIcon('cross')}</button></header>
       <div class="fun-medal medal-${medal}"><span class="medal-grade">${esc(r.grade)}</span></div>
       <p class="fun-score"><b>${r.total.toFixed(1)}</b>점 · ${esc(S.label)}</p>
       <h3>모은 배지 ${earned.size} / ${BADGES.length}</h3>${badgesHtml()}
