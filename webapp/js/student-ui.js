@@ -10,6 +10,7 @@ import { openServer, parseRoomCode, serverList, LOCAL_FLAG } from './transport.j
 import { esc, $, render, num, fmt } from './dom.js';
 import { updateWorldMap, applyMapBackground } from './world-map.js';
 import { goodIcon, uiIcon } from './good-icons.js';
+import { countryColor, countryFlag } from './country-flags.js';
 import { createAdvisor } from './advisor-ui.js';
 import { createFun } from './fun-ui.js';
 
@@ -35,8 +36,6 @@ const dismissed = new Set();
 let toastSeq = 0;
 
 const MODE = { teacher: '선생님이 넘겨요', ready: '모두 준비하면 넘어가요', ready_timer: '모두 준비하거나 시간이 끝나면 넘어가요' };
-// 나라 깃발 색과 상징 물건(협상 테이블·사절단 카드)
-const FLAG = { Tropia: ['banana', '#b9e08c'], Grainia: ['wheat', '#f0d27a'], Oilia: ['fuel', '#f4a978'], Mechania: ['machine', '#9fc7e0'], Mineria: ['ore', '#e8a3a0'], Technia: ['electronics', '#a9d8b8'], Novia: ['electronics', '#f5b6c4'], Agrea: ['banana', '#9fd6cf'], Ferria: ['ore', '#c3b6d9'] };
 let negoReply = null;      // 협상 테이블 위 상대 사절의 대답 {to, tone: 'yes'|'no'|'wait', text}
 let needWas = '';          // 지난번 주민 요청(모자란 물건) 서명: 다 구하면 '주민들이 기뻐해요'
 const COUNTRIES = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오일리아', Mechania: '메카니아', Mineria: '미네리아', Technia: '테크니아' };
@@ -273,13 +272,12 @@ function pile(good, qty) {
   return `<span class="pile">${Array.from({ length: n }, () => icon(good)).join('')}<b>${qty}</b></span>`;
 }
 const coins = (g) => `<span class="pile coins">${uiIcon('coin', 'coin')}${g >= 30 ? uiIcon('coin', 'coin') : ''}${g >= 80 ? uiIcon('coin', 'coin') : ''}<b>${g}G</b></span>`;
-const flag = (key) => `<span class="flag" style="--nc:${(FLAG[key] || ['', '#ccc'])[1]}">${goodIcon((FLAG[key] || ['wheat'])[0])}</span>`;
 // 받은 제안: 상대가 내미는 것 ↔ 우리가 내줄 것
 function envoyHtml(o) {
   const side = (x) => (x ? pile(x.good, x.qty) : '');
   const theirs = o.kind === 'buy' ? coins(o.cash) : side(o.give);
   const ours = o.kind === 'sell' ? coins(o.cash) : side(o.get);
-  return `<div class="envoy-deal">${flag(o.from)}<span class="deal-side"><small>받을 것</small>${theirs}</span><span class="deal-x">${uiIcon('trade')}</span><span class="deal-side"><small>줄 것</small>${ours}</span></div>`;
+  return `<div class="envoy-deal">${countryFlag(o.from)}<span class="deal-side"><small>받을 것</small>${theirs}</span><span class="deal-x">${uiIcon('trade')}</span><span class="deal-side"><small>줄 것</small>${ours}</span></div>`;
 }
 
 // 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건. 내 창고에 있는 물건만 보여 준다(qty·price는 그 나라가 받아들이는 한도)
@@ -289,7 +287,7 @@ function requestBoard() {
   const note = trading() ? '시장에서 못 구한 물건이에요. 직접 협상해서 팔아 보세요.'
     : '거래가 시작되면 이 나라들이 시장에서 싼 물건부터 사 가요. 남는 물건은 거래 단계에 직접 팔 수 있어요.';
   return `<div class="board"><h3>${uiIcon('news')} 의뢰 게시판 <small>다른 나라가 사고 싶어해요</small></h3><p class="board-tip">${note}</p>
-    <ul class="board-list">${mine.map((q) => `<li class="board-note">${flag(q.country)}<div><b>${esc(gname(q.country))}</b>
+    <ul class="board-list">${mine.map((q) => `<li class="board-note">${countryFlag(q.country)}<div><b>${esc(gname(q.country))}</b>
       <span>${icon(q.good)} ${esc(q.label)} <b>${q.qty}개</b>까지 · 개당 <b>${q.price}G</b> 이하</span></div>
       ${trading() ? `<button class="btn" data-act="request" data-to="${q.country}" data-good="${q.good}">협상하기</button>` : ''}</li>`).join('')}</ul></div>`;
 }
@@ -319,7 +317,7 @@ function marketWindow() {
   }
   const buy = [...groups].map(([good, items]) => `<h3>${icon(good)} ${esc(label(good))} <small class="win-note">내 창고 ${stockOf(good).free}개</small></h3><ul class="rows">${items.sort((a, b) => a.price - b.price).map((o) => {
     const cls = o.price < o.reference ? 'cheap' : o.price > o.reference ? 'dear' : '';
-    return `<li class="row"><div class="name"><b>${esc(o.seller_label)}</b><small>${o.seller_is_student ? '학생 · ' : ''}${genTxt(o.good, o.gen).trim() ? genTxt(o.good, o.gen).trim() + ' · ' : ''}${o.qty}개 판매 중</small></div>
+    return `<li class="row"><div class="name"><b class="country-label">${countryFlag(o.seller)}${esc(o.seller_label)}</b><small>${o.seller_is_student ? '학생 · ' : ''}${genTxt(o.good, o.gen).trim() ? genTxt(o.good, o.gen).trim() + ' · ' : ''}${o.qty}개 판매 중</small></div>
       <div class="price ${cls}">${o.price}G<small>기준 ${o.reference}G</small></div>
       ${trading() ? buyCtl(o) : ''}</li>`;
   }).join('')}</ul>`).join('');
@@ -367,14 +365,14 @@ function tradeWindow() {
   const to = drafts['of-to'] && others.includes(drafts['of-to']) ? drafts['of-to'] : others[0];
   const kind = drafts['of-kind'] || 'sell';
   const KINDS = [['sell', '팔기', '물건을 주고 돈을 받아요'], ['buy', '사기', '돈을 주고 물건을 받아요'], ['barter', '물물교환', '물건끼리 바꿔요']];
-  const reply = negoReply && negoReply.to === to ? `<div class="nego-reply ${negoReply.tone}" role="status">${flag(to)}<p>${esc(negoReply.text)}</p>${negoReply.tone === 'yes' ? `<span class="stamp">성사</span>` : negoReply.tone === 'no' ? `<span class="stamp no">거절</span>` : ''}</div>` : '';
+  const reply = negoReply && negoReply.to === to ? `<div class="nego-reply ${negoReply.tone}" role="status">${countryFlag(to)}<p>${esc(negoReply.text)}</p>${negoReply.tone === 'yes' ? `<span class="stamp">성사</span>` : negoReply.tone === 'no' ? `<span class="stamp no">거절</span>` : ''}</div>` : '';
   const form = trading() ? `<div class="nego offer-form">
       <div class="nego-seats">
-        <div class="seat me">${flag(S.country)}<b>${esc(S.label)}</b><small>우리 나라</small></div>
+        <div class="seat me">${countryFlag(S.country)}<b>${esc(S.label)}</b><small>우리 나라</small></div>
         <div class="nego-title">${uiIcon('trading')}<b>협상 테이블</b></div>
-        <div class="seat them">${flag(to)}<b>${esc(gname(to))}</b><small>${S.students.includes(to) ? '학생 나라' : 'AI 나라'}</small></div>
+        <div class="seat them">${countryFlag(to)}<b>${esc(gname(to))}</b><small>${S.students.includes(to) ? '학생 나라' : 'AI 나라'}</small></div>
       </div>
-      <div class="nego-pick" role="group" aria-label="협상할 나라">${others.map((n) => `<button data-act="nego-to" data-to="${n}" aria-pressed="${n === to}" style="--nc:${(FLAG[n] || ['', '#ccc'])[1]}">${esc(gname(n))}</button>`).join('')}</div>
+      <div class="nego-pick" role="group" aria-label="협상할 나라">${others.map((n) => `<button data-act="nego-to" data-to="${n}" aria-pressed="${n === to}" style="--nc:${countryColor(n)}">${countryFlag(n)}${esc(gname(n))}</button>`).join('')}</div>
       <select data-k="of-to" hidden>${others.map((n) => `<option value="${n}">${esc(gname(n))}</option>`).join('')}</select>
       <div class="nego-kind" role="group" aria-label="거래 방법">${KINDS.map(([k, t, h]) => `<button data-act="nego-kind" data-kind="${k}" aria-pressed="${k === kind}" title="${h}">${t}</button>`).join('')}</div>
       <select data-k="of-kind" hidden>${KINDS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
@@ -453,7 +451,7 @@ function drawWindow() {
   const [title, body] = WINDOWS[win]();
   el.hidden = false; el.className = `hud-window win-${win}`;
   const emblem = { market: 'market', trade: 'trade', invest: 'invest', goals: 'goals', log: 'log', result: 'result', nation: 'nation' }[win];
-  render(el, `<header class="win-head"><span class="win-emblem">${uiIcon(emblem)}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">×</button></header>
+  render(el, `<header class="win-head"><span class="win-emblem">${win === 'nation' ? countryFlag(nationKey) : uiIcon(emblem)}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">×</button></header>
     <div class="win-body">${lastMsg ? `<p class="win-note" role="status">${esc(lastMsg)}</p>` : ''}${body}</div>`, drafts);
   syncOfferForm();
 }

@@ -7,6 +7,7 @@ import { EngineClient } from './engine-client.js';
 import { ClassHost, ORIGINAL, savedClasses } from './host.js';
 import { openServer, LOCAL_FLAG } from './transport.js';
 import { esc, $, render, num } from './dom.js';
+import { countryFlag } from './country-flags.js';
 
 // The local test server is offered only with ?local=1 (transport.js), so make sure it is there.
 if (!LOCAL_FLAG) location.replace('play.html?local=1');
@@ -48,7 +49,7 @@ function setup() {
     </header>
     <section class="panel"><h2>새 게임</h2>
     <fieldset><legend>내가 맡을 나라 (여러 개 고르면 위쪽 버튼으로 오가며 해요)</legend><div class="choices">
-      ${ORIGINAL.map((n, i) => `<label class="choice"><input type="checkbox" class="stu" data-k="stu-${n}" value="${n}" ${i === 0 ? 'checked' : ''}> ${KO[n]}</label>`).join('')}
+      ${ORIGINAL.map((n, i) => `<label class="choice"><input type="checkbox" class="stu" data-k="stu-${n}" value="${n}" ${i === 0 ? 'checked' : ''}>${countryFlag(n)}${KO[n]}</label>`).join('')}
     </div></fieldset>
     <p><label>시드(비우면 무작위, 같은 시드 = 같은 시작) <input data-k="seed" type="number" min="0" size="10"></label></p>
     <p><label>세계 사건 카드 <select data-k="events"><option value="off">끄기</option><option value="random">켜기(2~8라운드에 하나씩)</option></select></label></p>
@@ -81,7 +82,7 @@ function bar() {
     <button data-act="bar" aria-label="진행 막대 접기" title="접기">▲</button>
     <span><b>${v.phase === 'finished' ? '게임 끝' : `${v.round}라운드 · ${PHASE[v.phase]}`}</b></span>
     <span>준비 ${ready.length}/${r.info.need.length}${r.info.countdown_ms !== null ? ' · 곧 넘어가요' : ''}</span>
-    <span class="play-tabs">${mine.map((n) => `<button data-act="show" data-country="${n}" aria-pressed="${shown === n}">${KO[n]}${ready.includes(n) ? ' ✓' : ''}</button>`).join('')}</span>
+    <span class="play-tabs">${mine.map((n) => `<button data-act="show" data-country="${n}" aria-pressed="${shown === n}">${countryFlag(n)} ${KO[n]}${ready.includes(n) ? ' ✓' : ''}</button>`).join('')}</span>
     <span class="grow"></span>
     <small>시드 ${v.seed}</small>
     ${v.phase === 'finished' ? '' : '<button data-act="adv">다음 단계</button>'}

@@ -5,12 +5,11 @@ import { openServer, serverList, countOnline, LOCAL_FLAG } from './transport.js'
 import { esc, $, render, fmt, num } from './dom.js';
 import { updateWorldMap } from './world-map.js';
 import { goodIcon, uiIcon } from './good-icons.js';
+import { countryFlag } from './country-flags.js';
 
 const KO = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오일리아', Mechania: '메카니아', Mineria: '미네리아', Technia: '테크니아' };
 const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', finished: '끝' };
-// 나라 토큰: 대표 물건과 지도 색
-const NATION = { Tropia: ['banana', '#b9e08c'], Grainia: ['wheat', '#f0d27a'], Oilia: ['fuel', '#f4a978'], Mechania: ['machine', '#9fc7e0'], Mineria: ['ore', '#e8a3a0'], Technia: ['electronics', '#a9d8b8'], Novia: ['electronics', '#f5b6c4'], Agrea: ['banana', '#9fd6cf'], Ferria: ['ore', '#c3b6d9'] };
-const token = (n, label) => `<span class="nation-token" style="--nc:${(NATION[n] || [])[1] || '#9fb'}">${NATION[n] ? goodIcon(NATION[n][0]) : ''}${esc(label || KO[n] || n)}</span>`;
+const token = (n, label) => `<span class="nation-token">${countryFlag(n)}${esc(label || KO[n] || n)}</span>`;
 const h2 = (icon, text) => `<h2 class="host-h2"><span class="h2-ico">${uiIcon(icon)}</span>${text}</h2>`;
 const ADVISOR = { many: '많이(매 라운드 코치)', normal: '보통(점점 줄어듦)', alerts: '경고만', off: '끔' };
 const MODE = { teacher: '선생님이 넘김', ready: '모두 준비하면 넘어감', ready_timer: '모두 준비하거나 시간이 끝나면 넘어감' };

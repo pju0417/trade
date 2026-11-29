@@ -61,8 +61,6 @@
 .host-page .choice:has(input:checked) { box-shadow: inset 0 0 0 2px var(--hud-gold), 0 0 12px rgba(233, 196, 106, .25); }
 .host-page .choice strong { font-family: var(--game-font); font-weight: 400; font-size: 1.1rem; color: var(--hud-gold); }
 .host-page .nation-token { display: inline-flex; align-items: center; gap: 5px; font-family: var(--game-font); font-size: 1.02rem; color: var(--hud-text); }
-.host-page .nation-token::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--nc); box-shadow: 0 0 0 2px rgba(10, 24, 32, .9); }
-.host-page .nation-token .resource-icon { color: var(--nc); }
 .host-page .nation-choice { padding: 8px 12px; }
 
 /* room cards: one ship per room */
@@ -110,7 +108,7 @@
   .host-page { background: #fff; color: #000; }
   .host-page .panel, .host-page .pin-sheet { box-shadow: none; background: #fff; color: #000; }
   .host-page th, .host-page td, .host-page .pin, .host-page .nation-token, .host-page .host-h2 { color: #000; background: none; text-shadow: none; }
-  .host-page .h2-ico, .host-page .nation-token .resource-icon { display: none; }
+  .host-page .h2-ico, .host-page .nation-token .country-flag { display: none; }
 }
 .host-page .replay-note { font-family: var(--game-font); color: var(--hud-good); margin: 0 8px; }
 .host-page .room-event { margin: 6px 0 0; padding: 4px 10px; border-radius: 8px; background: rgba(233, 196, 106, .14); font-size: .9rem; }

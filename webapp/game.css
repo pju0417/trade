@@ -359,9 +359,8 @@
 .deal-x .ui-icon { width: 20px; height: 20px; color: var(--hud-gold); }
 
 /* 나라 깃발과 물건 더미 */
-.flag { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px 10px 50% 50%; flex: none;
-  background: var(--nc); color: #2a1e08; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), 0 0 0 2px #2a1e08, 0 3px 0 rgba(0, 0, 0, .4); }
-.flag .resource-icon { width: 24px; height: 24px; }
+.country-label { display: inline-flex; align-items: center; gap: 6px; }
+.envoy-deal .country-flag, .nego-reply .country-flag, .board-note .country-flag { width: 36px; height: 24px; }
 .pile { display: inline-flex; align-items: center; }
 .pile .resource-icon, .pile .ui-icon { width: 22px; height: 22px; margin-right: -9px; color: #fff2cf; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .5)); }
 .pile b { margin-left: 14px; font-family: var(--game-font); font-weight: 400; color: #fff2cf; }
@@ -373,14 +372,14 @@
 .seat { display: grid; justify-items: center; gap: 2px; text-align: center; }
 .seat b { font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; }
 .seat small { color: var(--hud-muted); font-size: .72rem; }
-.seat .flag { width: 52px; height: 52px; }
-.seat .flag .resource-icon { width: 30px; height: 30px; }
-.seat.them .flag { animation: seat-in .35s ease-out; }
+.seat .country-flag { width: 60px; height: 40px; margin-bottom: 3px; }
+.seat.them .country-flag { animation: seat-in .35s ease-out; }
 .nego-title { display: grid; justify-items: center; color: var(--hud-gold); padding-bottom: 14px; }
 .nego-title .ui-icon { width: 30px; height: 30px; }
 .nego-title b { font-family: var(--game-font); font-weight: 400; font-size: .85rem; }
 .nego-pick, .nego-kind { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.game .nego-pick button { padding: 4px 10px; border-radius: 14px; font-family: var(--game-font); background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.game .nego-pick button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 14px; font-family: var(--game-font); background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.nego-pick .country-flag { width: 21px; height: 14px; }
 .game .nego-pick button[aria-pressed="true"] { background: var(--nc); color: #2a1e08; box-shadow: 0 0 0 2px #2a1e08, 0 2px 0 rgba(0, 0, 0, .4); }
 .game .nego-kind button { padding: 6px 16px; border-radius: 9px; font-family: var(--game-font); background: rgba(255, 255, 255, .08); }
 .game .nego-kind button[aria-pressed="true"] { background: var(--brass); color: #2a1e08; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 3px 0 #7a5a18; }
@@ -405,7 +404,7 @@
 @keyframes reply-pop { from { transform: scale(.8); opacity: 0; } }
 @keyframes stamp { from { transform: rotate(-12deg) scale(2.2); opacity: 0; } }
 @keyframes seat-in { from { transform: translateY(-10px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .need-bubble button, .toast.need .t-ico, .nego-reply, .stamp, .seat.them .flag { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .need-bubble button, .toast.need .t-ico, .nego-reply, .stamp, .seat.them .country-flag { animation: none; } }
 .nego label { display: inline-flex; gap: 5px; align-items: center; font-size: .85rem; color: #f3dcb0; }
 .game .nego-pick button[aria-pressed="true"]:hover { background: var(--nc); }
 .game .nego-kind button[aria-pressed="true"]:hover { background: var(--brass); }
@@ -422,6 +421,5 @@
 .board-note > div > b { font-family: var(--game-font); font-weight: 400; font-size: 1rem; }
 .board-note span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: .85rem; }
 .board-note span .resource-icon { width: 18px; height: 18px; color: #8a5a1f; }
-.board-note .flag { width: 34px; height: 34px; }
 .board-note small { color: #7a5a3a; font-size: .75rem; }
 .board-tip { margin: -4px 0 8px; font-size: .8rem; color: #f0dcb4; }
