@@ -65,6 +65,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `progress` | `{export_value, export_target, main_levelled, avg_happy, operating_short_days, emergency_paid}` |
 | `happiness`, `cash_by_round`, `upgrades`, `trust` | 라운드별 만족도·현금, 투자 기록, 나라별 신뢰도 |
 | `quotes`, `prices`, `base_prices` | 기준 가격 `{good:{gen:G}}`, 시세, 기초 가격 |
+| `maker_gen` | `{machine, electronics: 세대}` 그 물건을 만드는 나라들의 가장 낮은 세대(시장에 없을 때 값 어림용, 읽기만) |
 | `names`, `goods` | 나라·물건 한국어 이름 |
 | `profiles` | 지도용 나라 정보 `{나라: {main, expand, focus, levels:{산업:레벨}, student, evaluated}}`(9개국 모두). `evaluated`=false는 AI 전용 추가 3개국 |
 | `world_trades` | 이번 라운드의 모든 거래(지도 무역로용). 형식은 `transactions_this_round`와 같음. 교사 상태에도 있음 |

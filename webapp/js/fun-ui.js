@@ -105,16 +105,20 @@ export function createFun({ root, storageKey, toast, onAction }) {
   function celebrate(list) {
     const sold = list.filter((x) => x.kind === 'sell'), bought = list.filter((x) => x.kind === 'buy');
     const name = (n) => S.names[n] || n;
+    // 판 것과 산 것을 알림 하나로 묶는다(같은 물건은 합쳐서)
+    const sum = (arr, who) => { const m = new Map(); for (const x of arr) { const k = x.l.good + '|' + who(x); m.set(k, (m.get(k) || 0) + x.l.qty); }
+      return [...m].map(([k, q]) => { const [g, n] = k.split('|'); return [S.goods[g], q, name(n)]; }); };
+    const parts = [];
     if (sold.length) {
-      const items = sold.map((x) => `${S.goods[x.l.good]} ${x.l.qty}개 → ${name(x.l.buyer)}`).join(', ');
       const cash = sold.reduce((a, x) => a + (x.t.cash && x.t.cash.payee === S.country ? x.t.cash.amount : 0), 0);
-      toast({ kind: 'ok', icon: 'ship', title: '출항!', text: items + (cash ? ` (+${cash}G)` : ''), ms: 4500 });
+      parts.push(sum(sold, (x) => x.l.buyer).map(([g, q, n]) => `${g} ${q}개 → ${n}`).join(', ') + (cash ? ` (+${cash}G)` : ''));
       coins(sold.reduce((a, x) => a + x.l.qty, 0)); play('coin'); setTimeout(() => play('ship'), 180);
     }
     if (bought.length) {
-      toast({ kind: '', icon: 'trade', title: '입항!', text: bought.map((x) => `${S.goods[x.l.good]} ${x.l.qty}개 ← ${name(x.l.seller)}`).join(', '), ms: 4000 });
+      parts.push(sum(bought, (x) => x.l.seller).map(([g, q, n]) => `${g} ${q}개 ← ${n}`).join(', '));
       if (!sold.length) play('ship');
     }
+    toast({ kind: sold.length ? 'ok' : '', icon: sold.length ? 'ship' : 'trade', title: sold.length ? (bought.length ? '출항! · 입항!' : '출항!') : '입항!', text: parts.join(' / '), ms: 4500 });
   }
 
   // ---- badges

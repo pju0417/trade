@@ -856,6 +856,9 @@ class Session:
                 'names': {n: NAME_KO[n] for n in g.cs}, 'goods': {k: GOOD_KO[k] for k in GOODS},
                 'base_prices': dict(PRICE), 'prices': {k: round(v, 2) for k, v in g.prices.items()},
                 'quotes': {k: {gen: g.quote(k, gen) for gen in ((1, 2, 3) if k in DURABLES else (1,))} for k in GOODS},
+                # 기계·전자제품을 만드는 나라들의 세대(가장 낮은 것): 시장에 없을 때 값을 어림하는 데 쓴다(읽기만)
+                'maker_gen': {k: min([getattr(c, 'machine_tech' if k == 'machine' else 'elec_tech') for c in g.cs.values()
+                                      if c.levels.get(k, 0) > 0] or [1]) for k in DURABLES},
                 'population': g.pop(), 'food_need': g.food_need(),
                 'operating_schedule': self._operating_schedule(),
                 'settlement_plan': self.settlement_plan(),

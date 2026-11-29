@@ -44,12 +44,6 @@ const START_DIST = 50; // camera distance of the first view (world home view = a
 const GOODS = ['wheat', 'banana', 'fuel', 'ore', 'machine', 'electronics'];
 const GEN_GOODS = ['machine', 'electronics'];
 const PARTS = { export: '수출', industry: '산업', living: '생활', trade: '무역', utilization: '물건 활용', cash: '현금' };
-const PHASE_START = {
-  listing: ['listing', '판매 등록이 시작됐어요', '남는 물건을 시장에 내놓으세요. AI 나라 가격을 보고 정하면 좋아요.'],
-  trading: ['trading', '거래가 시작됐어요', '필요한 물건을 사거나 다른 나라에 직접 거래를 제안하세요.'],
-  invest: ['invest', '투자 시간이에요', '산업을 키우고 다음 라운드 주력 산업을 정하세요.'],
-  finished: ['finished', '게임이 끝났어요', '우리 나라 목표 달성도를 확인하세요.'],
-};
 
 const params = new URLSearchParams(location.search);
 for (const k of ['room', 'country', 'pin']) if (params.get(k)) drafts['join-' + k] = params.get(k);
@@ -237,8 +231,12 @@ function drawMenu() {
 }
 
 // ---------------------------------------------------------------- notifications
+// 잠깐 뜨는 알림은 2개까지만(새것이 오면 오래된 것을 닫고, 같은 제목은 바꿔 끼운다). 정보를 한꺼번에 쏟지 않게.
+const TOAST_MAX = 2;
 function pushToast(t) {
   const id = ++toastSeq;
+  const same = toasts.findIndex((x) => x.title === t.title); if (same >= 0) toasts.splice(same, 1);
+  while (toasts.length >= TOAST_MAX) toasts.shift();
   toasts.push({ id, ...t, until: t.ms ? Date.now() + t.ms : null });
   drawToasts();
   if (t.ms) setTimeout(() => { const i = toasts.findIndex((x) => x.id === id); if (i >= 0) { toasts.splice(i, 1); drawToasts(); } }, t.ms);
@@ -247,14 +245,14 @@ function persistentToasts() {
   const out = [];
   if (S.room?.paused) out.push({ sig: 'paused', kind: 'warn', icon: 'pause', title: '잠시 멈췄어요', text: '선생님이 게임을 멈췄어요. 시간도 멈춰 있어요.' });
   if (!S.is_student && S.phase !== 'finished') out.push({ sig: 'ai', kind: 'warn', icon: 'ai', title: 'AI가 운영 중', text: '지금은 선생님이 우리 나라를 AI에게 맡겼어요.' });
-  const sh = shortages();
+  const sh = trading() ? shortages() : []; // 주민 요청 카드는 살 수 있는 거래 단계에만(다른 단계는 수도 말풍선·정산 준비 칩으로)
   if (sh.length) {
     const sig = 'short:' + S.round + ':' + sh.map((r) => `${r.good}${r.short}`).join(',');
     // 주민 요청서: 모자란 물건마다 그림·채운 정도·몇 개 더
     const rows = sh.map((r) => `<div class="need-row">${icon(r.good)}<span class="need-name">${esc(r.label)}<small>${esc(r.purpose.split('(')[0].trim())}</small></span>
       <span class="need-bar" aria-hidden="true"><i style="width:${Math.round(100 * Math.min(1, r.have / Math.max(1, r.need)))}%"></i></span><em>${r.short}개 더</em></div>`).join('');
     out.push({ sig, kind: 'warn need', icon: 'warn', title: `${S.label} 주민들이 기다려요`,
-      html: `${rows}<p class="need-foot">${trading() ? '이번 라운드 정산 전에 구해야 해요.' : '거래 단계에서 구할 수 있어요.'}</p>`,
+      html: `${rows}<p class="need-foot">${S.round}라운드(이번 라운드) 정산 전에 구해야 해요.</p>${needMoney(sh)}`,
       text: sh.map((r) => `${r.label} ${r.short}개 (${r.purpose})`).join(', '),
       actions: [[trading() ? '시장에서 구하기' : '시장 보기', 'market'], ['협상하기', 'trade']] });
   }
@@ -263,6 +261,17 @@ function persistentToasts() {
       actions: [['수락', `respond:${o.id}:1`], ['거절', `respond:${o.id}:0`]] });
   }
   return out.filter((t) => !dismissed.has(t.sig));
+}
+// 주민 요청 카드 아래: 시장에 없는 물건, 돈이 모자란 정도, 그다음에 살 물건(몇 라운드 뒤)
+function needMoney(sh) {
+  const none = sh.filter((r) => !(S.market || []).some((o) => o.good === r.good && o.seller !== S.country));
+  const cost = sh.filter((r) => !none.includes(r)).reduce((a, r) => a + r.short * priceOf(r.good), 0);
+  const out = [];
+  for (const r of none) out.push(`아직 시장에 ${esc(r.label)}을(를) 파는 나라가 없어요. 협상하기로 만드는 나라에 물어보거나 다음 라운드 시장을 기다려요.`);
+  if (cost > S.cash) out.push(`사려면 약 ${cost}G가 필요한데 지금 ${S.cash}G예요. <b>${cost - S.cash}G 모자라요.</b> 남는 물건을 팔면 살 수 있어요.`);
+  const later = upcomingBuys().filter((x) => x.round > S.round).slice(0, 2);
+  if (later.length) out.push(`그다음: ${esc(buysText(later))}`);
+  return out.length ? `<p class="need-money">${out.join('<br>')}</p>` : '';
 }
 function drawToasts() {
   if (!S) return;
@@ -397,16 +406,21 @@ function tradeWindow() {
 }
 
 function investWindow() {
+  const buys = S.phase === 'invest' ? upcomingBuys() : [], need = buys.reduce((a, x) => a + x.qty * x.price, 0);
   const inv = S.invest_options.map((o) => {
     const mats = [o.ore && `광물 ${o.ore}개`, o.machine_gen && `기계 ${o.machine_gen}세대 이상`].filter(Boolean);
     return `<li class="row">${icon(o.good)}<div class="name"><b>${esc(o.label)} Lv.${o.level} → ${o.next_level}</b>
       <small>${o.main ? '대표 산업 · ' : o.new_industry ? '새 산업 · ' : ''}재료: ${mats.join(', ') || '없음'}</small>
-      ${o.ok ? '' : `<small class="dear">${esc(o.reasons.join(' · '))}</small>`}</div>
+      ${o.ok ? '' : `<small class="dear">${esc(o.reasons.join(' · '))}</small>`}
+      ${o.ok && S.phase === 'invest' && need && S.cash - o.cost < need ? `<small class="dear">투자하면 ${S.cash - o.cost}G 남아요. ${esc(buysText(buys.slice(0, 2)))}를 사기 어려울 수 있어요.</small>` : ''}</div>
       <div class="price">${o.cost}G</div>${o.ok ? `<button class="btn" data-act="invest" data-good="${o.good}">투자</button>` : ''}</li>`;
   }).join('');
   const focus = `<div class="form"><div class="line"><label>다음 라운드 주력 산업 <select data-k="focus">${Object.keys(S.levels).map((g) => `<option value="${g}" ${g === S.next_focus ? 'selected' : ''}>${esc(label(g))}</option>`).join('')}</select></label>
     <button class="btn" data-act="focus">정하기</button></div></div>`;
-  return ['투자', `<p>대표 산업 <b>${esc(label(S.main))}</b> · 이번 주력 <b>${esc(label(S.focus))}</b> · 다음 주력 <b>${esc(label(S.next_focus))}</b></p>
+  const plan = buys.length ? `<div class="money-plan ${S.cash >= need ? 'ok' : 'short'}"><b>${uiIcon('coin', 'coin')} 앞으로 살 물건</b>
+    <ul>${buys.map((x) => `<li>${icon(x.good)} <span>${x.round}라운드(${whenText(x.round)}) 정산</span> ${esc(label(x.good))} ${x.qty}개 <em>${costText(x.good, x.qty)}</em></li>`).join('')}</ul>
+    <p>지금 ${S.cash}G · 모두 사려면 최대 약 ${need}G${S.cash >= need ? '' : ` → <b>${need - S.cash}G 모자라요</b>. 투자하기 전에 남는 물건을 팔 계획을 세워요.`}</p></div>` : '';
+  return ['투자', `${S.phase === 'invest' ? plan : ''}<p>대표 산업 <b>${esc(label(S.main))}</b> · 이번 주력 <b>${esc(label(S.focus))}</b> · 다음 주력 <b>${esc(label(S.next_focus))}</b></p>
     ${S.phase === 'invest' ? '' : '<p class="win-note">투자는 투자 단계에서 할 수 있어요(1~7라운드, 라운드당 1번).</p>'}
     <h3>산업 키우기</h3><ul class="rows">${inv || '<li class="row">지금 투자할 수 있는 산업이 없어요.</li>'}</ul>
     ${S.phase === 'invest' ? `<h3>주력 산업</h3>${focus}` : ''}`];
@@ -433,10 +447,40 @@ function deadlines() {
   for (let r = Math.max(from, 2); r <= 9; r++) if (needIn(r, 'wheat') > needIn(r - 1, 'wheat')) { out.push({ round: r, food: true, need: needIn(r, 'wheat') }); break; }
   return out.sort((a, b) => a.round - b.round);
 }
+// 몇 라운드 뒤인지: 이번 라운드 / 다음 라운드 / N라운드 뒤
+function whenText(r) { const k = r - S.round; return k <= 0 ? '이번 라운드' : k === 1 ? '다음 라운드' : `${k}라운드 뒤`; }
 function deadlineText(x) {
-  return x.food ? `${x.round}라운드부터 밀·바나나가 ${x.need}개씩 필요해요`
-    : `${x.round}라운드 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요 (지금 창고 ${x.have}개)`;
+  return x.food ? `${x.round}라운드(${whenText(x.round)})부터 밀·바나나가 ${x.need}개씩 필요해요`
+    : `${x.round}라운드(${whenText(x.round)}) 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요 (지금 창고 ${x.have}개)`;
 }
+// 앞으로 사야 할 물건(우리가 만들지 않는 것만): 정산 달력을 따라 창고를 써 보며 처음 모자라는 라운드와 대략 값
+// 값 = 시장의 가장 싼 다른 나라 물건. 시장에 없으면 지금 시세로 어림한다. 기계·전자제품은 만드는 나라가 다음 라운드에
+// 세대를 올릴 수 있어 '지금 세대 ~ 한 세대 위' 범위로 보여 주고, 계산은 넉넉하게 위쪽 값을 쓴다.
+function priceRange(g) {
+  const ls = (S.market || []).filter((o) => o.good === g && o.seller !== S.country).map((o) => o.price);
+  if (ls.length) return [Math.min(...ls), Math.min(...ls)];
+  const q = (S.quotes || {})[g] || {}, mg = (S.maker_gen || {})[g];
+  if (mg) return [q[mg] || 0, q[mg + 1] || q[mg] || 0];
+  const p = Math.round((S.prices || {})[g] || q[1] || 0); return [p, p];
+}
+const priceOf = (g) => priceRange(g)[1];
+const costText = (g, n) => { const [lo, hi] = priceRange(g); return lo === hi ? `약 ${n * hi}G` : `약 ${n * lo}~${n * hi}G`; };
+function upcomingBuys(rounds = 3) {
+  if (!S.settlement_plan || S.phase === 'finished') return [];
+  const from = planFrom(), out = [];
+  for (const g of CAL_GOODS) {
+    if ((S.levels[g] || 0) > 0) continue; // 우리가 만드는 물건은 생산으로 채워진다
+    let have = stockOf(g).free + stockOf(g).listed, first = null, qty = 0;
+    for (let r = from; r < from + rounds && r <= 9; r++) {
+      const n = needIn(r, g); if (!n) continue;
+      if (g === 'electronics') { if (n > have) { first = first ?? r; qty += n - have; have = n; } } // 쓰고 없어지지 않음
+      else { const short = Math.max(0, n - have); have = Math.max(0, have - n); if (short) { first = first ?? r; qty += short; } }
+    }
+    if (qty) out.push({ good: g, qty, round: first, price: priceOf(g) });
+  }
+  return out.sort((a, b) => a.round - b.round);
+}
+function buysText(list) { return list.map((x) => `${x.round}라운드(${whenText(x.round)}) ${label(x.good)} ${x.qty}개 ${costText(x.good, x.qty)}`).join(', '); }
 function deadlineList() {
   const d = deadlines();
   return d.length ? `<ul class="deadlines">${d.map((x) => `<li class="${x.food ? '' : x.have >= x.need ? 'ok' : 'short'}">${x.food ? icon('wheat') + icon('banana') : icon(x.good)}<span class="dl-text">${esc(deadlineText(x))}</span>${x.food ? '' : `<em>${x.have >= x.need ? '준비됨' : `${x.need - x.have}개 더`}</em>`}</li>`).join('')}</ul>` : '';
@@ -619,8 +663,7 @@ function onPhase() {
   else if (S.phase === 'finished') win = 'result';
   // 처음 들어올 때: 지도를 불러오는 동안 전체 화면 소개(이 기기에서 방·나라당 한 번, 나중에는 목표 창에서 다시 보기)
   if (first && S.is_student && S.phase !== 'finished' && !introSeen()) introOpen = true;
-  const [ico, title, text] = PHASE_START[S.phase] || [];
-  if (title && !(first && S.phase === 'finished')) pushToast({ icon: ico, title: `${S.round}라운드 · ${title}`, text, ms: 5000, kind: 'ok' });
+  // 단계 시작 알림은 띄우지 않는다: 위쪽 단계 표시·단계별 창·라운드 카드·선장이 이미 알려 준다
 }
 
 function draw() {
@@ -759,7 +802,7 @@ async function act(el) {
     }
   } else if (a === 'respond') r = await me.respond(num(el.dataset.id), el.dataset.acc === '1');
   else if (a === 'withdraw') r = await me.withdraw(num(el.dataset.id));
-  else if (a === 'ready') r = await me.ready(el.dataset.on === '1');
+  else if (a === 'ready') { r = await me.ready(el.dataset.on === '1'); if (r?.ok) { draw(); r = null; } } // 준비 표시는 다이얼이 보여 준다(알림 없음)
   else if (a === 'invest') r = await me.invest(el.dataset.good);
   else if (a === 'focus') r = await me.focus(d('focus') || S.next_focus);
   if (r) result(r);
@@ -767,7 +810,7 @@ async function act(el) {
 function result(r) {
   // AI 나라에 보낸 제안은 ok:true여도 accepted:false면 거절이다
   const good = r.ok && r.accepted !== false;
-  pushToast({ kind: good ? 'ok' : 'warn', icon: good ? 'check' : 'cross', title: !r.ok ? '안 됐어요' : r.accepted === false ? '거절됐어요' : r.accepted ? '거래 성사!' : '완료', text: r.msg, ms: good ? 3500 : 6000 });
+  pushToast({ kind: good ? 'ok' : 'warn', icon: good ? 'check' : 'cross', title: !r.ok ? '안 됐어요' : r.accepted === false ? '거절됐어요' : r.accepted ? '거래 성사!' : '완료', text: r.msg, ms: good ? 2500 : 5000 });
   draw();
 }
 
