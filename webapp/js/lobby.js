@@ -13,7 +13,7 @@ if (LOCAL_FLAG) for (const link of document.querySelectorAll('.entry')) link.sea
   const host = $('#title-map');
   try {
     const { createWorld } = await import('./world-engine.js');
-    await createWorld(host, { panel: false, political: false, theme: 'game', controls: false, labels: false });
+    await createWorld(host, { panel: false, political: false, theme: 'game', controls: false, labels: false, maxFps: 30 });
     host.classList.add('live');
   } catch (e) {
     applyMapBackground(host); // 3D가 안 되는 기기

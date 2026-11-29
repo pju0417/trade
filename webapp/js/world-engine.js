@@ -663,6 +663,15 @@ function createWorldMap(container, THREE, opts) {
         '  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.17, 0.21, 0.26), vec3(0.12, 0.35, 0.85), me), clamp(bd * (0.4 + 0.6 * uMix) + coast * uMix * 0.85, 0.0, 1.0) * uBorder);'
       ].join('\n'));
   };
+  // 멀리서 볼 때 쓰는 지형: 같은 꼭짓점에서 한 칸씩 건너뛴 삼각형(삼각형 수 1/4)
+  var terrGeoFar = (function () {
+    var VW = FW / MESH_STEP + 1, VH = FH / MESH_STEP + 1, cols = [], rows = [], i, j;
+    for (i = 0; i < VW - 1; i += 2) cols.push(i); cols.push(VW - 1); for (j = 0; j < VH - 1; j += 2) rows.push(j); rows.push(VH - 1);
+    var idx = new Uint32Array((cols.length - 1) * (rows.length - 1) * 6), p = 0;
+    for (j = 0; j < rows.length - 1; j++) for (i = 0; i < cols.length - 1; i++) { var a = rows[j] * VW + cols[i], b = rows[j] * VW + cols[i + 1], c = rows[j + 1] * VW + cols[i], d = rows[j + 1] * VW + cols[i + 1]; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d; }
+    var g = new THREE.BufferGeometry(); ['position', 'uv', 'normal'].forEach(function (k) { g.setAttribute(k, terrGeo.attributes[k]); }); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.boundingSphere = terrGeo.boundingSphere; g.boundingBox = terrGeo.boundingBox; return g;
+  })();
   var terrain = new THREE.Mesh(terrGeo, terrMat); terrain.receiveShadow = true; scene.add(terrain);
 
   // ───────────────────────── 바다 ─────────────────────────
@@ -980,6 +989,22 @@ function createWorldMap(container, THREE, opts) {
       var dev = top >= TUNNEL_LEVEL; t.pass.visible = !dev; t.tun.visible = dev; t.open = dev;
     });
   }
+  // 산업 건물(Tripo 모델): 카메라 가까이 있는 것만 원본, 나머지는 가벼운 모델(propLow)로 나눠 그린다
+  var PROP_ALL = {}, propLow = {}, propSplitAt = null;
+  function splitProps() {
+    if (!target) return; // 카메라가 아직 없으면(처음 만들 때) 나중에 나눈다
+    var R = dist > 7 ? -1 : dist * 1.2 + 1.5, R2 = R * R;
+    PROP_TYPES.forEach(function (t) {
+      var lo = propLow[t], all = PROP_ALL[t]; if (!lo || !all) return;
+      var hi = propMesh[t], he = hi.instanceMatrix.array, le = lo.instanceMatrix.array, nh = 0, nl = 0;
+      for (var o = 0; o < all.length; o += 16) {
+        var dx = all[o + 12] - target.x, dz = all[o + 14] - target.z, near = R > 0 && dx * dx + dz * dz < R2, dst = near ? he : le, k = (near ? nh++ : nl++) * 16;
+        for (var q = 0; q < 16; q++) dst[k + q] = all[o + q];
+      }
+      hi.count = nh; lo.count = nl; hi.instanceMatrix.needsUpdate = true; lo.instanceMatrix.needsUpdate = true;
+    });
+    propSplitAt = { x: target.x, z: target.z, d: dist };
+  }
   function rebuildProps() {
     var cnt = {}; PROP_TYPES.forEach(function (t) { cnt[t] = 0; });
     NATIONS.forEach(function (n) {
@@ -996,7 +1021,8 @@ function createWorldMap(container, THREE, opts) {
         }
       });
     });
-    PROP_TYPES.forEach(function (t) { propMesh[t].count = cnt[t]; propMesh[t].instanceMatrix.needsUpdate = true; });
+    PROP_TYPES.forEach(function (t) { propMesh[t].count = cnt[t]; propMesh[t].instanceMatrix.needsUpdate = true; PROP_ALL[t] = propMesh[t].instanceMatrix.array.slice(0, cnt[t] * 16); });
+    propSplitAt = null; splitProps();
     updateTunnels();
   }
 
@@ -1487,7 +1513,8 @@ function createWorldMap(container, THREE, opts) {
     });
     legendDirty = true;
   }
-  var _tp = new THREE.Vector3(), _tt = new THREE.Vector3();
+  var _tp = new THREE.Vector3(), _tt = new THREE.Vector3(), _wp = new THREE.Vector3();
+  function vehLod(mesh, m) { if (!m || !m.low) return; mesh.getWorldPosition(_wp); var g = camera.position.distanceToSquared(_wp) > LOD_VEH2 ? m.low : m.geo; if (mesh.geometry !== g) mesh.geometry = g; }
   function updateTraffic(rOp) {
     var sc = clamp(dist * 0.05, 1, 6), ssc = sc * SHIP_SCALE;
     routes.forEach(function (r) {
@@ -1496,12 +1523,13 @@ function createWorldMap(container, THREE, opts) {
         var u = (((clock * r.speed + v.off) % 1) + 1) % 1 /* 시작 직후 clock이 음수여도 0~1 */, env = sstep(0, 0.025, u) * (1 - sstep(0.975, 1, u));
         if (r.air) { // 두 공항을 오간다(순간이동 없음). u 앞 절반은 A→B, 뒤 절반은 B→A
           var T1 = planeLeg(r.A, r.B), tt = u * 2 * T1; if (tt < T1) planeAt(r.A, r.B, tt, _pose); else planeAt(r.B, r.A, tt - T1, _pose);
-          v.m.position.set(_pose.x, _pose.y, _pose.z); v.m.rotation.set(0, Math.atan2(-_pose.hz, _pose.hx), _pose.pitch); v.m.scale.setScalar(sc); return; }
+          v.m.position.set(_pose.x, _pose.y, _pose.z); v.m.rotation.set(0, Math.atan2(-_pose.hz, _pose.hx), _pose.pitch); v.m.scale.setScalar(sc); if (!v.own) vehLod(v.m, PLANE_MODEL); return; }
         // 배는 두 항구 사이를 오간다(갈 때 u 0~0.5, 올 때 0.5~1). 부두에서 잠깐 멈췄다가 천천히 출발·도착한다
         var ph = u * 2, fwd = ph < 1, pp = fwd ? ph : 2 - ph, dw = r.dwell;
         pp = clamp((pp - dw) / (1 - 2 * dw), 0, 1); var ea = r.ease; pp = pp < ea ? pp * pp / (2 * ea) / (1 - ea) : pp > 1 - ea ? 1 - (1 - pp) * (1 - pp) / (2 * ea) / (1 - ea) : (pp - ea / 2) / (1 - ea);
         r.curve.getPointAt(pp, _tp); r.curve.getTangentAt(pp, _tt);
         v.m.position.set(_tp.x, Math.sin(clock * 1.6 + v.off * 9) * 0.0015, _tp.z); v.m.rotation.set(Math.sin(clock * 1.1 + v.off * 7) * 0.035, Math.atan2(-_tt.z, _tt.x) + (fwd ? 0 : Math.PI), 0); v.m.scale.setScalar(ssc);
+        if (!v.own) vehLod(v.m, SHIPGEO[v.model]);
       });
     });
   }
@@ -1714,6 +1742,41 @@ function createWorldMap(container, THREE, opts) {
     for (var i = 0; i < n; i++) for (var c = 0; c < k; c++) { var v = a[get[c]](i); out[i * k + c] = a.normalized ? Math.max(v / d, -1) : v; }
     return new THREE.BufferAttribute(out, k);
   }
+  // 가벼운 모델: 가까운 꼭짓점을 격자 칸(+면 방향 6가지)마다 하나로 합친다. 멀리 있는 모델·배·비행기에 쓴다
+  function simplifyGeo(geo, cells) {
+    var P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, I = geo.index ? geo.index.array : null;
+    geo.computeBoundingBox(); var b = geo.boundingBox, cs = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / cells || 1, K = cells + 2;
+    var ids = new Map(), remap = new Int32Array(P.count), np = [], nn = [], nu = [], cnt = [];
+    for (var i = 0; i < P.count; i++) {
+      var x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N ? N.getX(i) : 0, ny = N ? N.getY(i) : 1, nz = N ? N.getZ(i) : 0;
+      var ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), nb = ax >= ay && ax >= az ? (nx > 0 ? 0 : 1) : ay >= az ? (ny > 0 ? 2 : 3) : (nz > 0 ? 4 : 5);
+      var key = ((Math.floor((x - b.min.x) / cs) * K + Math.floor((y - b.min.y) / cs)) * K + Math.floor((z - b.min.z) / cs)) * 6 + nb, id = ids.get(key);
+      if (id === undefined) { id = cnt.length; ids.set(key, id); cnt.push(0); np.push(0, 0, 0); nn.push(0, 0, 0); nu.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); }
+      np[id * 3] += x; np[id * 3 + 1] += y; np[id * 3 + 2] += z; nn[id * 3] += nx; nn[id * 3 + 1] += ny; nn[id * 3 + 2] += nz; cnt[id]++; remap[i] = id;
+    }
+    var nv = cnt.length, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+    for (var v = 0; v < nv; v++) {
+      var c = cnt[v], l = Math.hypot(nn[v * 3], nn[v * 3 + 1], nn[v * 3 + 2]) || 1;
+      for (var q = 0; q < 3; q++) { pos[v * 3 + q] = np[v * 3 + q] / c; nor[v * 3 + q] = nn[v * 3 + q] / l; }
+    }
+    var tri = [], seen = new Set(), n = I ? I.length : P.count;
+    for (var t = 0; t < n; t += 3) {
+      var a0 = remap[I ? I[t] : t], b0 = remap[I ? I[t + 1] : t + 1], c0 = remap[I ? I[t + 2] : t + 2];
+      if (a0 === b0 || b0 === c0 || a0 === c0) continue;
+      var s3 = [a0, b0, c0].sort(function (u, w) { return u - w; }).join(','); if (seen.has(s3)) continue; seen.add(s3); tri.push(a0, b0, c0);
+    }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (U) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(nu), 2));
+    g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(tri) : new Uint16Array(tri), 1)); g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
+  }
+  // 가까우면 원본, 카메라에서 far보다 멀면 가벼운 모델(THREE.LOD: 그릴 때마다 카메라 거리로 고른다)
+  function lodMesh(m, far) {
+    var lod = new THREE.LOD(), hi = new THREE.Mesh(m.geo, m.mat), lo = new THREE.Mesh(m.low, m.mat);
+    [hi, lo].forEach(function (x) { x.castShadow = true; x.receiveShadow = true; });
+    lod.addLevel(hi, 0); lod.addLevel(lo, far); return lod;
+  }
+  var LOD_VEH2 = 6 * 6; // 배·비행기는 카메라에서 6보다 멀면 가벼운 모델
   function prepModel(gltf, name) {
     var fit = MODEL_FIT[name] || { size: 0.3 }, src = null;
     gltf.scene.updateMatrixWorld(true);
@@ -1749,22 +1812,27 @@ function createWorldMap(container, THREE, opts) {
     var map = src.material && src.material.map ? src.material.map : null;
     if (map) { map.encoding = THREE.LinearEncoding; map.anisotropy = renderer.capabilities.getMaxAnisotropy(); map.needsUpdate = true; }
     var mat = new THREE.MeshLambertMaterial({ map: map, color: map ? 0xffffff : 0xcccccc });
-    return { geo: geo, mat: mat };
+    return { geo: geo, mat: mat, low: simplifyGeo(geo, fit.ship || fit.plane ? 9 : 12) };
   }
   function applyModel(name, m) {
-    if (PROP_MODEL) Object.keys(PROP_MODEL).forEach(function (t) { if (PROP_MODEL[t] === name && propMesh[t]) { propMesh[t].geometry = m.geo; propMesh[t].material = m.mat; } });
+    if (PROP_MODEL) Object.keys(PROP_MODEL).forEach(function (t) {
+      if (PROP_MODEL[t] !== name || !propMesh[t]) return;
+      propMesh[t].geometry = m.geo; propMesh[t].material = m.mat;
+      var lo = new THREE.InstancedMesh(m.low, m.mat, PCAP); lo.count = 0; lo.frustumCulled = false; lo.castShadow = true; lo.receiveShadow = true; lo.visible = propMesh[t].visible; scene.add(lo); propLow[t] = lo;
+      propSplitAt = null; splitProps();
+    });
     ports.forEach(function (p) {
       if (PORT_MODEL[p.type] === name) {
-        var pm = new THREE.Mesh(m.geo, m.mat); pm.castShadow = true; pm.receiveShadow = true; p.g.add(pm); p.model = pm;
+        var pm = lodMesh(m, 10); p.g.add(pm); p.model = pm;
         p.term.visible = false; if (!p.custom) p.slot.visible = false; if (p.flame) p.flame.visible = false;
       }
-      if (SHIP_MODEL[p.type] === name) p.ships.forEach(function (s) { s.m.geometry = m.geo; s.m.material = m.mat; });
+      if (SHIP_MODEL[p.type] === name) { p.shipModel = m; p.ships.forEach(function (s) { s.m.geometry = m.geo; s.m.material = m.mat; }); }
     });
     if (name.indexOf('ship_') === 0) { SHIPGEO[name] = m; routes.forEach(function (r) { r.vehicles.forEach(function (v) { if (v.model === name) { if (v.own) v.m.geometry.dispose(); v.m.geometry = m.geo; v.m.material = m.mat; v.own = false; } }); }); }
     if (name === 'plane_cargo') { PLANE_MODEL = m; PLANE_MESHES.forEach(function (pm) { pm.geometry.dispose(); pm.geometry = m.geo; pm.material = m.mat; }); routes.forEach(function (r) { r.vehicles.forEach(function (v) { if (v.plane) v.own = false; }); }); }
     if (name === 'airport_terminal' && AIRPORTS.length) {
       var ag = new THREE.Group();
-      AIRPORTS.forEach(function (ap) { var am = new THREE.Mesh(m.geo, m.mat), c0 = Math.cos(ap.ry), s0 = Math.sin(ap.ry); am.castShadow = true; am.receiveShadow = true; am.position.set(ap.x + 0.05 * c0 + 0.36 * s0, ap.h - 0.004, ap.z - 0.05 * s0 + 0.36 * c0); am.rotation.y = ap.ry; ag.add(am); });
+      AIRPORTS.forEach(function (ap) { var am = lodMesh(m, 9), c0 = Math.cos(ap.ry), s0 = Math.sin(ap.ry); am.position.set(ap.x + 0.05 * c0 + 0.36 * s0, ap.h - 0.004, ap.z - 0.05 * s0 + 0.36 * c0); am.rotation.y = ap.ry; ag.add(am); });
       if (AP_BLD) { AP_BLD.visible = false; var bi = cityMeshes.indexOf(AP_BLD); if (bi >= 0) cityMeshes.splice(bi, 1); }
       scene.add(ag); cityMeshes.push(ag); modelGroups.push(ag);
     }
@@ -1772,7 +1840,7 @@ function createWorldMap(container, THREE, opts) {
       var grp = new THREE.Group();
       SETTLE.forEach(function (s) {
         if (s.capital !== (name === 'city_capital')) return;
-        var cm = new THREE.Mesh(m.geo, m.mat); cm.castShadow = true; cm.receiveShadow = true;
+        var cm = lodMesh(m, name === 'city_capital' ? 12 : 8);
         cm.position.set(s.x, heightAt(s.x, s.z) - 0.02, s.z); cm.rotation.y = -(s.ang || 0); grp.add(cm);
       });
       scene.add(grp); cityMeshes.push(grp); modelGroups.push(grp);
@@ -1976,11 +2044,17 @@ function createWorldMap(container, THREE, opts) {
   setMe(opts.me || null); refreshNatBar();
 
   // ───────────────────────── 매 프레임 ─────────────────────────
-  var _p = new THREE.Vector3(), _pp = {}, raf = 0, last = performance.now(), clock = 0, hudTick = 0;
+  var _p = new THREE.Vector3(), _pp = {}, raf = 0, last = performance.now(), clock = 0, hudTick = 0, perf = { cpu: 0, gap: 16, n: 0, low: false }, MIN_GAP = opts.maxFps ? 1000 / opts.maxFps - 2 : 0; // perf: 한 프레임 CPU 시간·프레임 간격 평균(ms)
   function setLayer(i, on) { var d = layEls[i]; d.style.color = on ? '#1f2933' : '#9aa5b1'; d.firstChild.style.background = on ? '#2bb673' : '#cfd6dd'; }
   function project(v, out) { _p.copy(v).project(camera); var w = canvas.clientWidth, h = canvas.clientHeight; out.x = (_p.x * 0.5 + 0.5) * w; out.y = (-_p.y * 0.5 + 0.5) * h; out.ok = _p.z < 1 && _p.x > -1.15 && _p.x < 1.15 && _p.y > -1.15 && _p.y < 1.15; return out; }
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (MIN_GAP && now - last < MIN_GAP) return; // 첫 화면 등: 초당 그리기 횟수 제한
+    var tCpu = performance.now(); if (now - last < 250) perf.gap += (now - last - perf.gap) * 0.05;
+    // 느린 기기: 모델을 다 불러온 뒤 4초 넘게 프레임 간격이 40ms(25fps)보다 길면 해상도·그림자 품질을 낮춘다(한 번만)
+    if (!perf.low && !document.hidden && modelsLoaded + modelsFailed >= (USE_MODELS ? Object.keys(MODEL_FIT).length : 0) && ++perf.n > 240 && perf.gap > 40 && !MIN_GAP) {
+      perf.low = true; renderer.setPixelRatio(1); sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
     var dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
     if (fly) {
       var e = Math.min(1, (now - fly.t0) / fly.dur), k = e < 0.5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2;
@@ -1995,6 +2069,9 @@ function createWorldMap(container, THREE, opts) {
     oceanMat.specular.setScalar(0.35 * detail); oceanMat.normalScale.set(0.6 * detail, 0.6 * detail);
     waveTex.offset.x += dt * 0.004; waveTex.offset.y += dt * 0.0025; riverTex.offset.x -= dt * 0.35; riverMat.normalScale.set(0.3 * detail + 0.05, 0.3 * detail + 0.05); riverW.value = Math.min(0.2, dist * 0.0022);
     scene.fog.near = dist * 1.7; scene.fog.far = dist * 5.5;
+    // 그림자는 가까이 볼 때만(멀리서는 거의 안 보이는데, 인스턴스 나무·건물이 지도 전체에서 그림자 그리기를 한 번 더 한다)
+    var wantSh = z < 0.5; if (sun.castShadow !== wantSh) sun.castShadow = wantSh;
+    var tg = z > (terrain.geometry === terrGeoFar ? 0.6 : 0.64) ? terrGeoFar : terrGeo; if (terrain.geometry !== tg) terrain.geometry = tg; // 멀리서는 성긴 지형
     var sh = clamp(dist * 0.75, 1.2, 9); sun.shadow.camera.left = -sh; sun.shadow.camera.right = sh; sun.shadow.camera.top = sh; sun.shadow.camera.bottom = -sh; sun.shadow.camera.near = 0.1; sun.shadow.camera.far = 60; sun.shadow.camera.updateProjectionMatrix();
     sun.position.set(target.x + SUN_DIR.x * 25, SUN_DIR.y * 25, target.z + SUN_DIR.z * 25); sun.target.position.set(target.x, 0, target.z); sun.target.updateMatrixWorld();
     var rOp = sstep(0.38, 0.55, z); routeW.value = dist * 0.0017;
@@ -2003,10 +2080,12 @@ function createWorldMap(container, THREE, opts) {
     updateTrees(z);
     if (growT < 1) growT = Math.min(1, growT + dt * 2.2); growU.value = sstep(0, 1, growT);
     var propVis = z < 0.63; // 항구·산업 건물도 마을 집과 같은 거리에서 함께 보인다(따로 튀어나오지 않게)
-    PROP_TYPES.forEach(function (t) { propMesh[t].visible = propVis; });
+    PROP_TYPES.forEach(function (t) { propMesh[t].visible = propVis; if (propLow[t]) propLow[t].visible = propVis; });
+    if (propVis && (!propSplitAt || Math.hypot(target.x - propSplitAt.x, target.z - propSplitAt.z) > 0.4 + dist * 0.15 || Math.abs(Math.log(dist / propSplitAt.d)) > 0.15)) splitProps();
     ports.forEach(function (p) {
       var dx = p.n.port.x - target.x, dz = p.n.port.z - target.z; p.g.visible = propVis && dx * dx + dz * dz < Math.pow(dist * 2.2 + 4, 2);
       if (!p.g.visible) return;
+      if (p.shipModel) p.ships.forEach(function (sh2) { vehLod(sh2.m, p.shipModel); });
       if (p.flame) { var f = 0.85 + Math.sin(clock * 23 + p.n.i) * 0.12 + Math.sin(clock * 37) * 0.08; p.flame.scale.set(f, f * 1.2, f); }
     });
     var cityVis = z < 0.63; cityMeshes.forEach(function (m) { m.visible = cityVis; }); if (cityVis) updateDeco(clock);
@@ -2024,6 +2103,7 @@ function createWorldMap(container, THREE, opts) {
     });
     stepMood(dt);
     renderer.render(scene, camera);
+    perf.cpu += (performance.now() - tCpu - perf.cpu) * 0.05;
     if ((hudTick += dt) > 0.15 && hasPanel) {
       hudTick = 0;
       var lv = z > 0.64 ? 0 : z > 0.43 ? 1 : 2;
@@ -2040,7 +2120,17 @@ function createWorldMap(container, THREE, opts) {
     flyTo: flyTo, flyToNation: flyToNation, selectNation: function (key) { selectNation(NK[key] ? NK[key].i : -1); },
     setView: function (x, z, d) { fly = null; target.x = x; target.z = z; dist = d; updateCamera(); },
     home: HOME.slice(), worldScale: S,
-    getState: function () { return { x: target.x, z: target.z, dist: dist, zoom: zoomT(), trees: treeCount, calls: renderer.info.render.calls, routes: routes.length, buildings: bldCount, deco: Object.keys(DECO).reduce(function (n, t) { return n + DECO[t].length; }, 0), settlements: SETTLE.length, airports: AIRPORTS.length, traffic: routes.reduce(function (n, r) { return n + r.vehicles.length; }, 0), airRoutes: routes.filter(function (r) { return r.air; }).length, vehicles: [].concat.apply([], routes.map(function (r) { return r.vehicles.map(function (v) { return [Math.round(v.m.position.x * 10) / 10, Math.round(v.m.position.y * 100) / 100, Math.round(v.m.position.z * 10) / 10, r.air ? 1 : 0]; }); })), rivers: RIVERS.map(function (r) { return [Math.round(r.pts[0][0] * 10) / 10, Math.round(r.pts[0][1] * 10) / 10, r.pts.length]; }), props: PROP_TYPES.reduce(function (s, t) { return s + propMesh[t].count; }, 0) }; },
+    // 디버그: 지금 보이는 물체별 삼각형 수(인스턴스 포함), 많은 순
+    triScan: function () {
+      var out = {}, fr = new THREE.Frustum(), pm = new THREE.Matrix4(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
+      scene.traverseVisible(function (o) {
+        if (!o.isMesh || !o.geometry) return; if (o.frustumCulled && !fr.intersectsObject(o)) return; var g = o.geometry, t = (g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0)) / 3;
+        var n = o.isInstancedMesh ? o.count : 1, top = o; while (top.parent && top.parent !== scene) top = top.parent; var k = (top.name || top.type) + '#' + scene.children.indexOf(top) + (o.isInstancedMesh ? '[inst]' : '') + ' g' + Math.round(t);
+        out[k] = out[k] || { tris: 0, objs: 0, shadow: false }; out[k].tris += t * n; out[k].objs += n; out[k].shadow = out[k].shadow || o.castShadow;
+      });
+      return Object.keys(out).map(function (k) { return [k, Math.round(out[k].tris), out[k].objs, out[k].shadow]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 25);
+    },
+    getState: function () { return { x: target.x, z: target.z, dist: dist, cpu: Math.round(perf.cpu * 10) / 10, gap: Math.round(perf.gap * 10) / 10, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio(), lowQ: perf.low, zoom: zoomT(), trees: treeCount, calls: renderer.info.render.calls, routes: routes.length, buildings: bldCount, deco: Object.keys(DECO).reduce(function (n, t) { return n + DECO[t].length; }, 0), settlements: SETTLE.length, airports: AIRPORTS.length, traffic: routes.reduce(function (n, r) { return n + r.vehicles.length; }, 0), airRoutes: routes.filter(function (r) { return r.air; }).length, vehicles: [].concat.apply([], routes.map(function (r) { return r.vehicles.map(function (v) { return [Math.round(v.m.position.x * 10) / 10, Math.round(v.m.position.y * 100) / 100, Math.round(v.m.position.z * 10) / 10, r.air ? 1 : 0]; }); })), rivers: RIVERS.map(function (r) { return [Math.round(r.pts[0][0] * 10) / 10, Math.round(r.pts[0][1] * 10) / 10, r.pts.length]; }), props: PROP_TYPES.reduce(function (s, t) { return s + propMesh[t].count; }, 0) }; },
     nations: NATIONS.map(function (n) { return { key: n.key, ko: n.ko, good: n.good, port: { x: n.port.x, z: n.port.z }, center: { x: n.cx, z: n.cz }, cells: n.cells }; }),
     settlements: SETTLE.map(function (s) { return { nation: s.n.key, capital: s.capital, port: !!s.port, noRoad: !!s.noRoad, x: s.x, z: s.z, r: s.R }; }),
     // 점검용: 지형에 뜨거나 묻힌 물건, 끊긴 길, 물 위의 길. 숫자가 0에 가까울수록 좋다(테스트에서 씀)
