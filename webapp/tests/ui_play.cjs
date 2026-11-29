@@ -33,6 +33,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   const fr = p.frameLocator('iframe[data-country=Tropia]');
   const frame = () => p.frames().find((f) => f.url().includes('student.html'));
   await fr.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 30000 });
+  await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 }); // 처음 들어올 때 전체 화면 나라 소개(지도 준비되면 켜짐)
   frame().on?.('pageerror', (e) => errs.push('frame:' + e.message));
   await p.waitForTimeout(9000);
   await p.screenshot({ path: `${OUT}/g1-listing-${W}.png` });
@@ -40,8 +41,6 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
   console.log('toasts:', (await fr.locator('#toasts').innerText()).replace(/\s+/g, ' '));
   if (process.argv[5] === 'quick') { console.log('errors:', errs); await b.close(); return; }
-  const intro = fr.locator('#window.win-intro .intro-go button');
-  if (await intro.isVisible()) await intro.click();
   // sell 3 bananas at quote price
   for (let i = 0; i < 2; i++) await fr.locator('[data-act=step][data-k="lq-banana-1"][data-d="1"]').click();
   console.log('stepper qty:', await fr.locator('input[data-k="lq-banana-1"]').inputValue(), 'price:', await fr.locator('input[data-k="lp-banana-1"]').inputValue());

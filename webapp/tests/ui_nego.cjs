@@ -25,6 +25,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} $
   await p.fill('input[data-k=seed]', '7'); await p.click('button[data-act=new]');
   await p.waitForSelector('#bar-handle:not([hidden])', { timeout: 60000 }); await p.click('#bar-handle');
   const fr = p.frameLocator('iframe[data-country=Tropia]');
+  await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 }); // 처음 들어올 때 전체 화면 나라 소개(지도 준비되면 켜짐)
   await fr.locator('[data-adv=tour-skip]').click({ timeout: 60000 });
   const closeCards = async () => { while (await fr.locator('.fun-card [data-fun=close]').count()) { await fr.locator('.fun-card [data-fun=close]').first().click(); await p.waitForTimeout(200); } };
   // listing → trading

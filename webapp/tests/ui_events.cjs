@@ -23,6 +23,7 @@ async function solo(b, events) {
   await p.fill('input[data-k=seed]', '7'); await p.selectOption('select[data-k=events]', events);
   await p.click('button[data-act=new]'); await p.waitForSelector('#bar-handle:not([hidden])', { timeout: 60000 }); await p.click('#bar-handle');
   const fr = p.frameLocator('iframe[data-country=Tropia]');
+  await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 }); // 처음 들어올 때 전체 화면 나라 소개(지도 준비되면 켜짐)
   await fr.locator('[data-adv=tour-skip]').click({ timeout: 60000 });
   for (let k = 0; k < 3; k++) { const t = await p.textContent('#bar b'); await p.click('#bar button[data-act=adv]'); await p.waitForFunction((t) => document.querySelector('#bar b').textContent !== t, t, { timeout: 30000 }); }
   await fr.locator('.fun-card.round').waitFor({ timeout: 20000 }).catch(() => {});

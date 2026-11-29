@@ -133,7 +133,7 @@ function offerText(o) {
 // ---------------------------------------------------------------- map
 async function ensureWorld() {
   if (world || worldFallback || ensureWorld.busy) return;
-  ensureWorld.busy = true;
+  ensureWorld.busy = true; ensureWorld.at = Date.now();
   try {
     const { createWorld } = await import('./world-engine.js');
     world = await createWorld($('#world'), {
@@ -145,7 +145,7 @@ async function ensureWorld() {
     const home = world.nations?.find((n) => n.key === S.country);
     // Shift the target left so our country sits to the right of the window on wide screens.
     const shift = innerWidth > 900 ? START_DIST * 0.22 : 0;
-    if (home) setTimeout(() => world?.flyTo(home.center.x - shift, home.center.z, START_DIST, 1.6), 400);
+    if (home && !introOpen) setTimeout(() => world?.flyTo(home.center.x - shift, home.center.z, START_DIST, 1.6), 400);
   } catch (e) {
     worldFallback = true;
     $('#world').classList.add('fallback');
@@ -453,11 +453,12 @@ function settleChip() {
 const introKey = () => `trade-intro:${S.room?.code || 'solo'}:${S.country}`;
 function introSeen() { try { return localStorage.getItem(introKey()) === '1'; } catch (e) { return false; } }
 function markIntro() { try { localStorage.setItem(introKey(), '1'); } catch (e) { /* private mode */ } }
-function introWindow() {
+function introWindow() { return [`${S.label}에 온 걸 환영해요`, `${introBody()}<p class="intro-go"><button class="btn" data-act="win" data-win="market">시장으로 가기</button></p>`]; }
+function introBody() {
   const made = Object.entries(S.levels).filter(([, lv]) => lv > 0).map(([g]) => g);
   const buy = CAL_GOODS.filter((g) => !made.includes(g));
   const target = S.progress?.export_target;
-  return [`${S.label}에 온 걸 환영해요`, `
+  return `
     <p class="intro-lead">${esc(GOOD_STORY[S.main] || '')} 이제 여러분이 ${esc(S.label)}를 이끌어요.</p>
     <div class="intro-grid">
       <div class="intro-box main"><small>대표 산업(처음 주력 산업)</small><b>${icon(S.main)} ${esc(label(S.main))} <span class="lv">Lv.${S.levels[S.main] || 0}</span></b>
@@ -467,8 +468,39 @@ function introWindow() {
         <p>정산에 필요한데 우리가 만들지 않는 물건이에요.</p></div>
       ${target ? `<div class="intro-box"><small>수출 목표</small><b>${target}G</b><p>다른 나라가 실제로 쓴 우리 물건의 값을 모아요.</p></div>` : ''}
     </div>
-    <h3>정산 달력</h3>${deadlineList()}${calendarHtml()}
-    <p class="intro-go"><button class="btn" data-act="win" data-win="market">시장으로 가기</button></p>`];
+    <h3>정산 달력</h3>${deadlineList()}${calendarHtml()}`;
+}
+// 처음 들어올 때: 지도를 불러오는 동안 전체 화면으로 우리 나라 소개. 지도가 준비되면 '게임 시작하기'가 켜진다
+let introOpen = false;
+function mapReady() {
+  if (worldFallback) return true;
+  if (!world) return false;
+  const m = world.models ? world.models() : null;
+  return !m || m.loaded + m.failed >= m.total || Date.now() - (ensureWorld.at || 0) > 15000;
+}
+function drawIntroScreen() {
+  const el = $('#intro-screen');
+  if (!introOpen) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } return; }
+  const ready = mapReady();
+  if (!el.dataset.built) {
+    el.hidden = false; el.dataset.built = '1';
+    el.innerHTML = `<div class="intro-card"><header class="intro-head">${countryFlag(S.country)}<div><small>${S.round}라운드 · 우리 나라 소개</small><h1>${esc(S.label)}에 온 걸 환영해요</h1></div></header>
+      <div class="intro-scroll">${introBody()}</div>
+      <footer class="intro-foot"><div class="intro-load"><span class="bar"><i></i></span><b></b></div>
+        <button class="btn intro-start" data-act="intro-start" disabled>게임 시작하기</button></footer></div>`;
+  }
+  const btn = el.querySelector('.intro-start'), status = el.querySelector('.intro-load b');
+  el.classList.toggle('ready', ready);
+  btn.disabled = !ready;
+  const t = ready ? '지도가 준비됐어요!' : '세계 지도를 준비하고 있어요…';
+  if (status.textContent !== t) status.textContent = t;
+}
+setInterval(() => { if (introOpen) drawIntroScreen(); }, 500);
+function startGame() {
+  introOpen = false; markIntro(); drawIntroScreen();
+  const home = world?.nations?.find((n) => n.key === S.country);
+  const shift = innerWidth > 900 ? START_DIST * 0.22 : 0;
+  if (home) world.flyTo(home.center.x - shift, home.center.z, START_DIST, 1.6);
 }
 
 function goalsWindow() {
@@ -553,8 +585,8 @@ function onPhase() {
   else if (S.phase === 'trading') { marketTab = 'buy'; win = 'market'; }
   else if (S.phase === 'invest') win = 'invest';
   else if (S.phase === 'finished') win = 'result';
-  // 처음 시작: 우리 나라 소개(대표 산업·필요한 물건·정산 달력)를 한 번 보여 준다
-  if (S.round === 1 && S.phase === 'listing' && S.is_student && !introSeen()) { win = 'intro'; markIntro(); }
+  // 처음 들어올 때: 지도를 불러오는 동안 전체 화면 소개(이 기기에서 방·나라당 한 번, 나중에는 목표 창에서 다시 보기)
+  if (first && S.is_student && S.phase !== 'finished' && !introSeen()) introOpen = true;
   const [ico, title, text] = PHASE_START[S.phase] || [];
   if (title && !(first && S.phase === 'finished')) pushToast({ icon: ico, title: `${S.round}라운드 · ${title}`, text, ms: 5000, kind: 'ok' });
 }
@@ -566,6 +598,7 @@ function draw() {
   $('#game').hidden = false;
   onPhase();
   updateMap();
+  drawIntroScreen();
   drawTop();
   drawMenu();
   drawTurn();
@@ -627,6 +660,7 @@ async function act(el) {
     return;
   }
   if (a === 'close') { win = null; return draw(); }
+  if (a === 'intro-start') { if (mapReady()) startGame(); return; }
   if (a === 'mtab') { marketTab = el.dataset.tab; return drawWindow(); }
   if (a === 'propose') { openTrade(el.dataset.to); return; }
   if (a === 'request') { // 의뢰 → 협상 테이블에 그 나라·팔기·물건을 놓는다(수량·값은 학생이 정한다)

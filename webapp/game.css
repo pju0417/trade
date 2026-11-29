@@ -492,3 +492,25 @@
 .intro-box p { margin: 4px 0 0; font-size: .8rem; color: var(--hud-muted); line-height: 1.4; }
 .intro-go { margin-top: 12px; text-align: right; }
 @media (max-width: 700px) { .hud-top .res.settle-chip { padding: 4px 8px; border-top: 1px solid rgba(217, 184, 106, .2); } }
+
+/* 처음 들어올 때 전체 화면 나라 소개(지도를 불러오는 동안) */
+.intro-screen { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at 50% 40%, rgba(19, 58, 74, .9), rgba(6, 20, 28, .97)); }
+.intro-card { width: min(860px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 16px; background: var(--hud-bg); box-shadow: var(--frame), 0 20px 60px rgba(0, 0, 0, .55); overflow: hidden; }
+.intro-head { display: flex; align-items: center; gap: 14px; padding: 16px 20px 12px; border-bottom: 1px solid rgba(217, 184, 106, .3); }
+.intro-head .country-flag { width: 66px; height: 44px; flex: none; box-shadow: 0 0 0 2px rgba(217, 184, 106, .7), 0 4px 10px rgba(0, 0, 0, .4); }
+.intro-head small { color: var(--hud-muted); font-size: .8rem; }
+.intro-head h1 { margin: 0; font-family: var(--game-font); font-weight: 400; font-size: 1.8rem; color: var(--hud-gold); text-shadow: 0 2px 0 rgba(0, 0, 0, .6); }
+.intro-scroll { overflow-y: auto; padding: 12px 20px; }
+.intro-scroll h3 { font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; margin: 16px 0 8px; color: var(--hud-gold); }
+.intro-foot { display: flex; align-items: center; gap: 14px; padding: 12px 20px 16px; border-top: 1px solid rgba(217, 184, 106, .3); }
+.intro-load { flex: 1; display: grid; gap: 5px; }
+.intro-load b { font-weight: 400; font-size: .85rem; color: var(--hud-muted); }
+.intro-load .bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.intro-load .bar i { display: block; height: 100%; width: 40%; border-radius: 4px; background: linear-gradient(90deg, var(--hud-gold-d), var(--hud-gold)); animation: intro-load 1.4s ease-in-out infinite; }
+.intro-screen.ready .intro-load .bar i { width: 100%; animation: none; background: var(--hud-good); }
+.intro-screen.ready .intro-load b { color: var(--hud-good); }
+@keyframes intro-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+.game .btn.intro-start { font-size: 1.2rem; padding: 12px 26px; }
+.game .btn.intro-start:disabled { opacity: .45; filter: grayscale(.7); cursor: wait; }
+@media (max-width: 700px) { .intro-screen { padding: 8px; } .intro-head h1 { font-size: 1.35rem; } .intro-head .country-flag { width: 48px; height: 32px; } .intro-foot { flex-direction: column; align-items: stretch; } }
+@media (prefers-reduced-motion: reduce) { .intro-load .bar i { animation: none; width: 60%; } }
