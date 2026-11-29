@@ -1,0 +1,157 @@
+{
+ "A": {
+  "off": {
+   "total": {
+    "Tropia": 91.8,
+    "Grainia": 87.37,
+    "Oilia": 91.16,
+    "Mineria": 94.46
+   },
+   "export": {
+    "Tropia": 224.0,
+    "Grainia": 148.0,
+    "Oilia": 371.43,
+    "Mineria": 311.73
+   },
+   "sold": {
+    "Tropia": 56,
+    "Grainia": 41.33,
+    "Oilia": 20.3,
+    "Mineria": 21
+   },
+   "left": {
+    "Tropia": 0,
+    "Grainia": 5.67,
+    "Oilia": 2.7,
+    "Mineria": 3
+   },
+   "happy": {
+    "Novia": 99.69,
+    "Agrea": 92.47,
+    "Ferria": 93.59
+   },
+   "emergency": 0
+  },
+  "on": {
+   "total": {
+    "Tropia": 91.81,
+    "Grainia": 87.36,
+    "Oilia": 91.29,
+    "Mineria": 93.91
+   },
+   "export": {
+    "Tropia": 224.0,
+    "Grainia": 148.0,
+    "Oilia": 373.07,
+    "Mineria": 310.27
+   },
+   "sold": {
+    "Tropia": 56,
+    "Grainia": 41.33,
+    "Oilia": 20.3,
+    "Mineria": 21
+   },
+   "left": {
+    "Tropia": 0,
+    "Grainia": 5.67,
+    "Oilia": 2.7,
+    "Mineria": 3
+   },
+   "happy": {
+    "Novia": 99.6,
+    "Agrea": 92.51,
+    "Ferria": 93.47
+   },
+   "emergency": 0
+  }
+ },
+ "B": {
+  "off": {
+   "total": {
+    "Tropia": 94.3,
+    "Mechania": 90.7,
+    "Mineria": 94.57
+   },
+   "export": {
+    "Tropia": 253.0,
+    "Mechania": 167.2,
+    "Mineria": 314.23
+   },
+   "sold": {
+    "Tropia": 56,
+    "Mechania": 3.53,
+    "Mineria": 19.77
+   },
+   "left": {
+    "Tropia": 0,
+    "Mechania": 6.47,
+    "Mineria": 4.23
+   },
+   "happy": {
+    "Novia": 99.68,
+    "Agrea": 93.72,
+    "Ferria": 93.74
+   },
+   "emergency": 0
+  },
+  "on": {
+   "total": {
+    "Tropia": 94.26,
+    "Mechania": 90.65,
+    "Mineria": 95.14
+   },
+   "export": {
+    "Tropia": 253.0,
+    "Mechania": 167.2,
+    "Mineria": 323.47
+   },
+   "sold": {
+    "Tropia": 56,
+    "Mechania": 3.53,
+    "Mineria": 20.27
+   },
+   "left": {
+    "Tropia": 0,
+    "Mechania": 6.47,
+    "Mineria": 3.73
+   },
+   "happy": {
+    "Novia": 99.6,
+    "Agrea": 93.19,
+    "Ferria": 93.55
+   },
+   "emergency": 0
+  }
+ },
+ "criteria": {
+  "X1_sold_up_15pct": false,
+  "X1_no_raw_student_sells_less": {
+   "Tropia": true,
+   "Grainia": true,
+   "Oilia": true,
+   "Mineria": true
+  },
+  "X2_no_drop_gt_2": {
+   "A:Tropia": true,
+   "A:Grainia": true,
+   "A:Oilia": true,
+   "A:Mineria": true,
+   "B:Tropia": true,
+   "B:Mechania": true,
+   "B:Mineria": true
+  },
+  "X3_ai_happy_drop_le_5": {
+   "A:Novia": true,
+   "A:Agrea": true,
+   "A:Ferria": true,
+   "B:Novia": true,
+   "B:Agrea": true,
+   "B:Ferria": true
+  },
+  "X3_emergency_up_le_20pct": {
+   "A": true,
+   "B": true
+  },
+  "all_pass": false
+ }
+}

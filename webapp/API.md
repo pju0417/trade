@@ -68,6 +68,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `profiles` | 지도용 나라 정보 `{나라: {main, expand, focus, levels:{산업:레벨}, student, evaluated}}`(9개국 모두). `evaluated`=false는 AI 전용 추가 3개국 |
 | `world_trades` | 이번 라운드의 모든 거래(지도 무역로용). 형식은 `transactions_this_round`와 같음. 교사 상태에도 있음 |
 | `room` | 진행 정보 `{code, mode, paused, ready:[나라], need:[나라], countdown_ms, deadline_ms, phase_seconds, advisor}`. `advisor` = 선장 도움 수준(`many`·`normal`·`alerts`·`off`, 교사가 정함). 남은 시간은 상태를 받은 순간 기준(받은 뒤 흐른 시간을 빼서 표시; `paused`면 멈춤) |
+| `requests` | 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건 `[{country, good, label, qty, price}]`(판매 등록·거래 단계만). qty개까지, 개당 price G 이하로 '팔기' 제안하면 그 나라가 받아들인다(`requests_check.py`). 거래가 시작되면 AI가 시장에서 먼저 사므로 거래 단계에는 남은 것만 보인다 |
 | `event`, `events_on` | 이번 라운드 세계 사건 `{round, kind, title, country(없으면 모든 해당 나라), good, delta, text}` 또는 `null`, 사건 카드를 켰는지(RULES_v1 §10). 교사 상태에도 있음 |
 | `results` | 게임이 끝나면 나라별 `{total, grade, parts:{export, industry, living, trade, utilization, cash}, ...}` |
 
@@ -126,6 +127,7 @@ map.update(state);   // names, country, profiles, world_trades, round, phase_lab
 - `profiles[나라].levels`에 따라 산업 건물 수가, 산업 하나라도 레벨 3이 되면 산을 넘던 길이 터널로 바뀌고(`map.tunnels()`로 확인), `world_trades`에 따라 이번 라운드 무역로가 바뀐다.
 - 선택: `natBar: false`(아래쪽 나라 버튼 줄 숨김, 좁은 화면), `theme: 'game'`(지도 컨트롤·이름표를 HUD와 같은 어두운 청록·금색, 이모지 대신 선 아이콘), `card: false`(나라를 눌러도 지도 엔진의 나라 카드를 띄우지 않고 `onSelect`만 부름), `controls: false`(배경용: 확대 버튼·나라 버튼 줄·범례·안내·카드를 모두 숨김, 첫 화면에서 씀). `map.flyTo(x, z, 거리, 초)`와 `map.nations[i].center`로 처음 시점을 정할 수 있다.
 - 점검: `map.audit()`가 지형에 뜨거나 묻힌 집·풍경 물건, 비탈에 걸친 공항, 끊긴 길, 물 위의 길을 목록으로 돌려준다(지도 코드를 고친 뒤 0인지 확인).
+- 수도 화면 좌표: `map.capitalScreen(나라, 높이=0.6)` → `{x, y, ok}`. 학생 화면은 모자란 물건 말풍선(`#need-bubble`)을 우리 수도 위에 붙인다.
 - 마을 분위기: `map.setMood(나라, 'happy' | 'sad' | null)`(수도 위 불꽃 / 회색 구름), `map.moods()`로 확인.
 - `map.flyToNation('Oilia')`, `map.selectNation('Oilia')`, `opts.onSelect(나라)`로 다른 화면과 연결한다.
 

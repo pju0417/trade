@@ -2056,6 +2056,8 @@ function createWorldMap(container, THREE, opts) {
       });
       return out;
     },
+    // 화면 좌표: 나라 수도 위(높이 h) 점이 지금 화면 어디에 있는지 {x, y, ok}. 지도 위에 HTML 말풍선을 붙일 때 쓴다
+    capitalScreen: function (key, h) { var cap = capitalOf(key); if (!cap) return null; return project(new THREE.Vector3(cap.x, meshH(cap.x, cap.z) + (h == null ? 0.6 : h), cap.z), {}); },
     setMood: setMood, moods: function () { var o = {}; for (var k in MOOD) o[k] = MOOD[k].mood; return o; },
     tunnels: function () { return TUNNELS.map(function (t) { return { nation: NATIONS[t.ni].key, count: t.count, open: !!t.open, portals: t.portals }; }); },
     rivers: function () { return RIVERS.map(function (rv) { return { nation: NATIONS[rv.ni] ? NATIONS[rv.ni].key : null, pts: rv.pts, wid: rv.wid, mouth: rv.mouth }; }); },

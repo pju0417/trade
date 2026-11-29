@@ -813,6 +813,28 @@ class Session:
                 'main_levelled': c.levels[c.main] >= 2, 'avg_happy': (sum(c.happiness) / len(c.happiness)) if c.happiness else None,
                 'operating_short_days': short, 'emergency_paid': getattr(g, 'emergency', {}).get(n, 0)}
 
+    def ai_requests(self):
+        """의뢰 게시판: AI 나라가 지금 직접 사 줄 물건(_ai_answer의 '팔기' 조건과 같은 계산, 상태를 바꾸지 않음).
+        qty = 필요한 수와 쓸 수 있는 돈으로 살 수 있는 수 중 작은 값, price = 개당 최고가(1세대 기준 가격)."""
+        g = self.g
+        if self.phase not in ('listing', 'trading'):
+            return []
+        out = []
+        for n, s in g.cs.items():
+            if n in g.students:
+                continue
+            for good in GOODS:
+                need = g.need(s, good)
+                if need <= 0:
+                    continue
+                price = g.quote(good, 1)
+                essentials = sum(max(0, g.food_need() - g.count(s, f)) * g.quote(f) for f in FOOD if f != good)
+                budget = max(0, s.cash - essentials - (0 if good in FOOD else 15))
+                qty = min(need, budget // price) if price > 0 else need
+                if qty > 0:
+                    out.append({'country': n, 'good': good, 'label': GOOD_KO[good], 'qty': int(qty), 'price': price})
+        return out
+
     def _common(self):
         g = self.g
         return {'round': g.r, 'phase': self.phase, 'phase_label': PHASE_KO[self.phase],
@@ -828,7 +850,9 @@ class Session:
                                  'student': n in g.students, 'evaluated': n in ORIGINAL} for n, c in g.cs.items()},
                 'world_trades': [self._tx_view(t, None) for t in g.transactions[self.tx_round_start:]],
                 # world event card of this round (None when the option is off or no event this round)
-                'event': self.events.get(g.r) if self.phase != 'finished' else None, 'events_on': self.events_on}
+                'event': self.events.get(g.r) if self.phase != 'finished' else None, 'events_on': self.events_on,
+                # 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건
+                'requests': self.ai_requests()}
 
     def view(self, n):
         """Everything one student's screen needs."""
