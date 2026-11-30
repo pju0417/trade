@@ -72,10 +72,31 @@ def buy_cheapest(s, n, good, k):
     return True
 
 
+def follow_addons(s, n, coach):
+    """js/advisor-ui.js addonAdvice: 지시만 따른다. 코치 단계: 남는 물건이 있는 계약을 받고(가장 여유 있는 것 하나),
+    거래 때 계약 물건을 보낸다. 모든 단계: 이번 라운드가 마감인 계약은 보낼 수 있는 만큼 보낸다. 구호·투자 선택은 질문이라 안 한다."""
+    v = s.view(n)
+    ks = v.get('contracts') or []
+    if v['phase'] == 'listing' and coach:
+        offers = sorted(((free_of(v, k['good']) - need_of(v, k['good']), k) for k in ks if k['status'] == 'offer'), key=lambda x: -x[0])
+        if offers and sum(1 for k in ks if k['status'] == 'active') < v['contract_limit']:
+            s.apply({'type': 'contract_take', 'country': n, 'id': offers[0][1]['id']})
+    if v['phase'] == 'trading':
+        for k in ks:
+            if k['status'] != 'active' or not (coach or k['deadline'] == v['round']):
+                continue
+            v = s.view(n)
+            q = min(k['qty'] - k['delivered'], free_of(v, k['good']) - need_of(v, k['good']))
+            if q > 0:
+                s.apply({'type': 'contract_deliver', 'country': n, 'id': k['id'], 'qty': q})
+
+
 def follow(s, n, level):
     v = s.view(n)
     stage = stage_for(level, v['round'])
     coach = stage == 'coach'
+    follow_addons(s, n, coach)
+    v = s.view(n)
     if v['phase'] == 'listing':
         if not coach:
             return

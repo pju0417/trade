@@ -126,6 +126,7 @@ python3 -m http.server 8000
 | `ui_nego.cjs OUTDIR [W H]` | 시장 목록 합치기(같은 나라·물건·세대·가격은 한 줄, 합친 줄에서 2개 사기), 주민 요청 카드와 수도 위 말풍선, 협상 테이블(나라·방법 고르기, AI 사절의 대답), 3라운드 의뢰 게시판 | 10항목 통과(2026-11-29) |
 | `ui_fun.cjs OUTDIR [W H]` | 재미 요소(시드 7, 트로피아): 3라운드 판매 → '출항!' 알림·첫 수출 배지, 라운드 시작 카드(결산 + 신문 헤드라인), 목표 창 배지, 소리 끄기, 시상식, 교사 무역로 다시 보기 | 10항목 통과(2026-11-28, 1280×860·390×844) |
 | `map_audit.cjs [json-out]` | 세계 지도 점검(데모): 뜨거나 묻힌 집·풍경 물건, 비탈 공항, 끊긴 길 | 모두 0(물 위 길 1곳 = 항구 부두)(2026-11-27) |
+| 화면 검사 전체 (Playwright 대리 모듈 + 설치된 Chrome, 2026-12-01) | `ui_play`·`ui_advisor`·`ui_host`·`ui_fun`·`ui_events`·`ui_nego`·`map_audit` | 모두 통과. 처음 돌릴 때 실패 4건을 고침: 배지 알림이 '출항!'을 밀어냄(한꺼번에 받은 배지를 알림 하나로), 사건 카드 머리말이 '지구촌 문제/노력'으로 바뀜(검사 갱신), 1라운드 전자제품 면제로 주민 요청이 3라운드로 옮겨 감(검사 갱신 2건). `map_audit` 물 위 길 1곳(항구 부두)·강 건너기 1곳은 이전과 같음 |
 | (이전 기록) 학생 게임 화면 (Playwright, 2026-11-26, `play.html`) | 1280×860·390×844: 시장 창 자동 열림, 자원 줄·부족 표시, 내놓기·사기 결과 알림, 거래·투자 창 자동 전환, 목표 창, 9라운드 끝 결과 창, 외부 접속 없음, 페이지 오류 0 | 통과(각 1판, 시드 7) |
 | 혼자 해 보기 (Playwright, 2026-11-26) | `play.html`에서 시드 7·트로피아로 시작, 학생 화면 자동 입장, 준비 완료로 다음 단계, "다음 단계"로 9라운드 끝, 결과(점수·등급) 표시, 처음 화면 → 이어하기, 페이지 오류 0 | 통과(1판) |
 | `browser_e2e.py OUTDIR` | (2026-11-26 학생 화면 개편 전 기준. 새 화면 선택자로 고쳐야 함) 실제 크롬: Pyodide 로딩, 방 2개(교사 1 + 학생 탭 4), 버튼으로 거래·제안·투자, 방별·전체 진행, 준비 완료 자동 진행, 일시정지, 3초 타이머로 두 방 끝까지, 첫 화면 접속 인원, 새로고침 후 이어하기 | 통과 |
@@ -144,6 +145,17 @@ node webapp/tests/ui_advisor.cjs /tmp/ui
 node webapp/tests/ui_host.cjs /tmp/ui host
 node webapp/tests/ui_fun.cjs /tmp/ui
 node webapp/tests/map_audit.cjs
+```
+
+Playwright를 따로 설치하지 않은 Windows PC(2026-12-01): 저장소 밖 폴더에 `npm install playwright-core`를 하고, 같은 `node_modules/playwright/index.js`에 설치된 Chrome으로 띄우는 대리 모듈을 둔 뒤 `NODE_PATH`를 그 `node_modules`로 맞춰 위 명령을 돌린다(브라우저 다운로드 없음).
+
+```js
+// node_modules/playwright/index.js
+const core = require('playwright-core');
+const exe = process.env.PW_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const launch = core.chromium.launch.bind(core.chromium);
+core.chromium.launch = (o = {}) => launch({ executablePath: exe, ...o });
+module.exports = core;
 ```
 
 엔진이나 `py/classroom.py`를 바꾸면 `python3 webapp/build_bundle.py`로 묶음을 다시 만든다. `--check`로 묶음과 원본이 같은지 확인한다.

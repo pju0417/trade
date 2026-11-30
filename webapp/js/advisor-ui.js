@@ -97,8 +97,63 @@ export function adviceFor(S, stage = 'coach') {
     if (S.cash < 60) T('cash-low', 'warn', coach ? `돈이 <b>${S.cash}G</b>밖에 없어요. 다음 라운드에 모자란 물건을 사려면 돈을 조금 남겨 두는 게 좋아요.` : `돈이 <b>${S.cash}G</b> 남았어요. 다음 라운드에 무엇을 사야 하는지 먼저 생각해 봐요.`);
     for (const g of upcoming) R('next-inv-' + g, 'warn', `다음 라운드에 ${icon(g)} <b>${esc(j(L(g), '이', '가'))}</b> 필요해요. 투자하고 남은 돈으로 살 수 있는지 확인해요.`);
   }
+  addonAdvice(S, coach, R, T);
   if (coach && !tips.length) T('idle-' + S.phase, '', '지금 할 일은 다 했어요. 오른쪽 아래 <b>준비 완료</b>를 눌러 다음 단계로 가요.');
   return tips;
+}
+
+// 학생용 추가 규칙(계약·협정·대출, RULES_v1 11절)과 지구촌(오염 게이지·구호·기여, 12절) 조언.
+// 규칙 경고(R)는 늘 보이고, 전략 힌트(T)는 코치 단계에서만 구체적으로 말한다(그 밖에는 질문만).
+function addonAdvice(S, coach, R, T) {
+  const ks = S.contracts || [];
+  const left = (k) => k.qty - k.delivered;
+  // 계약 기한: 이번 라운드 거래가 끝나면 마감
+  for (const k of ks.filter((x) => x.status === 'active' && x.deadline === S.round && left(x) > 0)) {
+    if (S.phase === 'listing' || S.phase === 'trading') {
+      R('contract-due-' + k.id, 'warn', `${esc(k.buyer_label)}와 맺은 계약이 <b>이번 라운드 거래가 끝나면</b> 마감이에요. ${icon(k.good)} <b>${esc(k.label)} ${left(k)}개</b>를 더 보내야 해요. 못 지키면 신뢰도가 10 떨어져요.`, ['계약 창 열기', 'deals']);
+    }
+  }
+  // 대출 상환: 갚는 라운드인데 돈이 모자람
+  const L = S.loan && S.loan.active;
+  if (L && L.due_round === S.round && S.cash < L.due && S.phase !== 'invest') {
+    R('loan-due', 'warn', `이번 라운드 거래가 끝날 때 대출 <b>${L.due}G</b>를 갚아요. 지금 ${S.cash}G라 <b>${L.due - S.cash}G</b>가 모자라요. 모자라면 남은 돈에 ${S.loan.late}%가 더 붙어요.`, ['투자 창 열기', 'invest']);
+  }
+  // 학생끼리 협정 제안
+  const fta = (S.fta_offers || []).filter((o) => o.status === 'pending' && o.to === S.country);
+  if (fta.length) R('fta-in', '', `${esc(fta.map((o) => S.names[o.from] || o.from).join('·'))}에서 <b>무역 협정</b>을 제안했어요. 협정을 맺으면 두 나라 사이 거래에 관세가 없어져요.`, ['계약 창 열기', 'deals']);
+  // 지구 오염 게이지
+  const P = S.pollution;
+  if (P && P.stage > 0 && S.phase === 'listing') {
+    R('pollution-' + P.stage, 'warn', P.stage === 2
+      ? `지구 오염이 <b>${Math.round(P.level)}</b>으로 <b>위기</b> 단계예요. 모든 나라 식량이 줄고 만족도도 떨어져요. 세계 자연 기금 구호나 재생 에너지 발전소로 줄일 수 있어요.`
+      : `지구 오염이 <b>${Math.round(P.level)}</b>으로 <b>주의</b> 단계예요. 기후변화로 식량이 줄어드는 나라가 생겨요. ${P.stages[1]}을 넘으면 모든 나라가 피해를 입어요.`, ['지구촌 창 열기', 'globe']);
+  }
+  // 긴급 구호 요청(사건 카드와 맞는 단체)
+  const urgent = (S.aid && S.aid.orgs || []).filter((o) => o.urgent);
+  if (urgent.length && S.phase !== 'invest') T('aid-urgent', '', coach
+    ? `이번 라운드 사건으로 <b>${esc(urgent[0].label)}</b>에 긴급 요청이 왔어요. 지금 보내면 지구촌 기여가 <b>${S.aid.urgent_bonus}배</b>로 쌓여요. 남는 식량이 있다면 보내 볼 수 있어요.`
+    : `지구촌에 긴급 구호 요청이 왔어요. 도울까요, 우리 나라 투자에 쓸까요?`, ['지구촌 창 열기', 'globe']);
+  // 계약 제안(판매 등록)·납품(거래)
+  if (S.phase === 'listing') {
+    const offer = ks.filter((k) => k.status === 'offer').map((k) => ({ k, free: freeOf(S, k.good) - needOf(S, k.good) })).sort((a, b) => b.free - a.free)[0];
+    if (offer && ks.filter((k) => k.status === 'active').length < S.contract_limit) {
+      const k = offer.k;
+      T('contract-offer', '', coach
+        ? `${esc(k.buyer_label)} 정부가 ${icon(k.good)} <b>${esc(k.label)} ${k.qty}개</b>를 개당 <b>${k.price}G</b>(기준 ${S.quotes[k.good][1]}G)에 사겠대요. 창고에 남는 ${esc(j(k.label, '이', '가'))} ${Math.max(0, offer.free)}개 있어요. ${k.deadline}라운드까지 다 보내면 보너스 ${k.bonus}G!`
+        : `계약이 들어왔어요. 시장보다 비싸게 팔 수 있지만 기한을 지켜야 해요. 받을까요?`, ['계약 창 열기', 'deals']);
+    }
+  }
+  if (S.phase === 'trading' && coach) {
+    const k = ks.find((x) => x.status === 'active' && left(x) > 0 && freeOf(S, x.good) - needOf(S, x.good) > 0);
+    if (k) T('contract-send', 'happy', `계약한 ${icon(k.good)} <b>${esc(j(k.label, '을', '를'))}</b> 보낼 수 있어요. ${esc(k.buyer_label)}에 보내면 개당 <b>${k.price}G</b>를 받아요.`, ['계약 창 열기', 'deals']);
+  }
+  // 지구촌 기여: 투자 단계에 돈을 어디에 쓸지
+  const A = S.aid;
+  if (A && S.phase === 'invest' && S.progress.main_levelled && A.points < A.max_points) {
+    T('contrib', '', coach
+      ? `지구촌 기여 점수가 <b>${A.points}/${A.max_points}점</b>이에요. 산업 투자·시설에 쓴 돈과 구호로 보낸 돈·식량이 모두 쌓여요(만점 기여 ${A.goal}).`
+      : `남는 돈을 어디에 쓸까요? 산업·시설 투자도, 구호도 지구촌 기여에 쌓여요. 각각 무엇이 좋을지 생각해 봐요.`, ['지구촌 창 열기', 'globe']);
+  }
 }
 
 // First-visit tour. target = CSS selector to highlight.

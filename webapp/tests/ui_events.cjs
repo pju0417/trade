@@ -35,7 +35,7 @@ async function solo(b, events) {
 (async () => {
   const b = await chromium.launch();
   const on = await solo(b, 'random');
-  check('events on: round 2 card shows the world event', /세계 사건/.test(on.card) && on.card.length > 10, on.card.replace(/\s+/g, ' '));
+  check('events on: round 2 card shows the world event', /지구촌 (문제|노력)|세계 사건/.test(on.card) && on.card.length > 10, on.card.replace(/\s+/g, ' '));
   check('events on: HUD shows this round\'s event', /이번 라운드 사건/.test(on.chip), on.chip.replace(/\s+/g, ' '));
   check('events on: no page errors', !on.errs.length, on.errs.join('; '));
   const off = await solo(b, 'off');

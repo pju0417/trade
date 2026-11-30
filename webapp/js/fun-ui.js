@@ -140,9 +140,11 @@ export function createFun({ root, storageKey, toast, onAction }) {
       happy: (S.happiness || []).length > 0 && S.happiness[S.happiness.length - 1] >= 90,
     };
     const fresh = BADGES.filter(([id]) => ok[id] && !earned.has(id));
-    for (const [id, title, text] of fresh) {
-      earned.add(id);
-      if (ready) { toast({ kind: 'ok', badge: id, title: `배지: ${title}`, text, ms: 5000 }); play('badge'); }
+    for (const [id] of fresh) earned.add(id);
+    // 한꺼번에 받은 배지는 알림 하나로(알림 칸 2개를 배지가 다 차지하지 않게)
+    if (ready && fresh.length) {
+      toast({ kind: 'ok', badge: fresh[0][0], title: `배지: ${fresh.map(([, t]) => t).join(' · ')}`, text: fresh.map(([, , x]) => x).join(' / '), ms: 5000 });
+      play('badge');
     }
     if (fresh.length) store.set(storageKey + ':badges', JSON.stringify([...earned]));
   }

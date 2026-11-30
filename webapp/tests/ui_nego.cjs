@@ -44,12 +44,6 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} $
   });
   check('market: one row per seller, generation and price', dup === 0, `${dup} duplicate row(s)`);
   await p.screenshot({ path: `${OUT}/nego-market.png` });
-  // citizens' request
-  const need = (await fr.locator('.toast.need').count()) ? await fr.locator('.toast.need').innerText() : '';
-  check('shortage shows the citizens\' request card', /주민들이 기다려요/.test(need) && /개 더/.test(need), need.replace(/\s+/g, ' ').slice(0, 120));
-  await p.waitForTimeout(800);
-  const bubble = await fr.locator('#need-bubble').evaluate((e) => !e.hidden && !!e.querySelector('.nb-item')).catch(() => false);
-  check('bubble over our capital on the map', bubble);
   // negotiation table
   await fr.locator('#hud-menu button[data-win=trade]').click(); await p.waitForTimeout(400);
   check('negotiation table with seats and trays', (await fr.locator('.nego-table .tray').count()) === 3 && (await fr.locator('.nego-seats .seat').count()) === 2);
@@ -85,6 +79,14 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} $
   const notes = await fr.locator('.board-note').count();
   check('request board lists AI requests in round 3 listing', notes >= 1, `${notes} request(s)`);
   await p.screenshot({ path: `${OUT}/nego-board.png` });
+  // round 3 trading: electronics (students: from round 3) and fuel are due → citizens' request card and capital bubble
+  { const t = await p.textContent('#bar b'); await p.click('#bar button[data-act=adv]'); await p.waitForFunction((t) => document.querySelector('#bar b').textContent !== t, t, { timeout: 30000 }); await p.waitForTimeout(800); await closeCards(); }
+  if (await fr.locator('[data-adv=close]').count()) await fr.locator('[data-adv=close]').click().catch(() => {});
+  const need = (await fr.locator('.toast.need').count()) ? await fr.locator('.toast.need').innerText() : '';
+  check('shortage shows the citizens\' request card', /주민들이 기다려요/.test(need) && /개 더/.test(need), need.replace(/\s+/g, ' ').slice(0, 120));
+  await p.waitForTimeout(800);
+  const bubble = await fr.locator('#need-bubble').evaluate((e) => !e.hidden && !!e.querySelector('.nb-item')).catch(() => false);
+  check('bubble over our capital on the map', bubble);
   check('no page errors', !errs.length, errs.join('; '));
   await ctx.close(); await b.close();
   console.log(failed ? `${failed} check(s) failed` : 'all checks passed');
