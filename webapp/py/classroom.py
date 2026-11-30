@@ -108,6 +108,20 @@ def grade(t):
 # 1라운드에는 AI 나라가 거래 시작과 동시에 전자제품을 모두 사 가서 학생이 살 수 없었다. AI 나라는 그대로.
 ELEC_FREE_ROUNDS = (1, 2)
 
+# 학생용 추가 규칙(사용자 결정 2026-11-30, RULES_v1 11절). 모두 학생 나라가 낀 경우에만 작동한다(학생 0명이면 원래 엔진).
+TARIFF = 0.10            # 관세: 물건을 산 나라 정부가 판 나라에게서 판매액의 10%를 걷는다(협정국끼리는 없음)
+PORT_TARIFF = 0.05       # 항구 확장을 지은 나라의 수출에 붙는 관세
+FTA_LIMIT, FTA_LIMIT_OFFICE, FTA_AI_TRUST = 2, 3, 20
+CONTRACT_LIMIT, CONTRACT_LIMIT_PORT = 2, 3
+CONTRACT_MARKUP, CONTRACT_BONUS, CONTRACT_ROUNDS, CONTRACT_TERM, CONTRACT_FAIL_TRUST = 1.25, 0.2, 7, 2, 10
+FACILITIES = {
+    'port': {'label': '항구 확장', 'cost': 70, 'text': '우리 수출에 붙는 관세가 절반(5%)이 되고, 계약을 3개까지 받아요.'},
+    'office': {'label': '무역 사무소', 'cost': 50, 'text': '협정을 3개까지 맺고, 모든 나라와 신뢰도가 20 올라요.'},
+    'park': {'label': '공원·병원', 'cost': 60, 'text': '다음 정산부터 라운드마다 만족도가 5 올라요(최대 100).'},
+}
+PARK_LIFT = 5
+LOAN_AMOUNTS, LOAN_RATE, LOAN_LATE, LOAN_TERM, LOAN_LAST_ROUND = (50, 100), 0.2, 0.1, 3, 6
+
 
 class ClassroomGame(L.Emergency):
     """sim_lib.make_game(seed, fee=1.0, l3_flat=True) plus student hooks."""
@@ -128,7 +142,38 @@ class ClassroomGame(L.Emergency):
         self.student_plan = {}
         self.student_focus = {}
         self._student_investing = None
+        self.ftas = set()          # frozenset({a, b}) 무역 협정
+        self.facilities = {}       # 나라 -> set(시설)
+        self.tariff_log = []       # {round, collector, payer, amount}
         super().__init__(seed, mode='baseline', operating_profile='light')
+
+    # --- tariffs and trade agreements (student countries only) -----------------------------
+    def fta(self, a, b):
+        return frozenset((a, b)) in self.ftas
+
+    def has(self, n, kind):
+        return kind in self.facilities.get(n, ())
+
+    def tariff_rate(self, seller, buyer):
+        if seller == buyer or self.fta(seller, buyer) or not (seller in self.students or buyer in self.students):
+            return 0
+        return PORT_TARIFF if self.has(seller, 'port') else TARIFF
+
+    def settle_transaction(self, legs, cash, channel, action_id):
+        fresh = action_id not in self.applied
+        ok = super().settle_transaction(legs, cash, channel, action_id)
+        if ok and fresh and cash and self.students:
+            buyer, seller, amount = cash
+            rate = self.tariff_rate(seller, buyer)
+            t = int(amount * rate + .5) if rate else 0
+            if t > 0:
+                # 산 나라 정부가 판 나라에게서 관세를 걷는다(돈은 두 나라 사이에서만 옮겨 간다)
+                S, B = self.cs[seller], self.cs[buyer]
+                t = min(t, S.cash)
+                S.cash -= t; S.tax -= t; B.cash += t; B.tax += t   # 정부 사이 돈(관세)이라 세금 장부로
+                self.tariff_log.append({'round': self.r, 'collector': buyer, 'payer': seller, 'amount': t,
+                                        'action': action_id})
+        return ok
 
     # --- world event cards: change this round's production only ---------------------------
     def production(self):
@@ -160,17 +205,21 @@ class ClassroomGame(L.Emergency):
         return c.name in self.students and (self.r if r is None else r) in ELEC_FREE_ROUNDS
 
     def settle_round(self, c):
-        if not self.elec_free(c) or (self.r, c.name) in self.settled:
+        free, park = self.elec_free(c), self.has(c.name, 'park')
+        if not (free or park) or (self.r, c.name) in self.settled:
             return super().settle_round(c)
         # 엔진 정산: 만족도 = 35 + 40×식량 + 25×전자제품 충족. 면제 라운드는 전자제품 충족을 1로 보고,
         # 필요 칸(need_slots, 무역 점수의 분모)에서도 뺀다. 가진 전자제품은 평소처럼 '사용'으로 기록된다.
+        # 공원·병원은 만족도 +5(최대 100).
         want = math.ceil(self.pop() / 2)
         ids = sorted(self.ids(c, 'electronics'), key=lambda i: (-self.units[i].gen, i))[:want]
         eff = sum((1, .8, .6)[min(2, max(0, self.global_gen['electronics'] - self.units[i].gen))] for i in ids)
-        lift = 25 * (1 - min(1, eff / want))
+        lift = 25 * (1 - min(1, eff / want)) if free else 0
         ok = super().settle_round(c)
         if ok:
-            c.need_slots -= want
+            if free:
+                c.need_slots -= want
+            lift = min(lift + (PARK_LIFT if park else 0), 100 - c.happy)
             if lift > 0:
                 tax = lambda h: 10 + int(math.floor(h / 10 + .5))
                 old = c.happy
@@ -341,6 +390,10 @@ class Session:
         self.offers = {}
         self.offer_seq = 0
         self.invest_seq = 0
+        self.contracts = {}; self.contract_seq = 0     # 납품 계약
+        self.fta_offers = {}; self.fta_seq = 0         # 학생끼리 협정 제안
+        self.loans = {}                                # 나라 -> 대출
+        self.built_rounds = set()                      # (라운드, 나라): 시설을 지은 라운드(투자 1번을 씀)
         self.phase = None
         self.results = None
         self.tx_round_start = 0
@@ -369,6 +422,10 @@ class Session:
             if c.name not in g.students:
                 self.ai_listed.add(c.name)
         self.tx_round_start = len(g.transactions)
+        for o in self.fta_offers.values():
+            if o['status'] == 'pending':
+                o['status'] = 'expired'
+        self._make_contracts()
         self.phase = 'listing'
 
     def _end_listing(self):
@@ -393,8 +450,10 @@ class Session:
         for o in self.offers.values():
             if o['status'] == 'pending':
                 o['status'] = 'expired'
+        self._close_contracts()
         for c in g.cs.values():
             g.settle_round(c)
+        self._repay_loans()
         self.phase = 'invest'
 
     def _end_invest(self):
@@ -446,7 +505,10 @@ class Session:
         c = self.g.cs[who]
         handler = {'list': self._list, 'cancel': self._cancel, 'reprice': self._reprice, 'buy': self._buy,
                    'offer': self._offer, 'respond': self._respond, 'withdraw': self._withdraw,
-                   'invest': self._invest, 'focus': self._focus}.get(t)
+                   'invest': self._invest, 'focus': self._focus,
+                   'contract_take': self._contract_take, 'contract_deliver': self._contract_deliver,
+                   'fta_propose': self._fta_propose, 'fta_respond': self._fta_respond,
+                   'build': self._build, 'loan': self._loan}.get(t)
         if handler is None:
             raise ActionError('알 수 없는 행동이에요.')
         return handler(c, a)
@@ -729,7 +791,7 @@ class Session:
                 reasons.append('투자 단계가 아니에요')
             if g.r >= 8:
                 reasons.append('투자는 7라운드까지만 할 수 있어요')
-            if (g.r, c.name) in g.invested_rounds:
+            if (g.r, c.name) in g.invested_rounds or (g.r, c.name) in self.built_rounds:
                 reasons.append('이번 라운드에 이미 투자했어요')
             if x not in c.levels and g.r < 3:
                 reasons.append('새 산업은 3라운드부터 시작할 수 있어요')
@@ -777,6 +839,237 @@ class Session:
             raise ActionError('우리 나라가 생산하는 산업만 주력으로 고를 수 있어요.')
         self.g.student_focus[c.name] = good
         return {'msg': f'다음 라운드 주력 산업: {GOOD_KO[good]}'}
+
+    # ------------------------------------------------------------------ contracts
+    def _make_contracts(self):
+        """라운드 시작: 학생 나라마다 AI 나라의 납품 계약 2장(우리가 만드는 식량·연료·광물, 기준가 1.25배, 2라운드 안, 완료 보너스)."""
+        g = self.g; r = g.r
+        if r > CONTRACT_ROUNDS or not g.students:
+            return
+        ai = [n for n in g.cs if n not in g.students]
+        for n in sorted(g.students):
+            c = g.cs[n]
+            rng = random.Random(f'contract:{self.seed}:{r}:{n}')
+            # 기계·전자제품은 주문 생산·장비라 창고에 쌓이지 않으니 계약에서 뺀다(식량·연료·광물만)
+            goods = [x for x in sorted(c.levels, key=lambda x: (x != c.main, x)) if c.levels[x] > 0 and x not in DURABLES][:2]
+            if not goods:
+                continue
+            if len(goods) == 1:
+                goods = goods * 2
+            buyers = ai[:]; rng.shuffle(buyers)
+            used = set()
+            for good in goods:
+                gen = g.tech_for(c, good)
+                qty = max(2, min(6, g.base_quantity(c, good)))
+                price = g.round_price(g.quote(good, gen) * CONTRACT_MARKUP)
+                bonus = max(5, int(qty * price * CONTRACT_BONUS + .5))
+                buyer = next((b for b in buyers if b not in used and g.cs[b].cash >= qty * price + bonus), None)
+                if buyer is None:
+                    continue
+                used.add(buyer)
+                self.contract_seq += 1
+                self.contracts[self.contract_seq] = {
+                    'id': self.contract_seq, 'round': r, 'country': n, 'buyer': buyer, 'good': good, 'gen': gen,
+                    'qty': qty, 'price': price, 'bonus': bonus, 'deadline': min(9, r + CONTRACT_TERM),
+                    'delivered': 0, 'paid': 0, 'status': 'offer'}
+
+    def contract_limit(self, n):
+        return CONTRACT_LIMIT_PORT if self.g.has(n, 'port') else CONTRACT_LIMIT
+
+    def _my_contract(self, c, a, status):
+        k = self.contracts.get(a.get('id'))
+        if k is None or k['country'] != c.name:
+            raise ActionError('우리 나라 계약이 아니에요.')
+        if k['status'] != status:
+            raise ActionError({'offer': '이미 받았거나 끝난 계약이에요.', 'active': '진행 중인 계약이 아니에요.'}[status])
+        return k
+
+    def _contract_take(self, c, a):
+        self._need_phase('listing', 'trading')
+        k = self._my_contract(c, a, 'offer')
+        active = sum(1 for x in self.contracts.values() if x['country'] == c.name and x['status'] == 'active')
+        lim = self.contract_limit(c.name)
+        if active >= lim:
+            raise ActionError(f'계약은 동시에 {lim}개까지 받을 수 있어요.')
+        k['status'] = 'active'
+        return {'msg': f'{NAME_KO[k["buyer"]]}와 계약했어요: {k["deadline"]}라운드까지 {GOOD_KO[k["good"]]} {k["qty"]}개.'}
+
+    def _contract_deliver(self, c, a):
+        self._need_phase('trading')
+        g = self.g
+        k = self._my_contract(c, a, 'active')
+        left = k['qty'] - k['delivered']
+        qty = self._int(a.get('qty'), 1, left, '납품 수량')
+        ids = [i for i in g.ids(c, k['good']) if g.units[i].gen >= k['gen']][:qty]
+        if len(ids) < qty:
+            raise ActionError(f'창고에 보낼 수 있는 {GOOD_KO[k["good"]]}이(가) {len(ids)}개뿐이에요(판매 중인 물건 제외).')
+        done = qty == left
+        amount = qty * k['price'] + (k['bonus'] if done else 0)
+        b = g.cs[k['buyer']]
+        if b.cash < amount:
+            raise ActionError(f'{NAME_KO[b.name]} 정부가 지금 {amount}G가 없어요. 다음 라운드에 다시 보내 봐요.')
+        before = c.cash
+        act = f'contract:{g.r}:{k["id"]}:{k["delivered"]}'
+        if not g.settle_transaction([{'seller': c.name, 'buyer': b.name, 'ids': ids}], (b.name, c.name, amount), 'direct', act):
+            raise ActionError('납품이 처리되지 않았어요.')
+        k['delivered'] += qty; k['paid'] += amount
+        got = c.cash - before
+        tax = amount - got
+        if done:
+            k['status'] = 'done'
+        msg = (f'{NAME_KO[b.name]}에 {GOOD_KO[k["good"]]} {qty}개를 보냈어요. +{got}G'
+               + (f'(관세 {tax}G 냄)' if tax else '')
+               + (f' · 계약 완료! 보너스 {k["bonus"]}G 포함' if done else f' · {k["qty"] - k["delivered"]}개 남음'))
+        return {'msg': msg}
+
+    def _close_contracts(self):
+        g = self.g
+        for k in self.contracts.values():
+            if k['status'] == 'offer' and k['round'] <= g.r:
+                k['status'] = 'expired'
+            elif k['status'] == 'active' and k['deadline'] <= g.r:
+                k['status'] = 'failed'
+                pair = tuple(sorted((k['country'], k['buyer'])))
+                g.trust[pair] = max(0, g.trust.get(pair, 0) - CONTRACT_FAIL_TRUST)
+
+    # ------------------------------------------------------------------ trade agreements
+    def fta_limit(self, n):
+        return FTA_LIMIT_OFFICE if self.g.has(n, 'office') else FTA_LIMIT
+
+    def fta_partners(self, n):
+        return sorted(m for p in self.g.ftas if n in p for m in p if m != n)
+
+    def _fta_room(self, n):
+        if len(self.fta_partners(n)) >= self.fta_limit(n):
+            raise ActionError(f'{NAME_KO[n]}은(는) 협정을 {self.fta_limit(n)}개까지 맺을 수 있어요.')
+
+    def _fta_propose(self, c, a):
+        g = self.g
+        to = a.get('to')
+        if to not in g.cs or to == c.name:
+            raise ActionError('협정할 나라를 다시 골라 주세요.')
+        if g.fta(c.name, to):
+            raise ActionError('이미 협정을 맺은 나라예요.')
+        self._fta_room(c.name)
+        if to in g.students:
+            self._fta_room(to)
+            if any(o['status'] == 'pending' and {o['from'], o['to']} == {c.name, to} for o in self.fta_offers.values()):
+                raise ActionError('이미 협정 제안이 오가고 있어요.')
+            self.fta_seq += 1
+            self.fta_offers[self.fta_seq] = {'id': self.fta_seq, 'round': g.r, 'from': c.name, 'to': to, 'status': 'pending'}
+            return {'msg': f'{NAME_KO[to]}에 무역 협정을 제안했어요.'}
+        t = g.trust.get(tuple(sorted((c.name, to))), 0)
+        if t < FTA_AI_TRUST:
+            return {'msg': f'{NAME_KO[to]}: 신뢰도가 {t}예요. {FTA_AI_TRUST} 이상이면 협정을 맺을게요(직접 거래·계약을 하면 라운드마다 10씩 올라요).',
+                    'accepted': False}
+        g.ftas.add(frozenset((c.name, to)))
+        return {'msg': f'{NAME_KO[to]}와 무역 협정을 맺었어요! 이제 서로 관세가 없어요.', 'accepted': True}
+
+    def _fta_respond(self, c, a):
+        o = self.fta_offers.get(a.get('id'))
+        if o is None or o['to'] != c.name or o['status'] != 'pending':
+            raise ActionError('해당 협정 제안이 없어요.')
+        if not a.get('accept'):
+            o['status'] = 'rejected'
+            return {'msg': '협정 제안을 거절했어요.'}
+        self._fta_room(c.name); self._fta_room(o['from'])
+        o['status'] = 'accepted'
+        self.g.ftas.add(frozenset((c.name, o['from'])))
+        return {'msg': f'{NAME_KO[o["from"]]}와 무역 협정을 맺었어요! 이제 서로 관세가 없어요.'}
+
+    # ------------------------------------------------------------------ facilities
+    def facility_options(self, c):
+        g = self.g
+        out = []
+        for kind, f in FACILITIES.items():
+            reasons = []
+            built = g.has(c.name, kind)
+            if built:
+                reasons.append('이미 지었어요')
+            if self.phase != 'invest':
+                reasons.append('투자 단계가 아니에요')
+            if g.r >= 8:
+                reasons.append('7라운드까지만 지을 수 있어요')
+            if (g.r, c.name) in g.invested_rounds or (g.r, c.name) in self.built_rounds:
+                reasons.append('이번 라운드에 이미 투자했어요')
+            if c.cash < f['cost']:
+                reasons.append(f'돈이 {f["cost"] - c.cash}G 모자라요')
+            out.append({'kind': kind, 'label': f['label'], 'cost': f['cost'], 'text': f['text'], 'built': built,
+                        'ok': not reasons, 'reasons': reasons})
+        return out
+
+    def _build(self, c, a):
+        self._need_phase('invest')
+        g = self.g
+        opt = next((o for o in self.facility_options(c) if o['kind'] == a.get('kind')), None)
+        if opt is None:
+            raise ActionError('지을 수 있는 시설이 아니에요.')
+        if not opt['ok']:
+            raise ActionError(' / '.join(opt['reasons']))
+        cost = opt['cost']
+        c.cash -= cost; c.tax -= cost; g.minted -= cost   # 나라 돈이 시설로 나간다(긴급 조달과 같은 장부 처리)
+        g.facilities.setdefault(c.name, set()).add(opt['kind'])
+        self.built_rounds.add((g.r, c.name))
+        if opt['kind'] == 'office':
+            for m in g.cs:
+                if m != c.name:
+                    pair = tuple(sorted((c.name, m)))
+                    g.trust[pair] = min(100, g.trust.get(pair, 0) + 20)
+        return {'msg': f'{opt["label"]}을(를) 지었어요({cost}G). {opt["text"]}'}
+
+    # ------------------------------------------------------------------ loans
+    def loan_view(self, c):
+        g = self.g
+        k = self.loans.get(c.name)
+        active = k if k and k['status'] == 'active' else None
+        reason = ('지금 갚을 대출이 있어요' if active else '게임이 끝났어요' if self.phase == 'finished'
+                  else f'대출은 {LOAN_LAST_ROUND}라운드까지만 받을 수 있어요' if g.r > LOAN_LAST_ROUND else '')
+        return {'active': dict(active) if active else None, 'last': dict(k) if k and not active else None,
+                'options': [{'amount': x, 'repay': int(x * (1 + LOAN_RATE) + .5), 'due_round': g.r + LOAN_TERM}
+                            for x in LOAN_AMOUNTS],
+                'ok': not reason, 'reason': reason, 'rate': int(LOAN_RATE * 100), 'late': int(LOAN_LATE * 100),
+                'term': LOAN_TERM}
+
+    def _loan(self, c, a):
+        g = self.g
+        v = self.loan_view(c)
+        if not v['ok']:
+            raise ActionError(v['reason'])
+        amount = a.get('amount')
+        if amount not in LOAN_AMOUNTS:
+            raise ActionError('대출은 50G 또는 100G예요.')
+        c.cash += amount; c.tax += amount; g.minted += amount
+        due = int(amount * (1 + LOAN_RATE) + .5)
+        self.loans[c.name] = {'amount': amount, 'due': due, 'due_round': g.r + LOAN_TERM, 'paid': 0,
+                              'taken': g.r, 'status': 'active'}
+        return {'msg': f'{amount}G를 빌렸어요. {g.r + LOAN_TERM}라운드 거래가 끝날 때 {due}G를 갚아요.'}
+
+    def _repay_loans(self):
+        g = self.g
+        for n, k in self.loans.items():
+            if k['status'] != 'active' or k['due_round'] > g.r:
+                continue
+            c = g.cs[n]
+            pay = min(k['due'], c.cash)
+            c.cash -= pay; c.tax -= pay; g.minted -= pay
+            k['paid'] += pay
+            left = k['due'] - pay
+            if left <= 0:
+                k['status'] = 'paid'; k['due'] = 0
+            elif g.r < 9:
+                k['due'] = int(left * (1 + LOAN_LATE) + .5); k['due_round'] = g.r + 1   # 못 갚은 돈에 10%가 붙어 다음 라운드로
+            else:
+                k['status'] = 'unpaid'; k['due'] = left
+
+    def tariff_view(self, n):
+        g = self.g
+        mine = [t for t in g.tariff_log if n in (t['collector'], t['payer'])]
+        now = [t for t in mine if t['round'] == g.r]
+        return {'rate': int(TARIFF * 100), 'export_rate': int((PORT_TARIFF if g.has(n, 'port') else TARIFF) * 100),
+                'paid_round': sum(t['amount'] for t in now if t['payer'] == n),
+                'collected_round': sum(t['amount'] for t in now if t['collector'] == n),
+                'paid_total': sum(t['amount'] for t in mine if t['payer'] == n),
+                'collected_total': sum(t['amount'] for t in mine if t['collector'] == n)}
 
     # ------------------------------------------------------------------ views
     def _stock(self, c):
@@ -927,6 +1220,16 @@ class Session:
             'trust': {m: g.trust.get(tuple(sorted((n, m))), 0) for m in g.cs if m != n},
             'progress': self.progress(n),
             'results': self.results,
+            # 학생용 추가 규칙(RULES_v1 11절)
+            'contracts': [dict(k, buyer_label=NAME_KO[k['buyer']], label=GOOD_KO[k['good']])
+                          for k in self.contracts.values() if k['country'] == n
+                          and (k['status'] in ('offer', 'active') or k['deadline'] >= g.r - 1)],
+            'contract_limit': self.contract_limit(n),
+            'ftas': self.fta_partners(n), 'fta_limit': self.fta_limit(n), 'fta_ai_trust': FTA_AI_TRUST,
+            'fta_offers': [dict(o) for o in self.fta_offers.values() if n in (o['from'], o['to']) and o['round'] >= g.r - 1],
+            'tariff': self.tariff_view(n),
+            'facilities': self.facility_options(c),
+            'loan': self.loan_view(c),
         })
         return v
 
@@ -941,6 +1244,8 @@ class Session:
                          'stock': {k: g.count(c, k, False) for k in GOODS},
                          'invested_this_round': (g.r, n) in g.invested_rounds,
                          'listed': sum(len(o.units) for o in g.orders.values() if o.seller == n),
+                         'ftas': self.fta_partners(n), 'facilities': sorted(g.facilities.get(n, ())),
+                         'loan_due': (self.loans.get(n) or {}).get('due') if (self.loans.get(n) or {}).get('status') == 'active' else None,
                          'progress': self.progress(n) if n in ORIGINAL else None})
         v.update({'seed': self.seed, 'nations': rows, 'log_length': len(self.log),
                   'pending_offers': sum(o['status'] == 'pending' for o in self.offers.values()),
@@ -961,5 +1266,9 @@ class Session:
                                 'trade': x['trade_pts'], 'utilization': x['util_pts'], 'cash': x['reserve_pts']},
                       'export_value': x['useful_export_noswap'], 'export_target': TARGETS[n],
                       'operating_short_days': x['op_short'], 'emergency_paid': x['emergency'],
-                      'final_cash': x['cash'], 'avg_happy': x['happy']}
+                      'final_cash': x['cash'], 'avg_happy': x['happy'],
+                      'contracts_done': sum(1 for k in self.contracts.values() if k['country'] == n and k['status'] == 'done'),
+                      'contracts_failed': sum(1 for k in self.contracts.values() if k['country'] == n and k['status'] == 'failed'),
+                      'debt': (self.loans.get(n) or {}).get('due', 0) if (self.loans.get(n) or {}).get('status') == 'unpaid' else 0,
+                      'tariff_paid': self.tariff_view(n)['paid_total'], 'tariff_collected': self.tariff_view(n)['collected_total']}
         return out

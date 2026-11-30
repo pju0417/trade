@@ -219,6 +219,7 @@ function drawMenu() {
   const items = [
     ['market', 'market', '시장', selling(), 0],
     ['trade', 'trade', '거래', trading(), inc],
+    ['deals', 'news', '계약', dealsHot(), dealsBadge()],
     ['invest', 'invest', '투자', S.phase === 'invest', 0],
     ['goals', 'goals', '목표', false, shortages().length],
     ['log', 'log', '기록', false, 0],
@@ -255,6 +256,10 @@ function persistentToasts() {
       html: `${rows}<p class="need-foot">${S.round}라운드(이번 라운드) 정산 전에 구해야 해요.</p>${needMoney(sh)}`,
       text: sh.map((r) => `${r.label} ${r.short}개 (${r.purpose})`).join(', '),
       actions: [[trading() ? '시장에서 구하기' : '시장 보기', 'market'], ['협상하기', 'trade']] });
+  }
+  for (const o of (S.fta_offers || []).filter((x) => x.status === 'pending' && x.to === S.country)) {
+    out.push({ sig: 'fta:' + o.id, kind: 'envoy', icon: 'mail', title: `${gname(o.from)}가 무역 협정을 제안했어요`,
+      text: '협정을 맺으면 두 나라 사이 거래에 관세가 없어져요.', actions: [['수락', `fta:${o.id}:1`], ['거절', `fta:${o.id}:0`]] });
   }
   for (const o of S.offers.filter(incoming)) {
     out.push({ sig: 'offer:' + o.id, kind: 'envoy', icon: 'mail', title: `${gname(o.from)} 사절단이 왔어요`, text: offerText(o), html: envoyHtml(o),
@@ -423,7 +428,85 @@ function investWindow() {
   return ['투자', `${S.phase === 'invest' ? plan : ''}<p>대표 산업 <b>${esc(label(S.main))}</b> · 이번 주력 <b>${esc(label(S.focus))}</b> · 다음 주력 <b>${esc(label(S.next_focus))}</b></p>
     ${S.phase === 'invest' ? '' : '<p class="win-note">투자는 투자 단계에서 할 수 있어요(1~7라운드, 라운드당 1번).</p>'}
     <h3>산업 키우기</h3><ul class="rows">${inv || '<li class="row">지금 투자할 수 있는 산업이 없어요.</li>'}</ul>
-    ${S.phase === 'invest' ? `<h3>주력 산업</h3>${focus}` : ''}`];
+    ${facilitiesHtml()}
+    ${S.phase === 'invest' ? `<h3>주력 산업</h3>${focus}` : ''}
+    ${bankHtml()}`];
+}
+
+// 시설: 산업 대신 한 번씩 지을 수 있다(그 라운드 투자 1번을 씀)
+function facilitiesHtml() {
+  const fs = S.facilities || []; if (!fs.length) return '';
+  return `<h3>시설 짓기 <small class="win-note">각각 한 번, 산업 투자 대신</small></h3><ul class="rows">${fs.map((f) => `<li class="row ${f.built ? 'done' : ''}">
+    <span class="fac-ico">${uiIcon(f.kind === 'port' ? 'ship' : f.kind === 'office' ? 'mail' : 'happy')}</span>
+    <div class="name"><b>${esc(f.label)}${f.built ? ' · 지었음' : ''}</b><small>${esc(f.text)}</small>
+    ${!f.built && !f.ok && S.phase === 'invest' ? `<small class="dear">${esc(f.reasons.join(' · '))}</small>` : ''}</div>
+    <div class="price">${f.cost}G</div>${f.ok ? `<button class="btn" data-act="build" data-kind="${f.kind}">짓기</button>` : ''}</li>`).join('')}</ul>`;
+}
+// 은행: 50·100G를 빌리고 3라운드 뒤 20%를 더해 갚는다(못 갚으면 남은 돈에 10%가 붙어 다음 라운드로)
+function bankHtml() {
+  const L = S.loan; if (!L) return '';
+  const a = L.active;
+  const body = a ? `<p class="loan-now">${uiIcon('coin', 'coin')} <b>${a.amount}G</b>를 빌렸어요. <b>${a.due_round}라운드(${whenText(a.due_round)})</b> 거래가 끝날 때 <b>${a.due}G</b>를 갚아요
+      ${S.cash >= a.due ? '<em class="ok">지금 돈으로 갚을 수 있어요</em>' : `<em class="short">지금 ${S.cash}G · ${a.due - S.cash}G 더 모아야 해요</em>`}</p>`
+    : `<ul class="rows">${L.options.map((o) => `<li class="row"><div class="name"><b>${o.amount}G 빌리기</b>
+      <small>${o.due_round}라운드(${whenText(o.due_round)}) 거래가 끝날 때 ${o.repay}G 갚기</small></div>
+      ${L.ok ? `<button class="btn ghost" data-act="loan" data-amount="${o.amount}">빌리기</button>` : ''}</li>`).join('')}</ul>
+      ${L.ok ? '' : `<p class="win-note">${esc(L.reason)}</p>`}${L.last && L.last.status === 'unpaid' ? `<p class="dear">갚지 못한 빚 ${L.last.due}G</p>` : ''}`;
+  return `<h3>은행 대출 <small class="win-note">이자 ${L.rate}% · ${L.term}라운드 뒤 갚기 · 한 번에 하나</small></h3>${body}
+    <p class="win-note">갚는 날 돈이 모자라면 있는 만큼 갚고, 남은 돈에 ${L.late}%가 붙어 다음 라운드로 넘어가요.</p>`;
+}
+
+// ---------------------------------------------------------------- 계약·협정 창
+const dealsOpen = () => S.phase === 'listing' || S.phase === 'trading';
+function dealsBadge() {
+  return (S.contracts || []).filter((k) => k.status === 'offer').length * (dealsOpen() ? 1 : 0)
+    + (S.fta_offers || []).filter((o) => o.status === 'pending' && o.to === S.country).length;
+}
+function dealsHot() { return dealsOpen() && (S.contracts || []).some((k) => k.status === 'offer' || (k.status === 'active' && trading())); }
+function contractRow(k) {
+  const left = k.qty - k.delivered, free = stockOf(k.good).free;
+  const head = `${countryFlag(k.buyer)}<div class="name"><b>${esc(k.buyer_label)} · ${icon(k.good)} ${esc(k.label)} ${k.qty}개</b>
+    <small>개당 <b>${k.price}G</b>(기준 ${S.quotes[k.good][1]}G) · 다 보내면 보너스 <b>${k.bonus}G</b> · ${k.deadline}라운드(${whenText(k.deadline)}) 거래 끝까지</small>`;
+  if (k.status === 'offer') {
+    return `<li class="row deal offer">${head}<small>모두 ${k.qty * k.price + k.bonus}G · 지금 창고 ${free}개</small></div>
+      ${dealsOpen() ? `<button class="btn" data-act="take" data-id="${k.id}">계약하기</button>` : ''}</li>`;
+  }
+  if (k.status === 'active') {
+    const can = Math.min(left, free);
+    return `<li class="row deal active">${head}<span class="deal-bar"><i style="width:${Math.round(100 * k.delivered / k.qty)}%"></i></span>
+      <small>${k.delivered}/${k.qty}개 보냄 · ${left}개 남음 · 받은 돈 ${k.paid}G</small></div>
+      ${trading() && can > 0 ? `<div class="controls">${stepper('dq-' + k.id, { max: can, value: can, label: '보낼 수량', unit: '개' })}<button class="btn" data-act="deliver" data-id="${k.id}">보내기</button></div>`
+        : `<small class="win-note">${trading() ? `창고에 ${esc(k.label)}이(가) 없어요` : '거래 단계에 보낼 수 있어요'}</small>`}</li>`;
+  }
+  const st = { done: ['완료', 'ok'], failed: ['기한 지남 · 신뢰도 −10', 'dear'], expired: ['받지 않음', ''] }[k.status] || ['', ''];
+  return `<li class="row deal past"><div class="name"><b>${esc(k.buyer_label)} · ${esc(k.label)} ${k.delivered}/${k.qty}개</b><small class="${st[1]}">${st[0]}</small></div></li>`;
+}
+function dealsWindow() {
+  const ks = S.contracts || [];
+  const offers = ks.filter((k) => k.status === 'offer'), active = ks.filter((k) => k.status === 'active');
+  const past = ks.filter((k) => !['offer', 'active'].includes(k.status) && k.status !== 'expired');
+  const T = S.tariff || {};
+  const partners = S.ftas || [];
+  const others = S.countries.filter((n) => n !== S.country);
+  const fta = (S.fta_offers || []).filter((o) => o.status === 'pending');
+  const ftaRow = (n) => {
+    const t = (S.trust || {})[n] || 0, ai = !S.students.includes(n);
+    const inc = fta.find((o) => o.from === n && o.to === S.country), out = fta.find((o) => o.from === S.country && o.to === n);
+    const ctl = partners.includes(n) ? '<em class="ok">협정 중 · 관세 없음</em>'
+      : inc ? `<button class="btn" data-act="fta-respond" data-id="${inc.id}" data-acc="1">수락</button><button class="btn ghost" data-act="fta-respond" data-id="${inc.id}" data-acc="0">거절</button>`
+        : out ? '<em>답을 기다려요</em>'
+          : partners.length >= S.fta_limit ? '' : `<button class="btn ghost" data-act="fta" data-to="${n}">협정 맺기</button>`;
+    return `<li class="row fta">${countryFlag(n)}<div class="name"><b>${esc(gname(n))}</b><small>${ai ? `AI 나라 · 신뢰도 ${t}${partners.includes(n) ? '' : t >= S.fta_ai_trust ? ' (협정 가능)' : ` (${S.fta_ai_trust} 이상이면 협정)`}` : '학생 나라 · 상대가 수락해야 해요'}</small></div><div class="controls">${ctl}</div></li>`;
+  };
+  return ['계약 · 무역 협정', `
+    <h3>${uiIcon('news')} 납품 계약 <small class="win-note">받은 계약 ${active.length}/${S.contract_limit}개</small></h3>
+    <p class="board-tip">AI 나라 정부가 시장보다 비싸게 사 줘요. 기한 안에 다 보내면 보너스! 못 지키면 그 나라 신뢰도가 떨어져요.</p>
+    <ul class="rows">${[...active, ...offers].map(contractRow).join('') || '<li class="row">지금은 계약이 없어요.</li>'}</ul>
+    ${past.length ? `<details class="deal-past"><summary>지난 계약 ${past.length}개</summary><ul class="rows">${past.map(contractRow).join('')}</ul></details>` : ''}
+    <h3>${uiIcon('mail')} 무역 협정 · 관세 <small class="win-note">협정 ${partners.length}/${S.fta_limit}개</small></h3>
+    <p class="board-tip">물건을 사는 나라 정부가 판 나라에게서 판매액의 <b>${T.rate}%</b>를 관세로 걷어요${T.export_rate !== T.rate ? `(우리는 항구 확장으로 ${T.export_rate}%)` : ''}. 협정을 맺은 나라끼리는 관세가 없어요.</p>
+    <p class="tariff-sum">이번 라운드 관세: 낸 돈 <b>${T.paid_round || 0}G</b> · 걷은 돈 <b>${T.collected_round || 0}G</b> <small>(지금까지 ${T.paid_total || 0}G 냄 · ${T.collected_total || 0}G 걷음)</small></p>
+    <ul class="rows">${others.map(ftaRow).join('')}</ul>`];
 }
 
 // ---------------------------------------------------------------- 정산 달력·나라 소개
@@ -449,11 +532,18 @@ function deadlines() {
     for (let r = from; r <= 9; r++) if (needIn(r, 'electronics') > have) { r0 = r; break; }
     const r = r0 ?? from; if (needIn(r, 'electronics')) out.push({ round: r, good: 'electronics', need: needIn(r, 'electronics'), have, keep: true }); }
   for (let r = Math.max(from, 2); r <= 9; r++) if (needIn(r, 'wheat') > needIn(r - 1, 'wheat')) { out.push({ round: r, food: true, need: needIn(r, 'wheat') }); break; }
+  for (const k of (S.contracts || []).filter((x) => x.status === 'active')) {
+    out.push({ round: k.deadline, good: k.good, need: k.qty - k.delivered, have: stockOf(k.good).free, contract: k.buyer_label });
+  }
+  const L = S.loan?.active;
+  if (L) out.push({ round: L.due_round, loan: true, need: L.due, have: S.cash });
   return out.sort((a, b) => a.round - b.round);
 }
 // 몇 라운드 뒤인지: 이번 라운드 / 다음 라운드 / N라운드 뒤
 function whenText(r) { const k = r - S.round; return k <= 0 ? '이번 라운드' : k === 1 ? '다음 라운드' : `${k}라운드 뒤`; }
 function deadlineText(x) {
+  if (x.contract) return `${x.round}라운드(${whenText(x.round)}) 거래 끝까지 ${x.contract}에 ${label(x.good)} ${x.need}개 더 납품 (지금 창고 ${x.have}개)`;
+  if (x.loan) return `${x.round}라운드(${whenText(x.round)}) 거래가 끝날 때 대출 ${x.need}G 갚기 (지금 ${x.have}G)`;
   return x.food ? `${x.round}라운드(${whenText(x.round)})부터 밀·바나나가 ${x.need}개씩 필요해요`
     : x.keep ? `${x.round}라운드(${whenText(x.round)}) 정산 때 ${label(x.good)} ${x.need}개를 가지고 있어야 해요 (쓰고 없어지지 않음, 지금 창고 ${x.have}개)`
       : `${x.round}라운드(${whenText(x.round)}) 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요 (지금 창고 ${x.have}개)`;
@@ -488,7 +578,7 @@ function upcomingBuys(rounds = 3) {
 function buysText(list) { return list.map((x) => `${x.round}라운드(${whenText(x.round)}) ${label(x.good)} ${x.qty}개 ${costText(x.good, x.qty)}`).join(', '); }
 function deadlineList() {
   const d = deadlines();
-  return d.length ? `<ul class="deadlines">${d.map((x) => `<li class="${x.food ? '' : x.have >= x.need ? 'ok' : 'short'}">${x.food ? icon('wheat') + icon('banana') : icon(x.good)}<span class="dl-text">${esc(deadlineText(x))}</span>${x.food ? '' : `<em>${x.have >= x.need ? '준비됨' : `${x.need - x.have}개 더`}</em>`}</li>`).join('')}</ul>` : '';
+  return d.length ? `<ul class="deadlines">${d.map((x) => `<li class="${x.food ? '' : x.have >= x.need ? 'ok' : 'short'}">${x.food ? icon('wheat') + icon('banana') : x.loan ? uiIcon('coin', 'coin') : icon(x.good)}<span class="dl-text">${esc(deadlineText(x))}</span>${x.food ? '' : `<em>${x.have >= x.need ? '준비됨' : `${x.need - x.have}${x.loan ? 'G' : '개'} 더`}</em>`}</li>`).join('')}</ul>` : '';
 }
 function calendarHtml() {
   const plan = S.settlement_plan || []; if (!plan.length) return '';
@@ -501,7 +591,7 @@ function calendarHtml() {
 }
 // HUD: 다음 정산 준비(연료·광물 마감)
 function settleChip() {
-  const d = deadlines().filter((x) => !x.food && !(x.keep && x.have >= x.need)).slice(0, 3); // 전자제품은 모자랄 때만
+  const d = deadlines().filter((x) => !x.food && !x.contract && !x.loan && !(x.keep && x.have >= x.need)).slice(0, 3); // 전자제품은 모자랄 때만
   if (!d.length) return '';
   const tip = d.map(deadlineText).join(' / ');
   return `<button class="res settle-chip" data-act="win" data-win="goals" title="${esc(tip)}" aria-label="정산 준비: ${esc(tip)}"><small>정산 준비</small>
@@ -605,7 +695,7 @@ function resultWindow() {
     ${Object.entries(PARTS).map(([k, t]) => `<div class="stat"><span>${t}</span><b>${fmt(r.parts[k])}점</b></div>`).join('')}`];
 }
 
-const WINDOWS = { intro: introWindow, market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, log: logWindow, nation: nationWindow, result: resultWindow };
+const WINDOWS = { intro: introWindow, deals: dealsWindow, market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, log: logWindow, nation: nationWindow, result: resultWindow };
 function drawWindow() {
   const el = $('#window');
   if (!win || !S || !WINDOWS[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); return; }
@@ -628,6 +718,8 @@ function syncNegoHints() {
     const per = Number.isFinite(cash) ? Math.round(cash / qty * 10) / 10 : null;
     const req = negoReq && kind === 'sell' && negoReq.to === to && negoReq.good === good ? negoReq : null;
     calc.innerHTML = kind === 'barter' ? '' : `${esc(label(good))} ${qty}개에 전체 <b>${Number.isFinite(cash) ? cash : '-'}G</b> = 개당 <b>${per === null ? '-' : per}G</b>`
+      + (kind === 'sell' && S.tariff && !(S.ftas || []).includes(to) && Number.isFinite(cash)
+        ? `<br><small>관세 ${S.tariff.export_rate}%를 내면 실제로 약 ${cash - Math.round(cash * S.tariff.export_rate / 100)}G를 받아요</small>` : '')
       + (req ? `<br><span class="${qty > req.qty || (per !== null && per > req.price) ? 'over' : 'fit'}">의뢰 한도: 개당 ${req.price}G 이하, ${req.qty}개까지 → ${Math.min(qty, req.qty)}개면 전체 <b>${Math.min(qty, req.qty) * req.price}G</b>까지 받아 줘요</span>` : '');
   }
   if (hints) {
@@ -760,6 +852,7 @@ async function act(el) {
   if (a === 'toast') {
     const d = el.dataset.do;
     if (d.startsWith('respond:')) { const [, id, acc] = d.split(':'); return result(await me.respond(num(id), acc === '1')); }
+    if (d.startsWith('fta:')) { const [, id, acc] = d.split(':'); return result(await me.ftaRespond(num(id), acc === '1')); }
     if (d === 'market') { marketTab = 'buy'; }
     return openWin(d);
   }
@@ -809,6 +902,12 @@ async function act(el) {
   else if (a === 'withdraw') r = await me.withdraw(num(el.dataset.id));
   else if (a === 'ready') { r = await me.ready(el.dataset.on === '1'); if (r?.ok) { draw(); r = null; } } // 준비 표시는 다이얼이 보여 준다(알림 없음)
   else if (a === 'invest') r = await me.invest(el.dataset.good);
+  else if (a === 'take') r = await me.contractTake(num(el.dataset.id));
+  else if (a === 'deliver') { r = await me.contractDeliver(num(el.dataset.id), num(d('dq-' + el.dataset.id))); if (r.ok) delete drafts['dq-' + el.dataset.id]; }
+  else if (a === 'fta') r = await me.ftaPropose(el.dataset.to);
+  else if (a === 'fta-respond') r = await me.ftaRespond(num(el.dataset.id), el.dataset.acc === '1');
+  else if (a === 'build') r = await me.build(el.dataset.kind);
+  else if (a === 'loan') r = await me.loan(num(el.dataset.amount));
   else if (a === 'focus') r = await me.focus(d('focus') || S.next_focus);
   if (r) result(r);
 }

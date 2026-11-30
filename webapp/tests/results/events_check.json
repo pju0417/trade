@@ -1,8 +1,8 @@
 {
  "E1_fuzz": {
   "games": 20,
-  "actions": 6773,
-  "accepted": 1407
+  "actions": 6866,
+  "accepted": 1421
  },
  "E2_effect": {
   "games": 60,
@@ -22,7 +22,7 @@
   "H-off": {
    "Tropia": {
     "mean": 95.6,
-    "stdev": 0.1,
+    "stdev": 0.2,
     "AB_rate": 1.0,
     "grades": {
      "A": 30,
@@ -32,7 +32,7 @@
     }
    },
    "Mechania": {
-    "mean": 90.4,
+    "mean": 90.2,
     "stdev": 1.0,
     "AB_rate": 1.0,
     "grades": {
@@ -43,8 +43,8 @@
     }
    },
    "Mineria": {
-    "mean": 95.3,
-    "stdev": 0.9,
+    "mean": 95.4,
+    "stdev": 0.8,
     "AB_rate": 1.0,
     "grades": {
      "A": 30,
@@ -67,19 +67,19 @@
     }
    },
    "Mechania": {
-    "mean": 92.2,
-    "stdev": 1.3,
+    "mean": 92.0,
+    "stdev": 1.2,
     "AB_rate": 1.0,
     "grades": {
-     "A": 28,
-     "B": 2,
+     "A": 29,
+     "B": 1,
      "C": 0,
      "D": 0
     }
    },
    "Mineria": {
-    "mean": 95.6,
-    "stdev": 0.7,
+    "mean": 95.5,
+    "stdev": 0.9,
     "AB_rate": 1.0,
     "grades": {
      "A": 30,
@@ -161,8 +161,8 @@
   },
   "F-normal-off": {
    "Tropia": {
-    "mean": 56.3,
-    "stdev": 0.7,
+    "mean": 57.7,
+    "stdev": 0.5,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -172,8 +172,8 @@
     }
    },
    "Mechania": {
-    "mean": 51.4,
-    "stdev": 3.4,
+    "mean": 57.4,
+    "stdev": 1.0,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -183,8 +183,8 @@
     }
    },
    "Mineria": {
-    "mean": 52.7,
-    "stdev": 0.7,
+    "mean": 53.7,
+    "stdev": 0.5,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -196,8 +196,8 @@
   },
   "F-normal-on": {
    "Tropia": {
-    "mean": 56.2,
-    "stdev": 0.8,
+    "mean": 57.6,
+    "stdev": 0.6,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -207,18 +207,18 @@
     }
    },
    "Mechania": {
-    "mean": 53.5,
-    "stdev": 4.4,
+    "mean": 57.6,
+    "stdev": 1.4,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 0,
-     "D": 30
+     "C": 4,
+     "D": 26
     }
    },
    "Mineria": {
-    "mean": 52.7,
+    "mean": 53.5,
     "stdev": 0.6,
     "AB_rate": 0.0,
     "grades": {

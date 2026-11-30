@@ -40,6 +40,11 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `ready(on)` | 모든 단계 | 우리 나라 "준비 완료"(on=true) / 취소(false). 모둠이면 누가 눌러도 나라 단위 |
 | `invest(good)` | 투자 | 산업 레벨 업(라운드당 1번, 1~7라운드) |
 | `focus(good)` | 투자 | 다음 라운드 주력 산업 |
+| `contractTake(id)` | 판매 등록, 거래 | 납품 계약 받기(동시에 `contract_limit`개까지) |
+| `contractDeliver(id, qty)` | 거래 | 계약 상대에게 물건 보내기(개당 계약가, 다 보내면 보너스, 관세 적용) |
+| `ftaPropose(to)` / `ftaRespond(id, accept)` | 언제나 | 무역 협정 제안·답(AI 나라는 신뢰도 `fta_ai_trust` 이상이면 바로 맺음) |
+| `build(kind)` | 투자 | 시설 짓기 `port`·`office`·`park`(그 라운드 투자 1번을 씀) |
+| `loan(amount)` | 언제나(1~6라운드) | 50 또는 100G 대출, 3라운드 뒤 20% 더해 자동 상환 |
 
 - 판매 등록 단계가 시작될 때 AI 나라들의 판매 물건이 이미 `market`에 올라와 있다. 학생은 그 가격을 보고 정한다.
 - 물건 키: `wheat` 밀, `banana` 바나나, `fuel` 연료, `ore` 광물, `machine` 기계, `electronics` 전자제품. `gen`(세대)은 기계·전자제품만 1~3이다.
@@ -70,6 +75,11 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `profiles` | 지도용 나라 정보 `{나라: {main, expand, focus, levels:{산업:레벨}, student, evaluated}}`(9개국 모두). `evaluated`=false는 AI 전용 추가 3개국 |
 | `world_trades` | 이번 라운드의 모든 거래(지도 무역로용). 형식은 `transactions_this_round`와 같음. 교사 상태에도 있음 |
 | `room` | 진행 정보 `{code, mode, paused, ready:[나라], need:[나라], countdown_ms, deadline_ms, phase_seconds, advisor}`. `advisor` = 선장 도움 수준(`many`·`normal`·`alerts`·`off`, 교사가 정함). 남은 시간은 상태를 받은 순간 기준(받은 뒤 흐른 시간을 빼서 표시; `paused`면 멈춤) |
+| `contracts`, `contract_limit` | 납품 계약 `[{id, round, buyer, buyer_label, good, label, gen, qty, price, bonus, deadline, delivered, paid, status: offer·active·done·failed·expired}]` (RULES_v1 11절) |
+| `ftas`, `fta_limit`, `fta_ai_trust`, `fta_offers` | 협정 상대 나라 목록, 한도, AI가 받아 주는 신뢰도, 학생끼리 제안 `[{id, from, to, status}]` |
+| `tariff` | `{rate, export_rate, paid_round, collected_round, paid_total, collected_total}` 관세(%·G) |
+| `facilities` | `[{kind, label, cost, text, built, ok, reasons}]` 시설 |
+| `loan` | `{active: {amount, due, due_round, paid, taken, status} \| null, last, options: [{amount, repay, due_round}], ok, reason, rate, late, term}` |
 | `requests` | 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건 `[{country, good, label, qty, price}]`(판매 등록·거래 단계만). qty개까지, 개당 price G 이하로 '팔기' 제안하면 그 나라가 받아들인다(`requests_check.py`). 거래가 시작되면 AI가 시장에서 먼저 사므로 거래 단계에는 남은 것만 보인다 |
 | `event`, `events_on` | 이번 라운드 세계 사건 `{round, kind, title, country(없으면 모든 해당 나라), good, delta, text}` 또는 `null`, 사건 카드를 켰는지(RULES_v1 §10). 교사 상태에도 있음 |
 | `results` | 게임이 끝나면 나라별 `{total, grade, parts:{export, industry, living, trade, utilization, cash}, ...}` |

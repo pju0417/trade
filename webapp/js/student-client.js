@@ -59,4 +59,12 @@ export class StudentClient {
   // investment phase
   invest(good) { return this.send({ type: 'invest', good }); }
   focus(good) { return this.send({ type: 'focus', good }); }
+
+  // add-on rules (RULES_v1 section 11)
+  contractTake(id) { return this.send({ type: 'contract_take', id }); }            // listing, trading
+  contractDeliver(id, qty) { return this.send({ type: 'contract_deliver', id, qty }); } // trading
+  ftaPropose(to) { return this.send({ type: 'fta_propose', to }); }               // any phase
+  ftaRespond(id, accept) { return this.send({ type: 'fta_respond', id, accept: !!accept }); }
+  build(kind) { return this.send({ type: 'build', kind }); }                      // invest: port | office | park
+  loan(amount) { return this.send({ type: 'loan', amount }); }                    // 50 | 100, rounds 1-6
 }

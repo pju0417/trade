@@ -1,0 +1,284 @@
+{
+ "seeds": [
+  190000,
+  190019
+ ],
+ "games_per_policy_country": 20,
+ "result": {
+  "H_without_addons": {
+   "Tropia": {
+    "total": 95.1,
+    "cash": 262,
+    "living": 24.1,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 0,
+    "tariff_collected": 0,
+    "debt": 0
+   },
+   "Grainia": {
+    "total": 93.5,
+    "cash": 202.4,
+    "living": 23.9,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 0,
+    "tariff_collected": 0,
+    "debt": 0
+   },
+   "Oilia": {
+    "total": 95.9,
+    "cash": 414.5,
+    "living": 24.3,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 0,
+    "tariff_collected": 0,
+    "debt": 0
+   },
+   "Mechania": {
+    "total": 90.6,
+    "cash": 126,
+    "living": 24.5,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 0,
+    "tariff_collected": 0,
+    "debt": 0
+   },
+   "Mineria": {
+    "total": 95.3,
+    "cash": 294.6,
+    "living": 24.3,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 0,
+    "tariff_collected": 0,
+    "debt": 0
+   },
+   "Technia": {
+    "total": 93.3,
+    "cash": 672.4,
+    "living": 23.5,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 0,
+    "tariff_collected": 0,
+    "debt": 0
+   }
+  },
+  "H": {
+   "Tropia": {
+    "total": 95.2,
+    "cash": 259.1,
+    "living": 24.1,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 29,
+    "tariff_collected": 27.2,
+    "debt": 0
+   },
+   "Grainia": {
+    "total": 93.5,
+    "cash": 203.7,
+    "living": 24.0,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 22.8,
+    "tariff_collected": 27.2,
+    "debt": 0
+   },
+   "Oilia": {
+    "total": 95.9,
+    "cash": 412.9,
+    "living": 24.3,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 43.6,
+    "tariff_collected": 39.4,
+    "debt": 0
+   },
+   "Mechania": {
+    "total": 90.6,
+    "cash": 146.3,
+    "living": 24.5,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 21.9,
+    "tariff_collected": 42,
+    "debt": 0
+   },
+   "Mineria": {
+    "total": 95.3,
+    "cash": 304.1,
+    "living": 24.3,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 36.0,
+    "tariff_collected": 47.0,
+    "debt": 0
+   },
+   "Technia": {
+    "total": 93.2,
+    "cash": 625.1,
+    "living": 23.5,
+    "contracts_done": 0,
+    "contracts_failed": 0,
+    "tariff_paid": 74.8,
+    "tariff_collected": 27,
+    "debt": 0
+   }
+  },
+  "H2": {
+   "Tropia": {
+    "total": 95.6,
+    "cash": 491.8,
+    "living": 24.7,
+    "contracts_done": 9.6,
+    "contracts_failed": 0.3,
+    "tariff_paid": 46.1,
+    "tariff_collected": 24,
+    "debt": 0
+   },
+   "Grainia": {
+    "total": 95.4,
+    "cash": 410.7,
+    "living": 24.5,
+    "contracts_done": 9.8,
+    "contracts_failed": 0.2,
+    "tariff_paid": 36.4,
+    "tariff_collected": 23.8,
+    "debt": 0
+   },
+   "Oilia": {
+    "total": 95.5,
+    "cash": 581.1,
+    "living": 24.8,
+    "contracts_done": 7.6,
+    "contracts_failed": 0.3,
+    "tariff_paid": 53.4,
+    "tariff_collected": 35,
+    "debt": 0
+   },
+   "Mechania": {
+    "total": 91.2,
+    "cash": 65.2,
+    "living": 25.0,
+    "contracts_done": 3,
+    "contracts_failed": 0,
+    "tariff_paid": 25.6,
+    "tariff_collected": 31.1,
+    "debt": 0
+   },
+   "Mineria": {
+    "total": 95.0,
+    "cash": 464.9,
+    "living": 25.0,
+    "contracts_done": 8.7,
+    "contracts_failed": 0.2,
+    "tariff_paid": 44.0,
+    "tariff_collected": 38.6,
+    "debt": 0
+   },
+   "Technia": {
+    "total": 94.4,
+    "cash": 529.6,
+    "living": 24.5,
+    "contracts_done": 1,
+    "contracts_failed": 0,
+    "tariff_paid": 70.6,
+    "tariff_collected": 25.4,
+    "debt": 0
+   }
+  },
+  "H2L": {
+   "Tropia": {
+    "total": 95.5,
+    "cash": 478.1,
+    "living": 24.7,
+    "contracts_done": 9.8,
+    "contracts_failed": 0.2,
+    "tariff_paid": 46.3,
+    "tariff_collected": 23.8,
+    "debt": 0
+   },
+   "Grainia": {
+    "total": 95.4,
+    "cash": 390.4,
+    "living": 24.5,
+    "contracts_done": 9.8,
+    "contracts_failed": 0.2,
+    "tariff_paid": 36.4,
+    "tariff_collected": 23.7,
+    "debt": 0
+   },
+   "Oilia": {
+    "total": 95.4,
+    "cash": 559.6,
+    "living": 24.8,
+    "contracts_done": 7.6,
+    "contracts_failed": 0.3,
+    "tariff_paid": 52.7,
+    "tariff_collected": 35.5,
+    "debt": 0
+   },
+   "Mechania": {
+    "total": 89.8,
+    "cash": 42.2,
+    "living": 24.9,
+    "contracts_done": 3,
+    "contracts_failed": 0,
+    "tariff_paid": 25.6,
+    "tariff_collected": 31.1,
+    "debt": 0
+   },
+   "Mineria": {
+    "total": 95.0,
+    "cash": 445.4,
+    "living": 25.0,
+    "contracts_done": 8.7,
+    "contracts_failed": 0.2,
+    "tariff_paid": 43.8,
+    "tariff_collected": 38.6,
+    "debt": 0
+   },
+   "Technia": {
+    "total": 94.4,
+    "cash": 509.7,
+    "living": 24.5,
+    "contracts_done": 1,
+    "contracts_failed": 0,
+    "tariff_paid": 70.6,
+    "tariff_collected": 25.4,
+    "debt": 0
+   }
+  }
+ },
+ "criteria": {
+  "K2_H_drop_le_5": {
+   "Tropia": true,
+   "Grainia": true,
+   "Oilia": true,
+   "Mechania": true,
+   "Mineria": true,
+   "Technia": true
+  },
+  "K3_H2_ge_H": {
+   "Tropia": true,
+   "Grainia": true,
+   "Oilia": false,
+   "Mechania": false,
+   "Mineria": false,
+   "Technia": false
+  },
+  "K4_fail_lt_20pct": {
+   "Tropia": true,
+   "Grainia": true,
+   "Oilia": true,
+   "Mechania": true,
+   "Mineria": true,
+   "Technia": true
+  },
+  "all_pass": false
+ }
+}
