@@ -185,7 +185,9 @@ export function createFun({ root, storageKey, toast, onAction }) {
     const e = S.event; if (!e) return '';
     const mine = e.country === S.country || (!e.country && (S.levels || {})[e.good] !== undefined);
     return `<section class="fun-event ${e.delta > 0 ? 'good' : 'bad'}"><span class="ev-ico">${goodIcon(e.good)}</span>
-      <div><small>세계 사건${mine ? ' · <b>우리 나라</b>' : ''}</small><h3>${esc(e.title)}</h3><p>${esc(e.text)}</p></div></section>`;
+      <div><small>${e.problem ? `지구촌 ${e.delta > 0 ? '노력' : '문제'} · ${esc(e.problem)}` : '세계 사건'}${mine ? ' · <b>우리 나라</b>' : ''}</small><h3>${esc(e.title)}</h3><p>${esc(e.text)}</p>
+      ${e.cause ? `<p class="ev-cause"><b>왜 그럴까요?</b> ${esc(e.cause)}</p>` : ''}
+      ${e.think ? `<p class="ev-think"><b>생각해 봐요</b> ${esc(e.think)}${e.page ? ` <small>(${esc(e.page)})</small>` : ''}</p>` : ''}</div></section>`;
   }
   function roundCard() {
     const r = S.round - 1, prev = lastOfRound[r], start = roundStart[r];

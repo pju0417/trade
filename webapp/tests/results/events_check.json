@@ -1,20 +1,20 @@
 {
  "E1_fuzz": {
   "games": 20,
-  "actions": 6866,
-  "accepted": 1421
+  "actions": 6798,
+  "accepted": 1565
  },
  "E2_effect": {
   "games": 60,
   "ok": 60,
   "kinds": {
-   "oilfield": 7,
-   "orevein": 6,
-   "factory": 17,
-   "drought": 12,
-   "techfair": 4,
-   "harvest": 7,
-   "typhoon": 7
+   "ecosystem": 7,
+   "refugees": 6,
+   "greentech": 17,
+   "flood": 12,
+   "aidfarm": 4,
+   "drought": 7,
+   "depletion": 7
   },
   "mismatches": []
  },
@@ -32,8 +32,8 @@
     }
    },
    "Mechania": {
-    "mean": 90.2,
-    "stdev": 1.0,
+    "mean": 90.4,
+    "stdev": 1.1,
     "AB_rate": 1.0,
     "grades": {
      "A": 12,
@@ -44,7 +44,7 @@
    },
    "Mineria": {
     "mean": 95.4,
-    "stdev": 0.8,
+    "stdev": 0.9,
     "AB_rate": 1.0,
     "grades": {
      "A": 30,
@@ -57,7 +57,7 @@
   "H-on": {
    "Tropia": {
     "mean": 95.3,
-    "stdev": 0.5,
+    "stdev": 0.4,
     "AB_rate": 1.0,
     "grades": {
      "A": 30,
@@ -67,18 +67,18 @@
     }
    },
    "Mechania": {
-    "mean": 92.0,
-    "stdev": 1.2,
+    "mean": 90.4,
+    "stdev": 1.1,
     "AB_rate": 1.0,
     "grades": {
-     "A": 29,
-     "B": 1,
+     "A": 12,
+     "B": 18,
      "C": 0,
      "D": 0
     }
    },
    "Mineria": {
-    "mean": 95.5,
+    "mean": 95.2,
     "stdev": 0.9,
     "AB_rate": 1.0,
     "grades": {
@@ -137,7 +137,7 @@
     }
    },
    "Mechania": {
-    "mean": 23.3,
+    "mean": 23.6,
     "stdev": 0.0,
     "AB_rate": 0.0,
     "grades": {
@@ -149,7 +149,7 @@
    },
    "Mineria": {
     "mean": 19.2,
-    "stdev": 0.1,
+    "stdev": 0.0,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -161,8 +161,8 @@
   },
   "F-normal-off": {
    "Tropia": {
-    "mean": 57.7,
-    "stdev": 0.5,
+    "mean": 59.7,
+    "stdev": 0.2,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -172,19 +172,19 @@
     }
    },
    "Mechania": {
-    "mean": 57.4,
-    "stdev": 1.0,
+    "mean": 63.1,
+    "stdev": 0.6,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 0,
-     "D": 30
+     "C": 30,
+     "D": 0
     }
    },
    "Mineria": {
-    "mean": 53.7,
-    "stdev": 0.5,
+    "mean": 58.1,
+    "stdev": 0.6,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -196,30 +196,30 @@
   },
   "F-normal-on": {
    "Tropia": {
-    "mean": 57.6,
-    "stdev": 0.6,
+    "mean": 59.7,
+    "stdev": 0.2,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 0,
-     "D": 30
+     "C": 1,
+     "D": 29
     }
    },
    "Mechania": {
-    "mean": 57.6,
-    "stdev": 1.4,
+    "mean": 62.8,
+    "stdev": 0.8,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 4,
-     "D": 26
+     "C": 30,
+     "D": 0
     }
    },
    "Mineria": {
-    "mean": 53.5,
-    "stdev": 0.6,
+    "mean": 57.8,
+    "stdev": 0.7,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,

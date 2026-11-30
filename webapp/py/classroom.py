@@ -55,21 +55,38 @@ MAX_QTY = 99
 # ---- optional rule: world event cards (docs/RULES_v1.md section 10; off by default) --------------------
 # One event per round R2-R8; the 7 kinds each appear once, order and targets from the room seed.
 # An event changes only that round's production (ClassroomGame.base_quantity during production()).
+# 6학년 2학기 사회 3단원 「지구촌 사람들」 2주제(교과서 140~151쪽)와 연결한 사건 카드(2026-11-30).
+# 지구촌을 위협하는 문제 4가지(자원과 에너지 고갈, 생태계 파괴, 기후변화, 난민, 142쪽)와
+# 지속가능한 미래를 위한 노력(국제기구·기업, 148~151쪽). 효과는 그 라운드 생산량만 바꾼다.
 EVENT_KINDS = {
-    'harvest':  {'title': '풍년', 'targets': ('Tropia', 'Grainia', 'Agrea'), 'good': 'main', 'delta': 3,
-                 'text': '{c}에 비가 알맞게 내려 {g} 대풍년! 이번 라운드 {g}을(를) 3개 더 만들어요.'},
-    'drought':  {'title': '가뭄', 'targets': ('Tropia', 'Grainia', 'Agrea'), 'good': 'main', 'delta': -2,
-                 'text': '{c}에 가뭄이 들었어요. 이번 라운드 {g}을(를) 2개 덜 만들어요.'},
-    'typhoon':  {'title': '태풍', 'targets': ('*',), 'good': 'banana', 'delta': -1,
-                 'text': '남쪽 바다에 태풍이 지나갔어요. 바나나를 만드는 나라는 모두 바나나를 1개씩 덜 만들어요.'},
-    'oilfield': {'title': '새 유전 발견', 'targets': ('Oilia',), 'good': 'fuel', 'delta': 2,
-                 'text': '{c}에서 새 유전을 찾았어요! 이번 라운드 연료를 2개 더 만들어요.'},
-    'orevein':  {'title': '광맥 발견', 'targets': ('Mineria', 'Ferria'), 'good': 'ore', 'delta': 2,
-                 'text': '{c}의 산에서 큰 광맥이 나왔어요! 이번 라운드 광물을 2개 더 만들어요.'},
-    'techfair': {'title': '기술 박람회', 'targets': ('Technia', 'Novia'), 'good': 'electronics', 'delta': 1,
-                 'text': '{c}에서 기술 박람회가 열렸어요. 이번 라운드 전자제품을 1개 더 만들어요.'},
-    'factory':  {'title': '공장 축제', 'targets': ('Mechania',), 'good': 'machine', 'delta': 1,
-                 'text': '{c} 공장 사람들이 힘을 냈어요. 이번 라운드 기계를 1개 더 만들어요.'},
+    'drought':  {'title': '기후변화: 가뭄', 'problem': '기후변화', 'targets': ('Tropia', 'Grainia', 'Agrea'), 'good': 'main', 'delta': -2,
+                 'text': '{c}에 비가 오지 않아 땅이 말랐어요. 이번 라운드 {g}을(를) 2개 덜 만들어요.',
+                 'cause': '화석 연료를 많이 쓰면 지구가 더워지고, 가뭄 같은 기상 이변이 잦아져요.',
+                 'think': '가뭄이 든 나라의 식량이 모자라면 다른 나라에는 어떤 영향이 있을까요?', 'page': '교과서 142~143쪽'},
+    'flood':    {'title': '기후변화: 홍수', 'problem': '기후변화', 'targets': ('*',), 'good': 'banana', 'delta': -1,
+                 'text': '남쪽 바다에 큰비와 태풍이 몰려왔어요. 바나나를 만드는 나라는 모두 바나나를 1개씩 덜 만들어요.',
+                 'cause': '바다가 따뜻해지면 태풍과 큰비가 더 세지고 잦아져요.',
+                 'think': '한 지역의 홍수가 왜 멀리 떨어진 나라의 장바구니까지 바꿀까요?', 'page': '교과서 142~143쪽'},
+    'depletion': {'title': '자원과 에너지 고갈', 'problem': '자원과 에너지 고갈', 'targets': ('Oilia',), 'good': 'fuel', 'delta': -1,
+                 'text': '{c}의 오래된 유전에서 석유가 줄어들고 있어요. 이번 라운드 연료를 1개 덜 만들어요.',
+                 'cause': '사람들이 자원을 많이 쓰면서 지구의 자원이 줄어들고 있어요.',
+                 'think': '연료가 귀해지면 연료를 수입하는 나라는 무엇을 준비해야 할까요?', 'page': '교과서 142쪽'},
+    'ecosystem': {'title': '생태계 파괴', 'problem': '생태계 파괴', 'targets': ('Mineria', 'Ferria'), 'good': 'ore', 'delta': -1,
+                 'text': '{c}에서 광산을 마구 넓히다 숲과 동물의 집이 사라졌어요. 정부가 광산 일부를 닫아 이번 라운드 광물을 1개 덜 캐요.',
+                 'cause': '자연환경을 무분별하게 개발하면 동식물이 살 곳이 사라져요.',
+                 'think': '개발과 자연 보호 사이에서 우리 나라라면 어떻게 정할까요?', 'page': '교과서 142쪽'},
+    'refugees': {'title': '분쟁과 난민', 'problem': '난민', 'targets': ('Novia', 'Agrea', 'Ferria'), 'good': 'main', 'delta': -2,
+                 'text': '{c}에서 분쟁이 일어나 많은 사람이 고향을 떠났어요. 일할 사람이 줄어 이번 라운드 {g}을(를) 2개 덜 만들어요.',
+                 'cause': '전쟁, 재난, 기후 등의 문제로 살던 곳을 떠나는 난민이 늘고 있어요.',
+                 'think': '난민을 돕기 위해 국가와 국제기구(국제 연합 난민 기구)는 무엇을 할 수 있을까요?', 'page': '교과서 142·150쪽'},
+    'aidfarm':  {'title': '국제기구의 농업 지원', 'problem': '지속가능한 미래를 위한 노력', 'targets': ('Tropia', 'Grainia', 'Agrea'), 'good': 'main', 'delta': 3,
+                 'text': '국제기구가 {c}에 가뭄에 강한 씨앗과 물 아끼는 농사법을 알려 줬어요. 이번 라운드 {g}을(를) 3개 더 만들어요.',
+                 'cause': '세계 여러 나라로 구성된 국제기구는 함께 해결해야 할 지구촌 문제에 힘을 모아요.',
+                 'think': '국제기구가 없다면 이 나라는 혼자 문제를 해결할 수 있었을까요?', 'page': '교과서 150쪽'},
+    'greentech': {'title': '친환경 기술 개발', 'problem': '지속가능한 미래를 위한 노력', 'targets': ('Technia', 'Novia'), 'good': 'electronics', 'delta': 1,
+                 'text': '{c}의 기업이 자원을 적게 쓰는 전자제품 기술을 개발했어요. 이번 라운드 전자제품을 1개 더 만들어요.',
+                 'cause': '기업은 자원을 적게 쓰고 오염을 줄이는 제품을 만들어 지속가능한 미래에 힘을 보태요.',
+                 'think': '우리가 녹색 제품을 고르면 기업은 어떻게 달라질까요?', 'page': '교과서 149쪽'},
 }
 EVENT_ROUNDS = range(2, 9)
 
@@ -86,7 +103,8 @@ def make_events(seed, game):
         good = game.cs[target].main if e['good'] == 'main' else e['good']
         out[r] = {'round': r, 'kind': k, 'title': e['title'], 'country': None if target == '*' else target,
                   'good': good, 'delta': e['delta'],
-                  'text': e['text'].format(c=NAME_KO.get(target, ''), g=GOOD_KO[good])}
+                  'text': e['text'].format(c=NAME_KO.get(target, ''), g=GOOD_KO[good]),
+                  'problem': e['problem'], 'cause': e['cause'], 'think': e['think'], 'page': e['page']}
     return out
 
 
@@ -120,6 +138,7 @@ FACILITIES = {
     'park': {'label': '공원·병원', 'cost': 60, 'text': '다음 정산부터 라운드마다 만족도가 5 올라요(최대 100).'},
 }
 PARK_LIFT = 5
+STUDENT_START_BONUS = 200   # 학생 나라 시작 돈 +200G(사용자 결정 2026-11-30: 현금보다 목표 달성도가 기준이니 쓸 돈을 넉넉히)
 LOAN_AMOUNTS, LOAN_RATE, LOAN_LATE, LOAN_TERM, LOAN_LAST_ROUND = (50, 100), 0.2, 0.1, 3, 6
 
 
@@ -146,6 +165,12 @@ class ClassroomGame(L.Emergency):
         self.facilities = {}       # 나라 -> set(시설)
         self.tariff_log = []       # {round, collector, payer, amount}
         super().__init__(seed, mode='baseline', operating_profile='light')
+        # 학생 나라 시작 돈: 처음부터 가진 돈으로 본다(시작 장부·자산 기준·현금 관찰 기록 모두 함께 올린다)
+        for n in sorted(self.students):
+            c = self.cs[n]; b = STUDENT_START_BONUS
+            c.cash += b; c.start += b; self.initial_cash += b; self.initial_assets[n] += b
+            if hasattr(self, 'last_cash_state') and n in self.last_cash_state:
+                self.last_cash_state[n] = self._money(c)
 
     # --- tariffs and trade agreements (student countries only) -----------------------------
     def fta(self, a, b):

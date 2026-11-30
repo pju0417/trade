@@ -348,6 +348,9 @@
 .fun-event small b { color: #b5452f; }
 .fun-event h3 { margin: 0; font-family: var(--game-font); font-weight: 400; font-size: 1.6rem; color: #2a1e08 !important; }
 .fun-event p { margin: 2px 0 0; font-size: .95rem; }
+.fun-event .ev-cause, .fun-event .ev-think { margin-top: 6px; font-size: .86rem; line-height: 1.45; }
+.fun-event .ev-cause b, .fun-event .ev-think b { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 6px; background: rgba(42, 30, 8, .12); }
+.fun-event .ev-think small { color: #4a3510; }
 .res.event-chip { gap: 6px; background: rgba(233, 196, 106, .14); }
 .res.event-chip span { display: grid; line-height: 1.05; }
 .res.event-chip small { font-size: .62rem; color: var(--hud-muted); }

@@ -20,7 +20,7 @@
 
 - 결과는 **나라별 목표 달성도**로 보여 준다. 순위는 중심이 아니다. **공동 목표는 없다.**
 - 전자제품: 학생 나라는 1·2라운드 정산 없음, 3라운드부터(웹앱, 사용자 2026-11-30, `classroom.ELEC_FREE_ROUNDS`).
-- 학생용 추가 규칙(웹앱, 사용자 2026-11-30, RULES_v1 11절): 납품 계약(학생마다 2장, 식량·연료·광물, 기준가 1.25배+완료 보너스), 관세 10%(산 나라 정부가 판 나라에게서 걷음, 협정국끼리 없음, 협정 2개·AI는 신뢰도 20 이상), 시설(항구 확장·무역 사무소·공원·병원, 투자 1번 대신), 대출(50·100G, 3라운드 뒤 20%). 학생이 낀 경우에만 작동.
+- 학생용 추가 규칙(웹앱, 사용자 2026-11-30, RULES_v1 11절): 학생 나라 시작 돈 +200G(`STUDENT_START_BONUS`), 납품 계약(학생마다 2장, 식량·연료·광물, 기준가 1.25배+완료 보너스), 관세 10%(산 나라 정부가 판 나라에게서 걷음, 협정국끼리 없음, 협정 2개·AI는 신뢰도 20 이상), 시설(항구 확장·무역 사무소·공원·병원, 투자 1번 대신), 대출(50·100G, 3라운드 뒤 20%). 학생이 낀 경우에만 작동.
 - 국가 운영 자원: 연료 R3·6·9, 광물 R4·8에 나라마다 1묶음(`light`). 없으면 긴급 조달(연료 30G, 광물 20G를 국가 수입에서 차감)과 생활 점수 −1점(모자란 날마다).
 - 투자: 레벨 3 비용 = 레벨 2 비용(할증 없음). 레벨 4는 2배.
 - 경제 점수 20점 = 쓰인 수출 가치 / 나라별 수출 목표. 다른 나라가 실제로 쓴 물건만, min(판매가, 기준 가치), 물물교환은 기준 가치, 같은 물건 맞바꾸기 제외. 다른 물건 맞거래는 허용한다.
@@ -60,7 +60,7 @@
 - 화면을 고치면 `webapp/tests/ui_play.cjs`, `ui_advisor.cjs`, `ui_host.cjs`로 확인한다(웹 서버 없이 Playwright가 파일을 직접 넘긴다). 게임 화면 버튼은 trade.css·atlas.css의 공통 버튼 규칙이 덮으므로 `game.css`·`host.css`에서는 `.game`·`.host-page` 접두어로 쓴다.
 - 게임 글꼴은 주아(`webapp/assets/fonts/jua/`, SIL OFL)를 저장소에 넣어 쓴다(학교 네트워크에서 외부 글꼴이 막힐 수 있음). 이모지 대신 `js/good-icons.js`의 `goodIcon`·`uiIcon` 그림 아이콘을 쓴다. 자원 6종 그림은 `assets/resources/*.png`(Codex 제작, 2026-11-29)이고 지도 엔진도 `resourceBase`로 같은 그림을 쓴다. 닫기 버튼은 `uiIcon('cross')`.
 - 조언 캐릭터 '마루 선장'(`webapp/js/advisor-ui.js`): 캐릭터 그림·말풍선 디자인은 GPT가 맡는다(사용자, 2026-11-27). 그림은 `face(mood)`(mood = '' | 'warn' | 'happy')와 `game.css`의 `.advisor*`만 바꾸면 된다. 조언 내용(`adviceFor`)과 안내 순서(`tour`)는 Claude가 맡는다. 결과가 일률적이 되지 않게 조언을 규칙 경고(늘)와 전략 조언(단계에 따라 줄임)으로 나누고, 교사가 도움 수준(많이·보통·경고만·끔, 기본 보통)을 고른다. 수량·가격은 칸에 미리 채우지 않는다(사용자 결정 2026-11-28). 선장 말대로만 하는 학생은 보통 수준에서 모두 D(49~55점), 생각하는 학생은 90~95점이었다(`docs/advisor_follower.md`, 150판). 조언을 늘릴 때는 이 시뮬레이션을 다시 돌린다.
-- 세계 사건 카드(선택 규칙, `docs/RULES_v1.md` 10절, 2026-11-28): `classroom.Session(seed, students, events=False)`. 교사가 켤 때만, 2~8라운드 생산량만 바뀐다. 기본 끔이라 학생 0명 등가성은 그대로다. 기계는 주문 생산이라 생산 뒤에 더 만든다. 사건을 바꾸면 `webapp/tests/events_check.py`(E1~E4)와 `ui_events.cjs`를 다시 돌린다. 점수 균형은 거의 그대로였다(`docs/events_check.md`).
+- 세계 사건 카드(선택 규칙, `docs/RULES_v1.md` 10절, 2026-11-28, 2026-11-30에 사회 3단원 「지구촌 사람들」 교과서 140~151쪽 내용(지구촌 문제 5장·노력 2장, 원인·질문·쪽수)으로 바꿈, 교사용 지도서는 사용자 로컬 `6_2_사회_3_지도서.pdf`): `classroom.Session(seed, students, events=False)`. 교사가 켤 때만, 2~8라운드 생산량만 바뀐다. 기본 끔이라 학생 0명 등가성은 그대로다. 기계는 주문 생산이라 생산 뒤에 더 만든다. 사건을 바꾸면 `webapp/tests/events_check.py`(E1~E4)와 `ui_events.cjs`를 다시 돌린다. 점수 균형은 거의 그대로였다(`docs/events_check.md`).
 - 계약·관세·협정·시설·대출(RULES_v1 11절, 2026-11-30): 엔진은 `classroom.py`의 `ClassroomGame.settle_transaction`(관세, 세금 장부로 두 나라 사이 이동)·`settle_round`(공원 +5)와 `Session`의 `_make_contracts`·`_close_contracts`·`_repay_loans`·`_fta_*`·`_build`·`_loan`. 화면은 HUD '계약' 창(`dealsWindow`: 계약·협정·관세)과 투자 창의 '시설 짓기'·'은행 대출'(`facilitiesHtml`·`bankHtml`), 협정 제안은 알림 카드, 계약 마감·대출 상환은 목표 창 마감 목록. 계약 규칙·관세를 바꾸면 `webapp/tests/new_rules_check.py`를 다시 돌린다.
 - 의뢰 게시판(`state.requests`, `classroom.ai_requests`, 2026-11-29): AI 나라가 직접 거래로 사 줄 물건을 `_ai_answer`와 같은 계산으로 보여 준다(읽기만). 대답 계산을 바꾸면 `webapp/tests/requests_check.py`를 다시 돌린다. 원자재가 안 팔리는 문제로 AI 전용 3개국 생산을 줄이는 실험은 판매가 늘지 않아 채택하지 않았다(`docs/supply_cut.md`).
 - 재미 요소(`webapp/js/fun-ui.js`, 2026-11-28): 거래 연출·효과음, 라운드 시작 카드(결산 + 바닷길 신문), 업적 배지, 시상식, 지도 마을 분위기(`setMood`), 교사 무역로 다시 보기. 상태를 읽기만 하고 점수·규칙에 영향을 주지 않는다(배지도 점수 아님). 라운드 카드가 화면을 덮으므로 화면 검사 스크립트는 `.fun-card [data-fun=close]`로 닫는다. 확인은 `webapp/tests/ui_fun.cjs`.
