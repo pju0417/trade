@@ -43,7 +43,7 @@ const COUNTRIES = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오
 const START_DIST = 50; // camera distance of the first view (world home view = about 100)
 const GOODS = ['wheat', 'banana', 'fuel', 'ore', 'machine', 'electronics'];
 const GEN_GOODS = ['machine', 'electronics'];
-const PARTS = { export: '수출', industry: '산업', living: '생활', trade: '무역', utilization: '물건 활용', cash: '현금' };
+const PARTS = { export: '수출', industry: '산업', living: '생활', trade: '무역', utilization: '물건 활용', contrib: '지구촌 기여', cash: '현금' };
 
 const params = new URLSearchParams(location.search);
 for (const k of ['room', 'country', 'pin']) if (params.get(k)) drafts['join-' + k] = params.get(k);
@@ -180,7 +180,7 @@ function drawTop() {
   const phase = S.phase === 'finished' ? '게임 끝' : `${S.round}라운드 · ${S.phase_label}`;
   render($('#hud-top'), `
     <div class="hud-stock"><div class="res money" title="돈">${uiIcon('coin', 'coin')}<b>${S.cash}<small class="unit">G</small></b></div>${res}</div>
-    <div class="res turn"><strong>${esc(S.label)} · ${esc(phase)}</strong><span id="clock">${S.room?.paused ? '잠시 멈춤' : ''}</span></div>
+    <div class="res turn"><strong>${esc(S.label)} · ${esc(phase)}</strong><span id="clock">${S.room?.paused ? '잠시 멈춤' : ''}</span>${gaugeChip()}</div>
     ${settleChip()}
     ${S.event ? `<div class="res event-chip" title="${esc(S.event.text)}">${goodIcon(S.event.good)}<span><small>이번 라운드 사건</small><b>${esc(S.event.title)}</b></span></div>` : ''}`, drafts);
   updateClock();
@@ -220,6 +220,7 @@ function drawMenu() {
     ['market', 'market', '시장', selling(), 0],
     ['trade', 'trade', '거래', trading(), inc],
     ['deals', 'news', '계약', dealsHot(), dealsBadge()],
+    ...(S.pollution ? [['globe', 'compass', '지구촌', (S.aid?.orgs || []).some((o) => o.urgent), 0]] : []),
     ['invest', 'invest', '투자', S.phase === 'invest', 0],
     ['goals', 'goals', '목표', false, shortages().length],
     ['log', 'log', '기록', false, 0],
@@ -454,6 +455,41 @@ function bankHtml() {
       ${L.ok ? '' : `<p class="win-note">${esc(L.reason)}</p>`}${L.last && L.last.status === 'unpaid' ? `<p class="dear">갚지 못한 빚 ${L.last.due}G</p>` : ''}`;
   return `<h3>은행 대출 <small class="win-note">이자 ${L.rate}% · ${L.term}라운드 뒤 갚기 · 한 번에 하나</small></h3>${body}
     <p class="win-note">갚는 날 돈이 모자라면 있는 만큼 갚고, 남은 돈에 ${L.late}%가 붙어 다음 라운드로 넘어가요.</p>`;
+}
+
+// ---------------------------------------------------------------- 지구촌: 오염 게이지·구호·기여 점수 (RULES_v1 12절)
+const STAGE = [['깨끗', 'ok'], ['주의', 'warn'], ['위기', 'bad']];
+function gaugeChip() {
+  const P = S.pollution; if (!P) return '';
+  const [t, cls] = STAGE[P.stage];
+  return `<button class="gauge-chip ${cls}" data-act="win" data-win="globe" title="지구 오염 ${P.level}/100 · ${t}" aria-label="지구 오염 게이지 ${P.level}, ${t}">
+    <small>지구 오염 ${Math.round(P.level)} · ${t}</small><span class="gauge-bar"><i style="width:${Math.min(100, P.level)}%"></i></span></button>`;
+}
+function globeWindow() {
+  const P = S.pollution, A = S.aid;
+  if (!P || !A) return ['지구촌', '<p>학생이 있는 게임에서만 열려요.</p>'];
+  const [t, cls] = STAGE[P.stage];
+  const marks = P.stages.map((x) => `<i class="mark" style="left:${x}%"></i>`).join('');
+  const hist = P.history.length ? `<p class="win-note">지난 라운드: ${P.history.map((h) => `${h.round}R ${Math.round(h.after)}`).join(' → ')}</p>` : '';
+  const now = P.crisis_now ? '<p class="dear">위기 단계: 이번 라운드 모든 나라 식량 생산 −1, 정산 때 만족도 −5</p>'
+    : P.climate_now.length ? `<p class="dear">기후변화: 이번 라운드 ${P.climate_now.map((x) => `${esc(x.label)} ${esc(label(x.good))} ${x.delta}`).join(', ')}</p>` : '';
+  const food = S.stock.filter((r) => ['wheat', 'banana'].includes(r.good) && r.free > 0);
+  const org = (o) => `<li class="row org ${o.urgent ? 'urgent' : ''}"><div class="name"><b>${esc(o.label)}${o.urgent ? ` <span class="tag">긴급 요청 · 기여 ${A.urgent_bonus}배</span>` : ''}</b><small>${esc(o.text)} (${esc(o.page)})</small></div>
+    <div class="controls">${stepper('dc-' + o.id, { max: Math.max(1, S.cash), value: 10, step: 10, label: '보낼 돈', unit: 'G' })}<button class="btn ghost" data-act="donate-cash" data-org="${o.id}">돈 보내기</button>
+    ${o.goods.length && food.length ? `<select data-k="dg-${o.id}">${food.map((r) => `<option value="${r.good}">${esc(r.label)} (창고 ${r.free})</option>`).join('')}</select>${stepper('dgq-' + o.id, { max: Math.max(1, ...food.map((r) => r.free)), label: '보낼 수량', unit: '개' })}<button class="btn ghost" data-act="donate-good" data-org="${o.id}">식량 보내기</button>` : ''}</div></li>`;
+  const pct = Math.min(100, Math.round(100 * A.contrib / A.goal));
+  return ['지구촌', `
+    <h3>${uiIcon('compass')} 지구 오염 게이지 <small class="win-note">모든 나라가 함께 받는 결과</small></h3>
+    <div class="globe-gauge ${cls}"><span class="gauge-track">${marks}<i style="width:${Math.min(100, P.level)}%"></i></span><b>${P.level} / 100 · ${t}</b></div>
+    <p class="board-tip">모든 나라가 연료·광물·기계·전자제품을 만들 때마다 게이지가 올라요(라운드마다 자연이 ${P.recover}만큼 되살려요). <b>${P.stages[0]}</b>을 넘으면 기후변화로 한 나라의 식량이 줄고, <b>${P.stages[1]}</b>을 넘으면 모든 나라 식량이 줄고 만족도가 떨어져요. 지구촌 문제는 우리 모두의 문제예요(교과서 142~146쪽).</p>
+    ${now}${hist}
+    <p class="win-note">우리 나라가 지난 라운드에 낸 오염: <b>${P.mine_last ?? 0}</b>${P.green ? ' (재생 에너지 발전소로 절반)' : ' · 투자 창의 재생 에너지 발전소로 절반이 돼요'}</p>
+    <h3>${uiIcon('happy')} 지구촌 기여 <small class="win-note">점수 ${A.points}/${A.max_points}점</small></h3>
+    <div class="contrib"><span class="deal-bar"><i style="width:${pct}%"></i></span><small>기여 ${A.contrib} / ${A.goal} — 구호로 보낸 돈·식량(기준 가격), 산업 투자와 시설에 쓴 돈이 모두 쌓여요</small></div>
+    <h3>${uiIcon('mail')} 구호 보내기 <small class="win-note">국제기구 · 비정부 기구</small></h3>
+    <p class="board-tip">남는 식량이나 돈을 보내 지구촌 문제 해결을 도와요. 세계 자연 기금에 보내면 기여 ${A.wwf_per_point}마다 오염 게이지가 1 내려가요. 이번 라운드 사건과 맞는 단체는 긴급 요청이라 기여가 ${A.urgent_bonus}배예요.</p>
+    <ul class="rows">${A.orgs.map(org).join('')}</ul>
+    ${A.mine.length ? `<details class="deal-past"><summary>우리가 보낸 구호 ${A.mine.length}건</summary><ul class="rows">${A.mine.map((x) => `<li class="row"><div class="name"><b>${x.round}R · ${esc((A.orgs.find((o) => o.id === x.org) || {}).label || x.org)}</b><small>${x.good ? `${esc(label(x.good))} ${x.qty}개` : `${x.cash}G`} → 기여 +${x.points}${x.urgent ? ' (긴급)' : ''}</small></div></li>`).join('')}</ul></details>` : ''}`];
 }
 
 // ---------------------------------------------------------------- 계약·협정 창
@@ -692,10 +728,10 @@ function resultWindow() {
   const r = myResult();
   if (!r) return ['결과', '<p>결과를 계산하는 중이에요.</p>'];
   return ['결과 · 우리 나라 목표 달성도', `<p><span class="big-score">${fmt(r.total)}</span> 점 · <span class="tag" style="font-size:1.1rem">${esc(r.grade)} 등급</span></p>
-    ${Object.entries(PARTS).map(([k, t]) => `<div class="stat"><span>${t}</span><b>${fmt(r.parts[k])}점</b></div>`).join('')}`];
+    ${Object.entries(PARTS).filter(([k]) => r.parts[k] !== undefined).map(([k, t]) => `<div class="stat"><span>${t}</span><b>${fmt(r.parts[k])}점</b></div>`).join('')}`];
 }
 
-const WINDOWS = { intro: introWindow, deals: dealsWindow, market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, log: logWindow, nation: nationWindow, result: resultWindow };
+const WINDOWS = { intro: introWindow, globe: globeWindow, deals: dealsWindow, market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, log: logWindow, nation: nationWindow, result: resultWindow };
 function drawWindow() {
   const el = $('#window');
   if (!win || !S || !WINDOWS[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); return; }
@@ -908,6 +944,8 @@ async function act(el) {
   else if (a === 'fta-respond') r = await me.ftaRespond(num(el.dataset.id), el.dataset.acc === '1');
   else if (a === 'build') r = await me.build(el.dataset.kind);
   else if (a === 'loan') r = await me.loan(num(el.dataset.amount));
+  else if (a === 'donate-cash') { r = await me.donateCash(el.dataset.org, num(d('dc-' + el.dataset.org))); if (r.ok) delete drafts['dc-' + el.dataset.org]; }
+  else if (a === 'donate-good') { const o = el.dataset.org; r = await me.donateGoods(o, d('dg-' + o) || 'banana', num(d('dgq-' + o))); if (r.ok) delete drafts['dgq-' + o]; }
   else if (a === 'focus') r = await me.focus(d('focus') || S.next_focus);
   if (r) result(r);
 }

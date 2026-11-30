@@ -136,8 +136,29 @@ FACILITIES = {
     'port': {'label': '항구 확장', 'cost': 70, 'text': '우리 수출에 붙는 관세가 절반(5%)이 되고, 계약을 3개까지 받아요.'},
     'office': {'label': '무역 사무소', 'cost': 50, 'text': '협정을 3개까지 맺고, 모든 나라와 신뢰도가 20 올라요.'},
     'park': {'label': '공원·병원', 'cost': 60, 'text': '다음 정산부터 라운드마다 만족도가 5 올라요(최대 100).'},
+    'green': {'label': '재생 에너지 발전소', 'cost': 60, 'text': '우리 나라가 내는 오염이 절반이 되고, 지구촌 기여 60이 쌓여요.'},
 }
 PARK_LIFT = 5
+# 지구 오염 게이지·구호·지구촌 기여 점수(사용자 결정 2026-12-01, RULES_v1 12절, 사회 3단원 연결). 학생이 있을 때만.
+POLLUTION_WEIGHT = {'fuel': 1.0, 'ore': 1.0, 'machine': 1.0, 'electronics': 1.0}   # 그 라운드에 만든 1개당
+POLLUTION_SCALE = 0.6        # 게이지 = Σ(나라별 배출) × SCALE (아래 보정 기록 참고)
+POLLUTION_RECOVER = 2        # 라운드마다 자연이 되살리는 양
+POLLUTION_STAGES = (40, 70)  # 주의(기후변화 사건 추가), 위기(모든 나라 식량 −1, 만족도 −5)
+CRISIS_HAPPY = 5
+GREEN_CUT = 0.5              # 재생 에너지 발전소: 우리 나라 배출 절반
+WWF_PER_POINT = 10           # 환경 단체 기여 10당 게이지 −1
+CONTRIB_GOAL, CONTRIB_POINTS, URGENT_BONUS = 300, 10, 1.5
+CONTRIB_INVEST = True        # 산업 투자·시설에 쓴 돈도 '지속가능 투자'로 기여에 쌓인다(2차 설계, docs/globe_check.md)
+AID_ORGS = {
+    'unhcr': {'label': '국제 연합 난민 기구(UNHCR)', 'text': '난민을 보호하고, 난민이 생활하는 데 필요한 물품, 의료, 교육 등을 제공해요.',
+              'goods': ('wheat', 'banana'), 'urgent': ('난민',), 'page': '교과서 150쪽'},
+    'wfp':   {'label': '세계 식량 계획(WFP)', 'text': '가뭄·홍수 같은 재난으로 식량이 모자란 사람들에게 식량을 나눠요.',
+              'goods': ('wheat', 'banana'), 'urgent': ('기후변화',), 'page': '지도서 331쪽, 국제 연합 전문 기구'},
+    'msf':   {'label': '국경 없는 의사회', 'text': '전쟁이나 질병, 자연재해 등으로 고통받는 사람들에게 차별 없이 의료를 제공해요.',
+              'goods': (), 'urgent': ('난민', '기후변화'), 'page': '교과서 150쪽'},
+    'wwf':   {'label': '세계 자연 기금', 'text': '생물 다양성을 보전하고 기후변화에 대응해요. 보낸 만큼 지구 오염 게이지가 내려가요.',
+              'goods': (), 'urgent': ('생태계 파괴', '자원과 에너지 고갈'), 'page': '교과서 150쪽'},
+}
 STUDENT_START_BONUS = 200   # 학생 나라 시작 돈 +200G(사용자 결정 2026-11-30: 현금보다 목표 달성도가 기준이니 쓸 돈을 넉넉히)
 LOAN_AMOUNTS, LOAN_RATE, LOAN_LATE, LOAN_TERM, LOAN_LAST_ROUND = (50, 100), 0.2, 0.1, 3, 6
 
@@ -164,6 +185,8 @@ class ClassroomGame(L.Emergency):
         self.ftas = set()          # frozenset({a, b}) 무역 협정
         self.facilities = {}       # 나라 -> set(시설)
         self.tariff_log = []       # {round, collector, payer, amount}
+        self.climate_prod = {}     # {(round, country, good): delta} 오염 게이지가 부른 기후변화
+        self.crisis_rounds = set() # 위기 단계였던 라운드(정산 때 만족도 −5)
         super().__init__(seed, mode='baseline', operating_profile='light')
         # 학생 나라 시작 돈: 처음부터 가진 돈으로 본다(시작 장부·자산 기준·현금 관찰 기록 모두 함께 올린다)
         for n in sorted(self.students):
@@ -223,6 +246,10 @@ class ClassroomGame(L.Emergency):
             d = self.event_prod.get((self.r, c.name, g), 0) + self.event_prod.get((self.r, '*', g), 0)
             if d:
                 q = max(1, q + d)
+        if self._producing and lv is None and self.climate_prod and g in FOOD:
+            d = self.climate_prod.get((self.r, c.name, g), 0)
+            if d:
+                q = max(1, q + d)
         return q
 
     # --- electronics settlement waived for student countries in rounds 1-2 ---------------
@@ -231,7 +258,8 @@ class ClassroomGame(L.Emergency):
 
     def settle_round(self, c):
         free, park = self.elec_free(c), self.has(c.name, 'park')
-        if not (free or park) or (self.r, c.name) in self.settled:
+        crisis = self.r in self.crisis_rounds
+        if not (free or park or crisis) or (self.r, c.name) in self.settled:
             return super().settle_round(c)
         # 엔진 정산: 만족도 = 35 + 40×식량 + 25×전자제품 충족. 면제 라운드는 전자제품 충족을 1로 보고,
         # 필요 칸(need_slots, 무역 점수의 분모)에서도 뺀다. 가진 전자제품은 평소처럼 '사용'으로 기록된다.
@@ -244,12 +272,13 @@ class ClassroomGame(L.Emergency):
         if ok:
             if free:
                 c.need_slots -= want
-            lift = min(lift + (PARK_LIFT if park else 0), 100 - c.happy)
-            if lift > 0:
+            lift = min(lift + (PARK_LIFT if park else 0) - (CRISIS_HAPPY if crisis else 0), 100 - c.happy)
+            lift = max(lift, -c.happy)
+            if lift != 0:
                 tax = lambda h: 10 + int(math.floor(h / 10 + .5))
                 old = c.happy
                 c.happy = round(old + lift, 6); c.happiness[-1] = c.happy
-                diff = tax(c.happy) - tax(old)
+                diff = max(tax(c.happy) - tax(old), -c.cash)   # 위기 단계로 세금이 줄어도 돈이 0 아래로 가지 않게
                 c.cash += diff; c.tax += diff; self.minted += diff
         return ok
 
@@ -419,6 +448,12 @@ class Session:
         self.fta_offers = {}; self.fta_seq = 0         # 학생끼리 협정 제안
         self.loans = {}                                # 나라 -> 대출
         self.built_rounds = set()                      # (라운드, 나라): 시설을 지은 라운드(투자 1번을 씀)
+        self.pollution = 0.0                            # 지구 오염 게이지 0~100
+        self.pollution_log = []                         # [{round, before, emitted, recovered, wwf, after, by: {나라: 배출}}]
+        self.wwf_cut = 0.0                              # 이번 라운드 환경 단체 기여로 내린 양
+        self.contrib = {}                               # 나라 -> 지구촌 기여량
+        self.donations = []                             # {round, country, org, cash, good, qty, value, urgent}
+        self.made_round = {}                            # 나라 -> 이번 라운드에 만든 물건 수
         self.phase = None
         self.results = None
         self.tx_round_start = 0
@@ -435,7 +470,10 @@ class Session:
     def _begin_round(self, r):
         g = self.g
         g.r = r; g.round_useful = Counter()
+        before = {n: Counter(c.produced) for n, c in g.cs.items()}
         g.production(); g.verify()
+        self.made_round = {n: Counter({k: v - before[n].get(k, 0) for k, v in c.produced.items() if v - before[n].get(k, 0)})
+                           for n, c in g.cs.items()}
         if g.flag('budget_plans'):
             for c in g.cs.values():
                 g.plan(c)
@@ -493,10 +531,12 @@ class Session:
         g.round_history.append({'round': r, 'cash': {n: c.cash for n, c in g.cs.items()},
                                 'listed': sum(len(o.units) for o in g.orders.values()),
                                 'transactions': len(g.transactions)})
+        self._pollute()
         if r == 9:
             self.phase = 'finished'
             self.results = self._results()
         else:
+            self._plan_climate(r + 1)
             self._begin_round(r + 1)
 
     # ------------------------------------------------------------------ actions
@@ -533,7 +573,7 @@ class Session:
                    'invest': self._invest, 'focus': self._focus,
                    'contract_take': self._contract_take, 'contract_deliver': self._contract_deliver,
                    'fta_propose': self._fta_propose, 'fta_respond': self._fta_respond,
-                   'build': self._build, 'loan': self._loan}.get(t)
+                   'build': self._build, 'loan': self._loan, 'donate': self._donate}.get(t)
         if handler is None:
             raise ActionError('알 수 없는 행동이에요.')
         return handler(c, a)
@@ -855,6 +895,8 @@ class Session:
         if not ok:
             raise ActionError('투자가 처리되지 않았어요.')
         lv = c.levels[good]
+        if CONTRIB_INVEST and g.students:
+            self.contrib[c.name] = self.contrib.get(c.name, 0) + opt['cost']
         return {'msg': f'{GOOD_KO[good]} 산업을 레벨 {lv}(으)로 올렸어요({opt["cost"]}G).'}
 
     def _focus(self, c, a):
@@ -1035,6 +1077,8 @@ class Session:
         c.cash -= cost; c.tax -= cost; g.minted -= cost   # 나라 돈이 시설로 나간다(긴급 조달과 같은 장부 처리)
         g.facilities.setdefault(c.name, set()).add(opt['kind'])
         self.built_rounds.add((g.r, c.name))
+        if opt['kind'] == 'green' or CONTRIB_INVEST:
+            self.contrib[c.name] = self.contrib.get(c.name, 0) + cost
         if opt['kind'] == 'office':
             for m in g.cs:
                 if m != c.name:
@@ -1085,6 +1129,120 @@ class Session:
                 k['due'] = int(left * (1 + LOAN_LATE) + .5); k['due_round'] = g.r + 1   # 못 갚은 돈에 10%가 붙어 다음 라운드로
             else:
                 k['status'] = 'unpaid'; k['due'] = left
+
+    # ------------------------------------------------------------------ pollution gauge
+    def stage(self, level=None):
+        lv = self.pollution if level is None else level
+        return 2 if lv >= POLLUTION_STAGES[1] else 1 if lv >= POLLUTION_STAGES[0] else 0
+
+    def emission(self, n):
+        g = self.g
+        e = sum(POLLUTION_WEIGHT.get(k, 0) * v for k, v in self.made_round.get(n, {}).items())
+        return e * (GREEN_CUT if g.has(n, 'green') else 1)
+
+    def _pollute(self):
+        """라운드 끝: 모든 나라가 이번 라운드에 만든 연료·광물·기계·전자제품만큼 게이지가 오르고, 자연이 조금 되살린다."""
+        g = self.g
+        if not g.students:
+            return
+        by = {n: round(self.emission(n) * POLLUTION_SCALE, 2) for n in g.cs}
+        before = self.pollution
+        emitted = sum(by.values())
+        self.pollution = max(0.0, min(100.0, before + emitted - POLLUTION_RECOVER))
+        self.pollution_log.append({'round': g.r, 'before': round(before, 1), 'emitted': round(emitted, 1),
+                                   'recovered': POLLUTION_RECOVER, 'wwf': round(self.wwf_cut, 1),
+                                   'after': round(self.pollution, 1), 'by': by})
+        self.wwf_cut = 0.0
+
+    def _plan_climate(self, r):
+        """다음 라운드 생산 전: 주의 단계면 한 나라 식량 −1(시드로 정함), 위기 단계면 모든 나라 식량 −1과 정산 때 만족도 −5."""
+        g = self.g
+        if not g.students:
+            return
+        st = self.stage()
+        if st >= 1:
+            rng = random.Random(f'climate:{self.seed}:{r}')
+            n = rng.choice(sorted(g.cs))
+            food = max((f for f in FOOD if g.cs[n].levels.get(f, 0) > 0), key=lambda f: g.cs[n].levels[f], default=None)
+            if food:
+                g.climate_prod[(r, n, food)] = g.climate_prod.get((r, n, food), 0) - 1
+        if st >= 2:
+            for n, c in g.cs.items():
+                for f in FOOD:
+                    if c.levels.get(f, 0) > 0:
+                        g.climate_prod[(r, n, f)] = g.climate_prod.get((r, n, f), 0) - 1
+            g.crisis_rounds.add(r)
+
+    def pollution_view(self, n=None):
+        g = self.g
+        if not g.students:
+            return None
+        nxt = sorted({(k[1], k[2]): v for k, v in g.climate_prod.items() if k[0] == g.r}.items())
+        return {'level': round(self.pollution, 1), 'stage': self.stage(), 'stages': list(POLLUTION_STAGES),
+                'recover': POLLUTION_RECOVER, 'history': [{'round': x['round'], 'after': x['after'], 'emitted': x['emitted']} for x in self.pollution_log],
+                'climate_now': [{'country': c, 'label': NAME_KO[c], 'good': f, 'delta': d} for (c, f), d in nxt],
+                'crisis_now': g.r in g.crisis_rounds,
+                'mine_last': (self.pollution_log[-1]['by'].get(n) if self.pollution_log and n else None),
+                'green': g.has(n, 'green') if n else None}
+
+    # ------------------------------------------------------------------ aid and contribution
+    def urgent(self, org):
+        e = self.events.get(self.g.r) if self.events_on else None
+        return bool(e and e.get('problem') in AID_ORGS[org]['urgent'])
+
+    def contrib_points(self, n):
+        return CONTRIB_POINTS * min(1, self.contrib.get(n, 0) / CONTRIB_GOAL)
+
+    def _donate(self, c, a):
+        self._need_phase('listing', 'trading', 'invest')
+        g = self.g
+        org = a.get('org')
+        if org not in AID_ORGS:
+            raise ActionError('구호 단체를 다시 골라 주세요.')
+        o = AID_ORGS[org]
+        good = a.get('good')
+        if good:
+            if good not in o['goods']:
+                raise ActionError(f'{o["label"]}에는 돈{"이나 식량" if o["goods"] else ""}을 보낼 수 있어요.')
+            qty = self._int(a.get('qty'), 1, MAX_QTY, '수량')
+            have = len(g.ids(c, good))
+            if have < qty:
+                raise ActionError(f'창고에 보낼 수 있는 {GOOD_KO[good]}이(가) {have}개뿐이에요(판매 중인 물건 제외).')
+            g.consume(c, good, qty, 'aid')
+            value, cash = qty * g.quote(good), 0
+        else:
+            cash = self._int(a.get('cash'), 1, MAX_PRICE * MAX_QTY, '금액')
+            if c.cash < cash:
+                raise ActionError(f'돈이 모자라요. 지금 {c.cash}G예요.')
+            c.cash -= cash; c.tax -= cash; g.minted -= cash   # 나라 밖 단체로 나가는 돈
+            value, qty = cash, 0
+        urgent = self.urgent(org)
+        pts = value * (URGENT_BONUS if urgent else 1)
+        self.contrib[c.name] = self.contrib.get(c.name, 0) + pts
+        cut = 0.0
+        if org == 'wwf':
+            cut = min(self.pollution, pts / WWF_PER_POINT)
+            self.pollution -= cut; self.wwf_cut += cut
+        e = self.events.get(g.r) if self.events_on else None
+        if urgent and e and e.get('country') and e['country'] != c.name:
+            pair = tuple(sorted((c.name, e['country'])))
+            g.trust[pair] = min(100, g.trust.get(pair, 0) + 10)
+        self.donations.append({'round': g.r, 'country': c.name, 'org': org, 'cash': cash, 'good': good, 'qty': qty,
+                               'value': value, 'points': round(pts, 1), 'urgent': urgent})
+        what = f'{GOOD_KO[good]} {qty}개' if good else f'{cash}G'
+        return {'msg': f'{o["label"]}에 {what}을(를) 보냈어요. 지구촌 기여 +{round(pts)}{" (긴급 요청 1.5배)" if urgent else ""}'
+                       + (f' · 오염 게이지 −{cut:.1f}' if cut else '') + f' · 기여 점수 {self.contrib_points(c.name):.1f}/{CONTRIB_POINTS}점'}
+
+    def aid_view(self, n):
+        g = self.g
+        if not g.students:
+            return None
+        mine = [d for d in self.donations if d['country'] == n]
+        return {'orgs': [{'id': k, 'label': o['label'], 'text': o['text'], 'goods': list(o['goods']), 'urgent': self.urgent(k),
+                          'page': o['page']} for k, o in AID_ORGS.items()],
+                'contrib': round(self.contrib.get(n, 0), 1), 'goal': CONTRIB_GOAL, 'points': round(self.contrib_points(n), 2),
+                'max_points': CONTRIB_POINTS, 'urgent_bonus': URGENT_BONUS, 'wwf_per_point': WWF_PER_POINT,
+                'mine': mine[-8:], 'class_total': round(sum(self.contrib.values()), 1)}
 
     def tariff_view(self, n):
         g = self.g
@@ -1255,6 +1413,8 @@ class Session:
             'tariff': self.tariff_view(n),
             'facilities': self.facility_options(c),
             'loan': self.loan_view(c),
+            'pollution': self.pollution_view(n),
+            'aid': self.aid_view(n),
         })
         return v
 
@@ -1272,7 +1432,8 @@ class Session:
                          'ftas': self.fta_partners(n), 'facilities': sorted(g.facilities.get(n, ())),
                          'loan_due': (self.loans.get(n) or {}).get('due') if (self.loans.get(n) or {}).get('status') == 'active' else None,
                          'progress': self.progress(n) if n in ORIGINAL else None})
-        v.update({'seed': self.seed, 'nations': rows, 'log_length': len(self.log),
+        v.update({'seed': self.seed, 'nations': rows, 'log_length': len(self.log), 'pollution': self.pollution_view(),
+                  'contrib': {n: round(x, 1) for n, x in self.contrib.items()},
                   'pending_offers': sum(o['status'] == 'pending' for o in self.offers.values()),
                   'transactions_this_round': len(g.transactions) - self.tx_round_start,
                   'results': self.results})
@@ -1285,10 +1446,17 @@ class Session:
             x = m[n]
             t = total_score(m, n)
             well = x['well_pts'] - min(x['happy'] / 4, x['op_short'])
+            parts = {'export': 20 * min(1, x['useful_export_noswap'] / TARGETS[n]),
+                     'industry': 15 if x['main_ups'] >= 1 else 0, 'living': well,
+                     'trade': x['trade_pts'], 'utilization': x['util_pts'], 'cash': x['reserve_pts']}
+            if self.g.students:
+                # RULES_v1 12절: 현금 5점 → 지구촌 기여 10점(무역 25점은 20점으로 비율대로)
+                cp = self.contrib_points(n)
+                t = t - x['reserve_pts'] - .2 * x['trade_pts'] + cp
+                parts = {'export': parts['export'], 'industry': parts['industry'], 'living': well,
+                         'trade': .8 * x['trade_pts'], 'utilization': x['util_pts'], 'contrib': cp}
             out[n] = {'label': NAME_KO[n], 'student': n in self.g.students, 'total': t, 'grade': grade(t),
-                      'parts': {'export': 20 * min(1, x['useful_export_noswap'] / TARGETS[n]),
-                                'industry': 15 if x['main_ups'] >= 1 else 0, 'living': well,
-                                'trade': x['trade_pts'], 'utilization': x['util_pts'], 'cash': x['reserve_pts']},
+                      'parts': parts, 'contrib': round(self.contrib.get(n, 0), 1),
                       'export_value': x['useful_export_noswap'], 'export_target': TARGETS[n],
                       'operating_short_days': x['op_short'], 'emergency_paid': x['emergency'],
                       'final_cash': x['cash'], 'avg_happy': x['happy'],

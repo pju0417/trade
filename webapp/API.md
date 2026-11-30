@@ -44,6 +44,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `contractDeliver(id, qty)` | 거래 | 계약 상대에게 물건 보내기(개당 계약가, 다 보내면 보너스, 관세 적용) |
 | `ftaPropose(to)` / `ftaRespond(id, accept)` | 언제나 | 무역 협정 제안·답(AI 나라는 신뢰도 `fta_ai_trust` 이상이면 바로 맺음) |
 | `build(kind)` | 투자 | 시설 짓기 `port`·`office`·`park`(그 라운드 투자 1번을 씀) |
+| `donateCash(org, cash)` / `donateGoods(org, good, qty)` | 판매 등록, 거래, 투자 | 구호: `unhcr`·`wfp`(돈·식량), `msf`·`wwf`(돈) (RULES_v1 12절) |
 | `loan(amount)` | 언제나(1~6라운드) | 50 또는 100G 대출, 3라운드 뒤 20% 더해 자동 상환 |
 
 - 판매 등록 단계가 시작될 때 AI 나라들의 판매 물건이 이미 `market`에 올라와 있다. 학생은 그 가격을 보고 정한다.
@@ -79,6 +80,8 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `ftas`, `fta_limit`, `fta_ai_trust`, `fta_offers` | 협정 상대 나라 목록, 한도, AI가 받아 주는 신뢰도, 학생끼리 제안 `[{id, from, to, status}]` |
 | `tariff` | `{rate, export_rate, paid_round, collected_round, paid_total, collected_total}` 관세(%·G) |
 | `facilities` | `[{kind, label, cost, text, built, ok, reasons}]` 시설 |
+| `pollution` | `{level, stage: 0 깨끗·1 주의·2 위기, stages, recover, history: [{round, after, emitted}], climate_now: [{country, label, good, delta}], crisis_now, mine_last, green}` 학생이 없으면 null |
+| `aid` | `{orgs: [{id, label, text, goods, urgent, page}], contrib, goal, points, max_points, urgent_bonus, wwf_per_point, mine: [...], class_total}` |
 | `loan` | `{active: {amount, due, due_round, paid, taken, status} \| null, last, options: [{amount, repay, due_round}], ok, reason, rate, late, term}` |
 | `requests` | 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건 `[{country, good, label, qty, price}]`(판매 등록·거래 단계만). qty개까지, 개당 price G 이하로 '팔기' 제안하면 그 나라가 받아들인다(`requests_check.py`). 거래가 시작되면 AI가 시장에서 먼저 사므로 거래 단계에는 남은 것만 보인다 |
 | `event`, `events_on` | 이번 라운드 세계 사건 `{round, kind, title, country(없으면 모든 해당 나라), good, delta, text}` 또는 `null`, 사건 카드를 켰는지(RULES_v1 §10). 교사 상태에도 있음 |

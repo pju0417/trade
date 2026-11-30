@@ -1,8 +1,8 @@
 {
  "E1_fuzz": {
   "games": 20,
-  "actions": 6798,
-  "accepted": 1565
+  "actions": 6815,
+  "accepted": 1585
  },
  "E2_effect": {
   "games": 60,
@@ -21,34 +21,34 @@
  "scores": {
   "H-off": {
    "Tropia": {
-    "mean": 95.6,
+    "mean": 88.3,
     "stdev": 0.2,
     "AB_rate": 1.0,
     "grades": {
-     "A": 30,
-     "B": 0,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     }
    },
    "Mechania": {
-    "mean": 90.4,
-    "stdev": 1.1,
+    "mean": 85.7,
+    "stdev": 0.9,
     "AB_rate": 1.0,
     "grades": {
-     "A": 12,
-     "B": 18,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     }
    },
    "Mineria": {
-    "mean": 95.4,
+    "mean": 89.0,
     "stdev": 0.9,
     "AB_rate": 1.0,
     "grades": {
-     "A": 30,
-     "B": 0,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     }
@@ -56,34 +56,34 @@
   },
   "H-on": {
    "Tropia": {
-    "mean": 95.3,
-    "stdev": 0.4,
+    "mean": 88.1,
+    "stdev": 0.5,
     "AB_rate": 1.0,
     "grades": {
-     "A": 30,
-     "B": 0,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     }
    },
    "Mechania": {
-    "mean": 90.4,
-    "stdev": 1.1,
+    "mean": 85.7,
+    "stdev": 0.9,
     "AB_rate": 1.0,
     "grades": {
-     "A": 12,
-     "B": 18,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     }
    },
    "Mineria": {
-    "mean": 95.2,
+    "mean": 88.8,
     "stdev": 0.9,
     "AB_rate": 1.0,
     "grades": {
-     "A": 30,
-     "B": 0,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     }
@@ -91,7 +91,7 @@
   },
   "N-off": {
    "Tropia": {
-    "mean": 24.0,
+    "mean": 19.1,
     "stdev": 0.0,
     "AB_rate": 0.0,
     "grades": {
@@ -102,8 +102,8 @@
     }
    },
    "Mechania": {
-    "mean": 23.6,
-    "stdev": 0.0,
+    "mean": 18.8,
+    "stdev": 0.2,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -113,7 +113,7 @@
     }
    },
    "Mineria": {
-    "mean": 19.2,
+    "mean": 14.2,
     "stdev": 0.0,
     "AB_rate": 0.0,
     "grades": {
@@ -126,7 +126,7 @@
   },
   "N-on": {
    "Tropia": {
-    "mean": 24.1,
+    "mean": 19.1,
     "stdev": 0.1,
     "AB_rate": 0.0,
     "grades": {
@@ -137,8 +137,8 @@
     }
    },
    "Mechania": {
-    "mean": 23.6,
-    "stdev": 0.0,
+    "mean": 18.8,
+    "stdev": 0.2,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -148,7 +148,7 @@
     }
    },
    "Mineria": {
-    "mean": 19.2,
+    "mean": 14.2,
     "stdev": 0.0,
     "AB_rate": 0.0,
     "grades": {
@@ -161,7 +161,7 @@
   },
   "F-normal-off": {
    "Tropia": {
-    "mean": 59.7,
+    "mean": 54.7,
     "stdev": 0.2,
     "AB_rate": 0.0,
     "grades": {
@@ -172,19 +172,19 @@
     }
    },
    "Mechania": {
-    "mean": 63.1,
-    "stdev": 0.6,
+    "mean": 59.4,
+    "stdev": 0.5,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 30,
-     "D": 0
+     "C": 2,
+     "D": 28
     }
    },
    "Mineria": {
-    "mean": 58.1,
-    "stdev": 0.6,
+    "mean": 53.1,
+    "stdev": 0.7,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
@@ -196,30 +196,30 @@
   },
   "F-normal-on": {
    "Tropia": {
-    "mean": 59.7,
+    "mean": 54.7,
     "stdev": 0.2,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 1,
-     "D": 29
+     "C": 0,
+     "D": 30
     }
    },
    "Mechania": {
-    "mean": 62.8,
-    "stdev": 0.8,
+    "mean": 59.2,
+    "stdev": 0.7,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 30,
-     "D": 0
+     "C": 2,
+     "D": 28
     }
    },
    "Mineria": {
-    "mean": 57.8,
-    "stdev": 0.7,
+    "mean": 53.1,
+    "stdev": 0.6,
     "AB_rate": 0.0,
     "grades": {
      "A": 0,

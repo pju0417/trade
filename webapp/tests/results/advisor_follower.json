@@ -12,10 +12,10 @@
  "result": {
   "N": {
    "Tropia": {
-    "mean": 24.0,
+    "mean": 19.1,
     "stdev": 0.0,
-    "min": 24.0,
-    "max": 24.0,
+    "min": 19.0,
+    "max": 19.1,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
@@ -29,14 +29,14 @@
      "living": 15.1,
      "trade": 0.0,
      "utilization": 3.9,
-     "cash": 5.0
+     "contrib": 0.0
     }
    },
    "Mechania": {
-    "mean": 23.6,
-    "stdev": 0.0,
-    "min": 23.6,
-    "max": 23.6,
+    "mean": 18.8,
+    "stdev": 0.2,
+    "min": 18.6,
+    "max": 19.5,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
@@ -49,15 +49,15 @@
      "industry": 0,
      "living": 11.2,
      "trade": 0.0,
-     "utilization": 7.4,
-     "cash": 5.0
+     "utilization": 7.6,
+     "contrib": 0.0
     }
    },
    "Mineria": {
-    "mean": 19.2,
+    "mean": 14.2,
     "stdev": 0.0,
-    "min": 19.2,
-    "max": 19.2,
+    "min": 14.1,
+    "max": 14.2,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
@@ -71,102 +71,102 @@
      "living": 12.4,
      "trade": 0.0,
      "utilization": 1.9,
-     "cash": 5.0
+     "contrib": 0.0
     }
    }
   },
   "H": {
    "Tropia": {
-    "mean": 95.6,
-    "stdev": 0.2,
-    "min": 95.5,
-    "max": 96.0,
-    "A_rate": 1.0,
+    "mean": 88.3,
+    "stdev": 0.3,
+    "min": 87.9,
+    "max": 88.9,
+    "A_rate": 0.0,
     "grades": {
-     "A": 30,
-     "B": 0,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     },
     "parts": {
-     "export": 19.8,
+     "export": 19.3,
      "industry": 15,
-     "living": 24.6,
-     "trade": 21.2,
+     "living": 24.5,
+     "trade": 17.0,
      "utilization": 10.0,
-     "cash": 5.0
+     "contrib": 2.5
     }
    },
    "Mechania": {
-    "mean": 90.4,
-    "stdev": 1.1,
-    "min": 89.5,
-    "max": 92.0,
-    "A_rate": 0.4,
+    "mean": 85.7,
+    "stdev": 1.0,
+    "min": 84.7,
+    "max": 87.2,
+    "A_rate": 0.0,
     "grades": {
-     "A": 12,
-     "B": 18,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     },
     "parts": {
      "export": 19.9,
      "industry": 15,
-     "living": 24.6,
-     "trade": 18.4,
-     "utilization": 7.6,
-     "cash": 5.0
+     "living": 24.5,
+     "trade": 14.7,
+     "utilization": 7.4,
+     "contrib": 4.2
     }
    },
    "Mineria": {
-    "mean": 95.4,
+    "mean": 88.9,
     "stdev": 1.1,
-    "min": 92.4,
-    "max": 96.3,
-    "A_rate": 1.0,
+    "min": 85.9,
+    "max": 89.8,
+    "A_rate": 0.0,
     "grades": {
-     "A": 30,
-     "B": 0,
+     "A": 0,
+     "B": 30,
      "C": 0,
      "D": 0
     },
     "parts": {
      "export": 19.5,
      "industry": 15,
-     "living": 24.6,
-     "trade": 22.4,
+     "living": 24.5,
+     "trade": 17.9,
      "utilization": 8.9,
-     "cash": 5.0
+     "contrib": 3.2
     }
    }
   },
   "F-many": {
    "Tropia": {
-    "mean": 67.5,
-    "stdev": 5.2,
-    "min": 59.2,
-    "max": 77.6,
+    "mean": 64.7,
+    "stdev": 4.7,
+    "min": 57.6,
+    "max": 77.2,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 25,
-     "D": 5
+     "C": 24,
+     "D": 6
     },
     "parts": {
-     "export": 4.9,
+     "export": 6.8,
      "industry": 15,
-     "living": 24.5,
-     "trade": 14.1,
-     "utilization": 4.1,
-     "cash": 5.0
+     "living": 24.4,
+     "trade": 11.5,
+     "utilization": 4.6,
+     "contrib": 2.5
     }
    },
    "Mechania": {
-    "mean": 69.3,
+    "mean": 65.9,
     "stdev": 3.2,
-    "min": 63.9,
-    "max": 78.5,
+    "min": 60.5,
+    "max": 74.8,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
@@ -177,40 +177,40 @@
     "parts": {
      "export": 4.5,
      "industry": 15,
-     "living": 24.2,
-     "trade": 14.2,
-     "utilization": 6.4,
-     "cash": 5.0
+     "living": 24.1,
+     "trade": 11.4,
+     "utilization": 6.8,
+     "contrib": 4.2
     }
    },
    "Mineria": {
-    "mean": 71.9,
-    "stdev": 3.6,
-    "min": 64.8,
-    "max": 77.4,
+    "mean": 66.0,
+    "stdev": 3.3,
+    "min": 59.8,
+    "max": 71.2,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 30,
-     "D": 0
+     "C": 26,
+     "D": 4
     },
     "parts": {
      "export": 5.6,
      "industry": 15,
-     "living": 24.6,
-     "trade": 18.7,
+     "living": 24.4,
+     "trade": 14.9,
      "utilization": 3.0,
-     "cash": 5.0
+     "contrib": 3.2
     }
    }
   },
   "F-normal": {
    "Tropia": {
-    "mean": 59.6,
+    "mean": 54.7,
     "stdev": 0.2,
-    "min": 59.1,
-    "max": 59.9,
+    "min": 54.1,
+    "max": 55.2,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
@@ -221,103 +221,38 @@
     "parts": {
      "export": 0.0,
      "industry": 15,
-     "living": 24.5,
-     "trade": 12.0,
-     "utilization": 3.2,
-     "cash": 5.0
+     "living": 24.3,
+     "trade": 9.6,
+     "utilization": 3.3,
+     "contrib": 2.5
     }
    },
    "Mechania": {
-    "mean": 63.0,
-    "stdev": 0.6,
-    "min": 61.9,
-    "max": 64.1,
-    "A_rate": 0.0,
-    "grades": {
-     "A": 0,
-     "B": 0,
-     "C": 30,
-     "D": 0
-    },
-    "parts": {
-     "export": 0.0,
-     "industry": 15,
-     "living": 23.1,
-     "trade": 13.5,
-     "utilization": 6.4,
-     "cash": 5.0
-    }
-   },
-   "Mineria": {
-    "mean": 57.9,
+    "mean": 59.3,
     "stdev": 0.5,
-    "min": 56.7,
-    "max": 59.1,
-    "A_rate": 0.0,
-    "grades": {
-     "A": 0,
-     "B": 0,
-     "C": 0,
-     "D": 30
-    },
-    "parts": {
-     "export": 0.0,
-     "industry": 15,
-     "living": 23.8,
-     "trade": 12.7,
-     "utilization": 1.4,
-     "cash": 5.0
-    }
-   }
-  },
-  "F-alerts": {
-   "Tropia": {
-    "mean": 59.9,
-    "stdev": 0.4,
-    "min": 58.7,
+    "min": 57.9,
     "max": 60.1,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
      "B": 0,
-     "C": 21,
-     "D": 9
+     "C": 1,
+     "D": 29
     },
     "parts": {
      "export": 0.0,
      "industry": 15,
-     "living": 24.4,
-     "trade": 11.9,
-     "utilization": 3.6,
-     "cash": 5.0
-    }
-   },
-   "Mechania": {
-    "mean": 63.8,
-    "stdev": 0.9,
-    "min": 61.8,
-    "max": 65.5,
-    "A_rate": 0.0,
-    "grades": {
-     "A": 0,
-     "B": 0,
-     "C": 30,
-     "D": 0
-    },
-    "parts": {
-     "export": 0.0,
-     "industry": 15,
-     "living": 23.3,
-     "trade": 13.8,
-     "utilization": 6.6,
-     "cash": 5.0
+     "living": 22.7,
+     "trade": 10.6,
+     "utilization": 6.8,
+     "contrib": 4.2
     }
    },
    "Mineria": {
-    "mean": 58.1,
+    "mean": 53.1,
     "stdev": 0.6,
-    "min": 56.8,
-    "max": 58.8,
+    "min": 51.8,
+    "max": 54.0,
     "A_rate": 0.0,
     "grades": {
      "A": 0,
@@ -328,10 +263,75 @@
     "parts": {
      "export": 0.0,
      "industry": 15,
-     "living": 23.7,
-     "trade": 12.7,
+     "living": 23.4,
+     "trade": 10.0,
+     "utilization": 1.4,
+     "contrib": 3.2
+    }
+   }
+  },
+  "F-alerts": {
+   "Tropia": {
+    "mean": 55.0,
+    "stdev": 0.3,
+    "min": 53.9,
+    "max": 55.3,
+    "A_rate": 0.0,
+    "grades": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "D": 30
+    },
+    "parts": {
+     "export": 0.0,
+     "industry": 15,
+     "living": 24.2,
+     "trade": 9.5,
+     "utilization": 3.7,
+     "contrib": 2.5
+    }
+   },
+   "Mechania": {
+    "mean": 60.0,
+    "stdev": 0.7,
+    "min": 58.6,
+    "max": 61.2,
+    "A_rate": 0.0,
+    "grades": {
+     "A": 0,
+     "B": 0,
+     "C": 13,
+     "D": 17
+    },
+    "parts": {
+     "export": 0.0,
+     "industry": 15,
+     "living": 22.9,
+     "trade": 10.8,
+     "utilization": 7.1,
+     "contrib": 4.2
+    }
+   },
+   "Mineria": {
+    "mean": 53.3,
+    "stdev": 0.7,
+    "min": 51.7,
+    "max": 54.1,
+    "A_rate": 0.0,
+    "grades": {
+     "A": 0,
+     "B": 0,
+     "C": 0,
+     "D": 30
+    },
+    "parts": {
+     "export": 0.0,
+     "industry": 15,
+     "living": 23.4,
+     "trade": 10.1,
      "utilization": 1.7,
-     "cash": 5.0
+     "contrib": 3.2
     }
    }
   }

@@ -1,0 +1,201 @@
+{
+ "seeds": [
+  197000,
+  197019
+ ],
+ "result": {
+  "H": {
+   "Tropia": {
+    "total": 87.7,
+    "contrib_pts": 2.5,
+    "cash": 445.9,
+    "gauge": 88.9
+   },
+   "Grainia": {
+    "total": 86.5,
+    "contrib_pts": 2.5,
+    "cash": 406.8,
+    "gauge": 87.1
+   },
+   "Oilia": {
+    "total": 89.6,
+    "contrib_pts": 3.2,
+    "cash": 605.5,
+    "gauge": 84.4
+   },
+   "Mechania": {
+    "total": 86.1,
+    "contrib_pts": 4.2,
+    "cash": 341.1,
+    "gauge": 88.0
+   },
+   "Mineria": {
+    "total": 88.5,
+    "contrib_pts": 3.2,
+    "cash": 506,
+    "gauge": 83.0
+   },
+   "Technia": {
+    "total": 91.4,
+    "contrib_pts": 7.3,
+    "cash": 838.7,
+    "gauge": 73.6
+   }
+  },
+  "HI": {
+   "Tropia": {
+    "total": 93.2,
+    "contrib_pts": 6.8,
+    "cash": 684.6,
+    "gauge": 83.1
+   },
+   "Grainia": {
+    "total": 92.8,
+    "contrib_pts": 6.8,
+    "cash": 602.1,
+    "gauge": 84.1
+   },
+   "Oilia": {
+    "total": 93.1,
+    "contrib_pts": 7.5,
+    "cash": 770.8,
+    "gauge": 83.2
+   },
+   "Mechania": {
+    "total": 91.6,
+    "contrib_pts": 8.5,
+    "cash": 267.8,
+    "gauge": 87.0
+   },
+   "Mineria": {
+    "total": 92.5,
+    "contrib_pts": 7.5,
+    "cash": 678.3,
+    "gauge": 82.3
+   },
+   "Technia": {
+    "total": 95.1,
+    "contrib_pts": 10,
+    "cash": 738.5,
+    "gauge": 72.4
+   }
+  },
+  "HA": {
+   "Tropia": {
+    "total": 95.7,
+    "contrib_pts": 10,
+    "cash": 232.2,
+    "gauge": 75.8
+   },
+   "Grainia": {
+    "total": 94.2,
+    "contrib_pts": 10.0,
+    "cash": 184.1,
+    "gauge": 74.3
+   },
+   "Oilia": {
+    "total": 96.8,
+    "contrib_pts": 10,
+    "cash": 399.9,
+    "gauge": 74.9
+   },
+   "Mechania": {
+    "total": 92.1,
+    "contrib_pts": 10,
+    "cash": 169.3,
+    "gauge": 81.0
+   },
+   "Mineria": {
+    "total": 95.4,
+    "contrib_pts": 10,
+    "cash": 301.2,
+    "gauge": 75.2
+   },
+   "Technia": {
+    "total": 94.1,
+    "contrib_pts": 10,
+    "cash": 757.7,
+    "gauge": 66.6
+   }
+  },
+  "HM": {
+   "Tropia": {
+    "total": 94.7,
+    "contrib_pts": 8.3,
+    "cash": 611.4,
+    "gauge": 82.8
+   },
+   "Grainia": {
+    "total": 93.7,
+    "contrib_pts": 7.7,
+    "cash": 565.4,
+    "gauge": 83.6
+   },
+   "Oilia": {
+    "total": 93.1,
+    "contrib_pts": 7.2,
+    "cash": 762.1,
+    "gauge": 74.8
+   },
+   "Mechania": {
+    "total": 91.3,
+    "contrib_pts": 8.2,
+    "cash": 277.2,
+    "gauge": 84.9
+   },
+   "Mineria": {
+    "total": 92.4,
+    "contrib_pts": 7.2,
+    "cash": 649.9,
+    "gauge": 74.2
+   },
+   "Technia": {
+    "total": 95.1,
+    "contrib_pts": 10,
+    "cash": 743.9,
+    "gauge": 69.1
+   }
+  }
+ },
+ "three_students": {
+  "H": {
+   "pass40_by_r6": 1.0,
+   "end_gauge": 83.3
+  },
+  "HM": {
+   "pass40_by_r6": 1.0,
+   "end_gauge": 64.2
+  }
+ },
+ "criteria": {
+  "G2_mix_best": {
+   "Tropia": false,
+   "Grainia": false,
+   "Oilia": false,
+   "Mechania": false,
+   "Mineria": false,
+   "Technia": true
+  },
+  "G3_both_pay": {
+   "Tropia": true,
+   "Grainia": true,
+   "Oilia": true,
+   "Mechania": true,
+   "Mineria": true,
+   "Technia": true
+  },
+  "G4_aid_reachable": {
+   "Tropia": true,
+   "Grainia": true,
+   "Oilia": true,
+   "Mechania": true,
+   "Mineria": true,
+   "Technia": true
+  },
+  "G5_gauge": {
+   "H_reaches_40_by_r6": true,
+   "HM_lower_end": true
+  },
+  "all_pass": false
+ }
+}

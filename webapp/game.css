@@ -549,3 +549,18 @@
 .game .fac-ico .ui-icon { width: 19px; height: 19px; }
 .game .loan-now { line-height: 1.6; }
 .game .loan-now em { display: block; }
+
+/* 지구촌: 오염 게이지·구호 (RULES_v1 12절) */
+.game .gauge-chip { display: grid; grid-template-columns: auto minmax(40px, 1fr); align-items: center; gap: 6px; width: 100%; margin-top: 3px; padding: 0; background: none; border: 0; box-shadow: none; color: inherit; cursor: pointer; text-align: left; }
+.game .gauge-chip small { white-space: nowrap; }
+.game .gauge-chip .gauge-bar { width: 100%; height: 6px; }
+.game .gauge-bar, .game .gauge-track { position: relative; display: block; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.game .gauge-bar i, .game .gauge-track > i { display: block; height: 100%; background: var(--hud-good); }
+.game .warn .gauge-bar i, .game .globe-gauge.warn .gauge-track > i { background: var(--hud-gold); }
+.game .bad .gauge-bar i, .game .globe-gauge.bad .gauge-track > i { background: var(--hud-bad); }
+.game .globe-gauge { display: grid; gap: 4px; margin: 4px 0 8px; }
+.game .globe-gauge .gauge-track { height: 14px; }
+.game .gauge-track .mark { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .6); z-index: 1; }
+.game .contrib small { display: block; margin-top: 3px; color: var(--hud-muted); font-size: .8rem; }
+.game .row.org.urgent { box-shadow: inset 0 0 0 2px var(--hud-gold); }
+.game .row.org .controls { flex-wrap: wrap; gap: 6px; }

@@ -67,4 +67,6 @@ export class StudentClient {
   ftaRespond(id, accept) { return this.send({ type: 'fta_respond', id, accept: !!accept }); }
   build(kind) { return this.send({ type: 'build', kind }); }                      // invest: port | office | park
   loan(amount) { return this.send({ type: 'loan', amount }); }                    // 50 | 100, rounds 1-6
+  donateCash(org, cash) { return this.send({ type: 'donate', org, cash }); }       // unhcr | wfp | msf | wwf (RULES_v1 12)
+  donateGoods(org, good, qty) { return this.send({ type: 'donate', org, good, qty }); } // food to unhcr | wfp
 }
