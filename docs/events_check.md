@@ -40,3 +40,5 @@
 - 화면: `webapp/tests/ui_events.cjs`(사건 켬: 2라운드 카드·HUD 표시, 끔: 표시 없음, 교사 방 카드) 6항목 통과.
 
 재현: `PYTHONDONTWRITEBYTECODE=1 python3 webapp/tests/events_check.py` (결과 `webapp/tests/results/events_check.json`)
+
+추가(2026-11-30): 학생 1·2라운드 전자제품 정산 면제 뒤 다시 돌렸다. 모두 통과(`all_pass`), 학생 평균이 0~1.5점 올랐다(결과 파일 갱신).

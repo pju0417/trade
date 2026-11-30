@@ -104,6 +104,11 @@ def grade(t):
     return 'A' if t >= 90 else 'B' if t >= 80 else 'C' if t >= 60 else 'D'
 
 
+# 학생 나라는 1·2라운드에 전자제품 정산을 하지 않는다(사용자 결정 2026-11-30, RULES_v1 4절).
+# 1라운드에는 AI 나라가 거래 시작과 동시에 전자제품을 모두 사 가서 학생이 살 수 없었다. AI 나라는 그대로.
+ELEC_FREE_ROUNDS = (1, 2)
+
+
 class ClassroomGame(L.Emergency):
     """sim_lib.make_game(seed, fee=1.0, l3_flat=True) plus student hooks."""
     mult = 1.0
@@ -149,6 +154,30 @@ class ClassroomGame(L.Emergency):
             if d:
                 q = max(1, q + d)
         return q
+
+    # --- electronics settlement waived for student countries in rounds 1-2 ---------------
+    def elec_free(self, c, r=None):
+        return c.name in self.students and (self.r if r is None else r) in ELEC_FREE_ROUNDS
+
+    def settle_round(self, c):
+        if not self.elec_free(c) or (self.r, c.name) in self.settled:
+            return super().settle_round(c)
+        # 엔진 정산: 만족도 = 35 + 40×식량 + 25×전자제품 충족. 면제 라운드는 전자제품 충족을 1로 보고,
+        # 필요 칸(need_slots, 무역 점수의 분모)에서도 뺀다. 가진 전자제품은 평소처럼 '사용'으로 기록된다.
+        want = math.ceil(self.pop() / 2)
+        ids = sorted(self.ids(c, 'electronics'), key=lambda i: (-self.units[i].gen, i))[:want]
+        eff = sum((1, .8, .6)[min(2, max(0, self.global_gen['electronics'] - self.units[i].gen))] for i in ids)
+        lift = 25 * (1 - min(1, eff / want))
+        ok = super().settle_round(c)
+        if ok:
+            c.need_slots -= want
+            if lift > 0:
+                tax = lambda h: 10 + int(math.floor(h / 10 + .5))
+                old = c.happy
+                c.happy = round(old + lift, 6); c.happiness[-1] = c.happy
+                diff = tax(c.happy) - tax(old)
+                c.cash += diff; c.tax += diff; self.minted += diff
+        return ok
 
     # --- student decisions replace AI decisions for student countries -------------------
     def plan(self, c):
@@ -791,7 +820,8 @@ class Session:
         plan = []
         for r in range(1, 10):
             rows = [{'good': f, 'label': GOOD_KO[f], 'need': g.food_need(r), 'kind': 'food'} for f in FOOD]
-            rows.append({'good': 'electronics', 'label': GOOD_KO['electronics'], 'need': math.ceil(g.pop(r) / 2), 'kind': 'life'})
+            if not (g.students and r in ELEC_FREE_ROUNDS):  # 학생 나라는 1·2라운드 전자제품 정산 없음
+                rows.append({'good': 'electronics', 'label': GOOD_KO['electronics'], 'need': math.ceil(g.pop(r) / 2), 'kind': 'life'})
             for h, rounds in (('fuel', p.fuel_rounds), ('ore', p.ore_rounds)):
                 if r in rounds:
                     rows.append({'good': h, 'label': GOOD_KO[h], 'need': 1, 'kind': 'operating'})
@@ -806,8 +836,9 @@ class Session:
         for f in FOOD:
             rows.append({'good': f, 'label': GOOD_KO[f], 'need': g.food_need(), 'have': g.count(c, f),
                          'purpose': '식량'})
-        rows.append({'good': 'electronics', 'label': GOOD_KO['electronics'], 'need': math.ceil(g.pop() / 2),
-                     'have': g.count(c, 'electronics'), 'purpose': '생활(쓰고 없어지지 않음)'})
+        if not g.elec_free(c):
+            rows.append({'good': 'electronics', 'label': GOOD_KO['electronics'], 'need': math.ceil(g.pop() / 2),
+                         'have': g.count(c, 'electronics'), 'purpose': '생활(쓰고 없어지지 않음)'})
         due = {'fuel': int(g.r in g.operating_policy.fuel_rounds), 'ore': int(g.r in g.operating_policy.ore_rounds)}
         for h in ('fuel', 'ore'):
             if due[h]:

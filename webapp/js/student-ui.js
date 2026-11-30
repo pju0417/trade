@@ -444,6 +444,10 @@ function deadlines() {
   for (const g of ['fuel', 'ore']) {
     for (let r = from; r <= 9; r++) { const n = needIn(r, g); if (n) { out.push({ round: r, good: g, need: n, have: stockOf(g).free }); break; } }
   }
+  // 전자제품: 쓰고 없어지지 않으니 창고 개수가 필요한 개수보다 처음 모자라는 라운드(모자라지 않으면 이번 정산 기준 '준비됨')
+  { const have = stockOf('electronics').free; let r0 = null;
+    for (let r = from; r <= 9; r++) if (needIn(r, 'electronics') > have) { r0 = r; break; }
+    const r = r0 ?? from; if (needIn(r, 'electronics')) out.push({ round: r, good: 'electronics', need: needIn(r, 'electronics'), have, keep: true }); }
   for (let r = Math.max(from, 2); r <= 9; r++) if (needIn(r, 'wheat') > needIn(r - 1, 'wheat')) { out.push({ round: r, food: true, need: needIn(r, 'wheat') }); break; }
   return out.sort((a, b) => a.round - b.round);
 }
@@ -451,7 +455,8 @@ function deadlines() {
 function whenText(r) { const k = r - S.round; return k <= 0 ? '이번 라운드' : k === 1 ? '다음 라운드' : `${k}라운드 뒤`; }
 function deadlineText(x) {
   return x.food ? `${x.round}라운드(${whenText(x.round)})부터 밀·바나나가 ${x.need}개씩 필요해요`
-    : `${x.round}라운드(${whenText(x.round)}) 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요 (지금 창고 ${x.have}개)`;
+    : x.keep ? `${x.round}라운드(${whenText(x.round)}) 정산 때 ${label(x.good)} ${x.need}개를 가지고 있어야 해요 (쓰고 없어지지 않음, 지금 창고 ${x.have}개)`
+      : `${x.round}라운드(${whenText(x.round)}) 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요 (지금 창고 ${x.have}개)`;
 }
 // 앞으로 사야 할 물건(우리가 만들지 않는 것만): 정산 달력을 따라 창고를 써 보며 처음 모자라는 라운드와 대략 값
 // 값 = 시장의 가장 싼 다른 나라 물건. 시장에 없으면 지금 시세로 어림한다. 기계·전자제품은 만드는 나라가 다음 라운드에
@@ -496,7 +501,7 @@ function calendarHtml() {
 }
 // HUD: 다음 정산 준비(연료·광물 마감)
 function settleChip() {
-  const d = deadlines().filter((x) => !x.food).slice(0, 2);
+  const d = deadlines().filter((x) => !x.food && !(x.keep && x.have >= x.need)).slice(0, 3); // 전자제품은 모자랄 때만
   if (!d.length) return '';
   const tip = d.map(deadlineText).join(' / ');
   return `<button class="res settle-chip" data-act="win" data-win="goals" title="${esc(tip)}" aria-label="정산 준비: ${esc(tip)}"><small>정산 준비</small>
