@@ -564,3 +564,70 @@
 .game .contrib small { display: block; margin-top: 3px; color: var(--hud-muted); font-size: .8rem; }
 .game .row.org.urgent { box-shadow: inset 0 0 0 2px var(--hud-gold); }
 .game .row.org .controls { flex-wrap: wrap; gap: 6px; }
+
+/* ---------------- 시장: 화면을 꽉 채우는 창 + 물건 진열대 (2026-12-01) */
+.hud-window.win-market { left: 88px; right: 12px; top: 84px; bottom: 12px; width: auto; }
+.win-market .win-body { padding-bottom: 24px; }
+.mk { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 14px; align-items: start; }
+.mk-shelf { display: grid; gap: 8px; position: sticky; top: 0; }
+.game .mk-good { position: relative; display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto auto; column-gap: 8px; align-items: center; text-align: left;
+  padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .25); color: var(--hud-text); }
+.game .mk-good:hover { background: rgba(255, 255, 255, .12); }
+.game .mk-good.on { background: linear-gradient(180deg, rgba(246, 220, 148, .28), rgba(184, 134, 44, .22)); box-shadow: inset 0 0 0 2px var(--hud-gold), 0 3px 0 rgba(0, 0, 0, .35); }
+.mk-good .mk-pic { grid-row: 1 / 4; }
+.mk-good b { font-family: var(--game-font); font-weight: 400; font-size: 1.1rem; }
+.mk-good small { font-size: .74rem; color: var(--hud-muted); line-height: 1.25; }
+.mk-pic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: radial-gradient(circle at 50% 40%, #fbf1d8, #d9c28f); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .15); }
+.mk-pic .resource-icon { width: 42px; height: 42px; }
+.mk-pic.big { width: 72px; height: 72px; border-radius: 16px; }
+.mk-pic.big .resource-icon { width: 60px; height: 60px; }
+.mk-flag { position: absolute; top: -6px; right: -4px; font-style: normal; font-family: var(--game-font); font-size: .78rem; padding: 1px 7px; border-radius: 10px; box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+.mk-flag.bad { background: var(--hud-bad); color: #fff; }
+.mk-flag.ask { background: #fbf1d8; color: #7a3a14; }
+.mk-good.short .mk-pic { box-shadow: inset 0 0 0 2px var(--hud-bad); }
+.mk-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.mk-head h3 { margin: 0; font-family: var(--game-font); font-weight: 400; font-size: 1.5rem; color: var(--hud-gold); }
+.mk-head p { margin: 2px 0 0; color: var(--hud-muted); }
+.mk-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.mk-col { padding: 10px; border-radius: 12px; background: rgba(11, 29, 38, .55); box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .2); }
+.mk-col h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-family: var(--game-font); font-weight: 400; font-size: 1.15rem; color: var(--hud-gold); }
+.mk-col h4 small { flex-basis: 100%; font-family: inherit; font-size: .75rem; color: var(--hud-muted); }
+.mk-col h5 { margin: 12px 0 6px; font-family: var(--game-font); font-weight: 400; font-size: .95rem; color: var(--hud-gold); }
+.mk-col .row.empty { color: var(--hud-muted); font-size: .88rem; }
+@media (max-width: 1050px) { .mk { grid-template-columns: 1fr; } .mk-shelf { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); } .mk-cols { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .mk-shelf { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .game .mk-good { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 6px 2px; }
+  .mk-good .mk-pic { grid-row: auto; width: 36px; height: 36px; } .mk-good .mk-pic .resource-icon { width: 30px; height: 30px; }
+  .mk-good b { font-size: .8rem; } .mk-good small { display: none; }
+  .mk-pic.big { width: 52px; height: 52px; } .mk-pic.big .resource-icon { width: 44px; height: 44px; }
+  .mk-head h3 { font-size: 1.2rem; }
+}
+
+/* ---------------- 지구 오염: 오른쪽 위 지구(오염될수록 어두워짐) */
+.hud-globe { position: absolute; right: 66px; top: 10px; z-index: 7; }
+.hud-globe[hidden] { display: none; }
+.game .globe-btn { position: relative; display: grid; justify-items: center; gap: 0; padding: 0; color: var(--hud-text); }
+.globe-btn svg { width: 64px; height: 64px; border-radius: 50%; box-shadow: 0 0 0 3px #0a1820, 0 0 0 5px var(--hud-gold-d), 0 6px 14px rgba(0, 0, 0, .45); transition: filter .6s; }
+.globe-btn .smog circle { fill: #3b3a3c; }
+.globe-btn .globe-num { position: absolute; right: -8px; top: 40px; min-width: 26px; padding: 1px 5px; border-radius: 10px; font-family: var(--game-font); font-size: .85rem; background: #0b1d26; box-shadow: inset 0 0 0 2px var(--hud-good); }
+.globe-btn small { margin-top: 6px; padding: 1px 8px; border-radius: 8px; font-family: var(--game-font); font-size: .78rem; background: rgba(11, 29, 38, .85); }
+.globe-btn.warn .globe-num { box-shadow: inset 0 0 0 2px var(--hud-gold); }
+.globe-btn.warn small { color: var(--hud-gold); }
+.globe-btn.bad .globe-num { box-shadow: inset 0 0 0 2px var(--hud-bad); color: #ffb39c; }
+.globe-btn.bad small { color: #ffb39c; }
+.globe-btn.bad svg { animation: globe-sick 2.4s ease-in-out infinite; }
+@keyframes globe-sick { 50% { box-shadow: 0 0 0 3px #0a1820, 0 0 0 5px var(--hud-bad), 0 0 18px rgba(231, 111, 81, .7); } }
+@media (max-width: 700px) { .hud-globe { right: 8px; top: 172px; } .globe-btn svg { width: 46px; height: 46px; } .globe-btn .globe-num { top: 28px; } .globe-btn small { display: none; } }
+@media (prefers-reduced-motion: reduce) { .globe-btn.bad svg { animation: none; } }
+.game:has(.hud-window.win-market:not([hidden])) .hud-turn { z-index: 8; }
+.game:has(.hud-window.win-market:not([hidden])) .hud-toasts { z-index: 5; }
+@media (max-width: 700px) {
+  /* 휴대폰: 시장은 아래 메뉴만 남기고 화면 전체를 덮는다 */
+  .hud-window.win-market { position: relative; grid-row: 1 / 4; grid-column: 1; align-self: stretch; left: auto; right: auto; top: auto; bottom: auto; height: auto; min-height: 0; z-index: 8; }
+}
+@media (max-width: 700px) {
+  /* 휴대폰 시장: 선장(말풍선이 닫혀 있을 때)은 작게 줄여 시장 왼쪽 아래 구석으로 */
+  .game:has(.hud-window.win-market:not([hidden])):not(:has(.advisor-bubble)) .advisor { position: absolute; left: 14px; bottom: 72px; z-index: 9; }
+  .game:has(.hud-window.win-market:not([hidden])):not(:has(.advisor-bubble)) .advisor-face { width: 40px; height: 40px; }
+}

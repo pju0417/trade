@@ -51,7 +51,7 @@ async function game(b, level) {
   await g.fr.locator('.advisor-face').click(); await g.fr.locator('.advisor-face').click(); await g.p.waitForTimeout(200);
   for (let k = 0; k < sellIdx; k++) await g.fr.locator('[data-adv=next]').click();
   await g.fr.locator('[data-adv=go]').click(); await g.p.waitForTimeout(400);
-  check('normal R1: sell button opens sell tab without filling a number', (await g.fr.locator('.subtabs [aria-pressed=true]').innerText()).startsWith('팔기') && (await g.fr.locator('input[data-k="lq-banana-1"]').inputValue()) === '1');
+  check('normal R1: sell button opens the market on bananas without filling a number', (await g.fr.locator('.mk-good.on').getAttribute('data-good')) === 'banana' && (await g.fr.locator('input[data-k="lq-banana-1"]').inputValue()) === '1');
   await g.p.screenshot({ path: `${OUT}/advisor-normal-r1.png` });
   await g.toRound(2); await g.p.waitForTimeout(800);
   tips = await g.allTips();

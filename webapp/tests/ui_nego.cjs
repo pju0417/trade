@@ -42,6 +42,17 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} $
     }
     return d;
   });
+  // full-screen market with a goods shelf; a tile shows only that good
+  const box = await fr.locator('#window.win-market').boundingBox(), vw = W;
+  check('market fills the screen', box && box.width > vw * 0.75, box ? `${Math.round(box.width)} of ${vw}px` : 'no window');
+  check('goods shelf has 6 tiles', (await fr.locator('.mk-shelf [data-act=mgood]').count()) === 6);
+  await fr.locator('[data-act=mgood][data-good=machine]').click(); await p.waitForTimeout(300);
+  const onlyMachine = await fr.locator('.mk-main .mk-col.buy .row:not(.empty) .price').count() === 0 || (await fr.locator('.mk-head h3').innerText()) === '기계';
+  check('clicking 기계 shows the machine page', (await fr.locator('.mk-head h3').innerText()) === '기계' && onlyMachine);
+  await fr.locator('[data-act=mgood][data-good=banana]').click(); await p.waitForTimeout(300);
+  // pollution globe in the top right (clean at round 1)
+  const globe = await fr.locator('#hud-globe .globe-btn').getAttribute('aria-label').catch(() => '');
+  check('pollution globe in the top right', /지구 오염/.test(globe || ''), globe);
   check('market: one row per seller, generation and price', dup === 0, `${dup} duplicate row(s)`);
   await p.screenshot({ path: `${OUT}/nego-market.png` });
   // negotiation table
@@ -74,8 +85,8 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} $
   for (let k = 0; k < 2; k++) { const t = await p.textContent('#bar b'); await p.click('#bar button[data-act=adv]'); await p.waitForFunction((t) => document.querySelector('#bar b').textContent !== t, t, { timeout: 30000 }); await p.waitForTimeout(600); await closeCards(); }
   await p.waitForTimeout(800); await closeCards();
   if (await fr.locator('[data-adv=close]').count()) await fr.locator('[data-adv=close]').click().catch(() => {});
-  if (!(await fr.locator('#window .subtabs').count())) await fr.locator('#hud-menu button[data-win=market]').click();
-  await fr.locator('.subtabs button', { hasText: '팔기' }).click().catch(() => {}); await p.waitForTimeout(300);
+  if (!(await fr.locator('#window.win-market:not([hidden])').count())) await fr.locator('#hud-menu button[data-win=market]').click();
+  await fr.locator('[data-act=mgood][data-good=banana]').click(); await p.waitForTimeout(300);
   const notes = await fr.locator('.board-note').count();
   check('request board lists AI requests in round 3 listing', notes >= 1, `${notes} request(s)`);
   await p.screenshot({ path: `${OUT}/nego-board.png` });

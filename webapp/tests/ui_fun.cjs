@@ -41,8 +41,8 @@ async function context(b) {
   await closeCards();
   if (await fr.locator('[data-adv=close]').count()) await fr.locator('[data-adv=close]').click();
   await fr.locator('#hud-menu button[data-win=market]').click().catch(() => {});
-  if (!(await fr.locator('input[data-k="lq-banana-1"]').count())) { await fr.locator('#hud-menu button[data-win=market]').click(); }
-  if (await fr.locator('.subtabs button', { hasText: '팔기' }).count()) await fr.locator('.subtabs button', { hasText: '팔기' }).click();
+  if (!(await fr.locator('#window.win-market:not([hidden])').count())) { await fr.locator('#hud-menu button[data-win=market]').click(); }
+  await fr.locator('[data-act=mgood][data-good=banana]').click().catch(() => {}); await p.waitForTimeout(200);
   const free = Number((await fr.locator('#hud-top .res').nth(2).innerText()).trim().split(/\s+/)[0]) || 20;
   await fr.locator('input[data-k="lq-banana-1"]').fill(String(free));
   await fr.locator('input[data-k="lp-banana-1"]').fill('5');

@@ -27,6 +27,7 @@ let world = null;          // 3D world (world-engine.js) or null
 let worldFallback = false; // 2D atlas when WebGL is not available
 let win = null;            // open window: market | trade | invest | goals | log | result | nation
 let marketTab = 'buy';
+let marketGood = null;      // 시장에서 고른 물건(물건 진열대에서 누름). null이면 단계에 맞게 저절로 고른다
 let nationKey = null;
 let phaseKey = null;
 let advisor = null;
@@ -180,7 +181,7 @@ function drawTop() {
   const phase = S.phase === 'finished' ? '게임 끝' : `${S.round}라운드 · ${S.phase_label}`;
   render($('#hud-top'), `
     <div class="hud-stock"><div class="res money" title="돈">${uiIcon('coin', 'coin')}<b>${S.cash}<small class="unit">G</small></b></div>${res}</div>
-    <div class="res turn"><strong>${esc(S.label)} · ${esc(phase)}</strong><span id="clock">${S.room?.paused ? '잠시 멈춤' : ''}</span>${gaugeChip()}</div>
+    <div class="res turn"><strong>${esc(S.label)} · ${esc(phase)}</strong><span id="clock">${S.room?.paused ? '잠시 멈춤' : ''}</span></div>
     ${settleChip()}
     ${S.event ? `<div class="res event-chip" title="${esc(S.event.text)}">${goodIcon(S.event.good)}<span><small>이번 라운드 사건</small><b>${esc(S.event.title)}</b></span></div>` : ''}`, drafts);
   updateClock();
@@ -303,8 +304,8 @@ function envoyHtml(o) {
 }
 
 // 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건. 내 창고에 있는 물건만 보여 준다(qty·price는 그 나라가 받아들이는 한도)
-function requestBoard() {
-  const mine = (S.requests || []).filter((q) => q.country !== S.country && stockOf(q.good).free + stockOf(q.good).listed > 0);
+function requestBoard(good = null) {
+  const mine = (S.requests || []).filter((q) => q.country !== S.country && (!good || q.good === good) && stockOf(q.good).free + stockOf(q.good).listed > 0);
   if (!mine.length) return '';
   const note = trading() ? '시장에서 못 구한 물건이에요. 직접 협상해서 팔아 보세요.'
     : '거래가 시작되면 이 나라들이 시장에서 싼 물건부터 사 가요. 남는 물건은 거래 단계에 직접 팔 수 있어요.';
@@ -331,36 +332,57 @@ function mergeOrders(list) {
 }
 const buyCtl = (o) => `<div class="controls">${stepper('bq-' + o.oid, { max: o.qty, label: '구매 수량', unit: '개' })}<button class="btn" data-act="buy" data-oid="${o.oid}" data-oids="${o.oids.join(',')}">사기</button></div>`;
 
+// 시장: 화면을 꽉 채우는 창. 왼쪽(휴대폰은 위) 물건 진열대에서 물건을 고르면 그 물건의 사기·팔기만 보인다.
+function pickMarketGood() {
+  if (marketGood && GOODS.includes(marketGood)) return marketGood;
+  const short = shortages()[0]?.good;
+  if (trading() && short) return short;
+  if (marketTab === 'sell') { const own = S.stock.find((r) => r.free > 0 && r.good === S.main) || S.stock.find((r) => r.free > 0); if (own) return own.good; }
+  if (short) return short;
+  return S.market.find((o) => o.seller !== S.country)?.good || S.main || GOODS[0];
+}
+function marketShelf(cur, offers) {
+  const short = new Map(); for (const r of shortages()) short.set(r.good, (short.get(r.good) || 0) + r.short);
+  const asked = new Set((S.requests || []).filter((q) => q.country !== S.country).map((q) => q.good));
+  return `<nav class="mk-shelf" aria-label="물건 고르기">${GOODS.map((g) => {
+    const os = offers.filter((o) => o.good === g), cnt = os.reduce((a, o) => a + o.qty, 0);
+    const low = os.length ? Math.min(...os.map((o) => o.price)) : null, st = stockOf(g), sh = short.get(g);
+    return `<button class="mk-good${g === cur ? ' on' : ''}${sh ? ' short' : ''}" data-act="mgood" data-good="${g}" aria-pressed="${g === cur}">
+      <span class="mk-pic">${goodIcon(g)}</span><b>${esc(label(g))}</b>
+      <small>${cnt ? `시장 ${cnt}개 · ${low}G부터` : '시장에 없음'}</small><small>내 창고 ${st.free}개${st.listed ? ` · 판매 중 ${st.listed}` : ''}</small>
+      ${sh ? `<i class="mk-flag bad">−${sh}</i>` : asked.has(g) && st.free + st.listed > 0 ? `<i class="mk-flag ask" title="의뢰가 있어요">의뢰</i>` : ''}</button>`;
+  }).join('')}</nav>`;
+}
 function marketWindow() {
-  const groups = new Map();
-  for (const o of mergeOrders(S.market.filter((x) => x.seller !== S.country))) {
-    if (!groups.has(o.good)) groups.set(o.good, []);
-    groups.get(o.good).push(o);
-  }
-  const buy = [...groups].map(([good, items]) => `<h3>${icon(good)} ${esc(label(good))} <small class="win-note">내 창고 ${stockOf(good).free}개</small></h3><ul class="rows">${items.sort((a, b) => a.price - b.price).map((o) => {
+  const offers = mergeOrders(S.market.filter((x) => x.seller !== S.country));
+  const g = pickMarketGood();
+  const items = offers.filter((o) => o.good === g).sort((a, b) => a.price - b.price);
+  const buy = items.map((o) => {
     const cls = o.price < o.reference ? 'cheap' : o.price > o.reference ? 'dear' : '';
     return `<li class="row"><div class="name"><b class="country-label">${countryFlag(o.seller)}${esc(o.seller_label)}</b><small>${o.seller_is_student ? '학생 · ' : ''}${genTxt(o.good, o.gen).trim() ? genTxt(o.good, o.gen).trim() + ' · ' : ''}${o.qty}개 판매 중</small></div>
       <div class="price ${cls}">${o.price}G<small>기준 ${o.reference}G</small></div>
       ${trading() ? buyCtl(o) : ''}</li>`;
-  }).join('')}</ul>`).join('');
-  const sell = S.stock.filter((r) => r.free > 0).map((r) => {
+  }).join('');
+  const sell = S.stock.filter((r) => r.free > 0 && r.good === g).map((r) => {
     const k = `${r.good}-${r.gen}`;
     return `<li class="row">${icon(r.good)}<div class="name"><b>${esc(r.label)}${genTxt(r.good, r.gen)}</b><small>창고 ${r.free}개 · 기준 ${S.quotes[r.good][r.gen]}G</small></div>
       <div class="controls"><label class="inline">수량${stepper('lq-' + k, { max: r.free, label: '내놓을 수량', unit: '개' })}</label>
       <label class="inline">개당${stepper('lp-' + k, { max: 999, value: S.quotes[r.good][r.gen], label: '개당 가격', unit: 'G' })}</label>
       <button class="btn" data-act="list" data-good="${r.good}" data-gen="${r.gen}">내놓기</button></div></li>`;
   }).join('');
-  const mine = S.my_orders.map((o) => `<li class="row">${icon(o.good)}<div class="name"><b>${esc(o.label)}${genTxt(o.good, o.gen)} ${o.qty}개</b><small>기준 ${o.reference}G</small></div>
+  const mine = S.my_orders.filter((o) => o.good === g).map((o) => `<li class="row">${icon(o.good)}<div class="name"><b>${esc(o.label)}${genTxt(o.good, o.gen)} ${o.qty}개</b><small>기준 ${o.reference}G</small></div>
     <div class="price">${o.price}G</div>
     <div class="controls">${stepper('rp-' + o.oid, { max: 999, value: o.price, label: '새 가격', unit: 'G' })}<button class="btn ghost" data-act="reprice" data-oid="${o.oid}">가격 변경</button>
     <button class="btn ghost" data-act="cancel" data-oid="${o.oid}">거두기</button></div></li>`).join('');
-  const tab = selling() ? marketTab : 'buy';
-  const body = tab === 'buy'
-    ? `<p class="win-note">${trading() ? '같은 물건은 싼 것부터 보여요. 초록은 기준보다 쌈, 빨강은 비쌈.' : '지금은 가격만 볼 수 있어요. 물건은 거래 단계에서 살 수 있어요.'}</p>${buy || '<p>시장에 나온 물건이 없어요.</p>'}`
-    : `<p class="win-note">판매 중인 물건은 정산에 쓸 수 없어요. 안 팔린 물건은 거래 단계가 끝나면 창고로 돌아와요.</p>
-       ${requestBoard()}<h3>창고에서 내놓기</h3><ul class="rows">${sell || '<li class="row">창고에 내놓을 물건이 없어요.</li>'}</ul>
-       <h3>내 판매 목록</h3><ul class="rows">${mine || '<li class="row">시장에 내놓은 물건이 없어요.</li>'}</ul>`;
-  return [`시장 · ${S.phase_label}`, `${selling() ? `<div class="subtabs"><button data-act="mtab" data-tab="buy" aria-pressed="${tab === 'buy'}">사기</button><button data-act="mtab" data-tab="sell" aria-pressed="${tab === 'sell'}">팔기 (${S.my_orders.length})</button></div>` : '<p class="win-note">시장은 판매 등록·거래 단계에 열려요.</p>'}${body}`];
+  const st = stockOf(g), need = shortages().filter((r) => r.good === g).reduce((a, r) => a + r.short, 0);
+  const head = `<header class="mk-head"><span class="mk-pic big">${goodIcon(g)}</span><div><h3>${esc(label(g))}</h3>
+    <p>기준 ${S.quotes[g][1]}G${GEN_GOODS.includes(g) ? ' (1세대)' : ''} · 내 창고 ${st.free}개${st.listed ? ` · 판매 중 ${st.listed}개` : ''}${need ? ` · <b class="dear">정산 때 ${need}개 모자라요</b>` : ''}</p></div></header>`;
+  const buyCol = `<section class="mk-col buy"><h4>${uiIcon('market')} 사기 <small>${trading() ? '싼 것부터 · 초록은 기준보다 쌈, 빨강은 비쌈' : '가격만 보여요. 거래 단계에서 살 수 있어요'}</small></h4>
+    <ul class="rows">${buy || `<li class="row empty">지금 시장에 ${esc(label(g))}이(가) 없어요.${trading() ? ' 협상 테이블에서 직접 사 볼 수 있어요.' : ''}</li>`}</ul></section>`;
+  const sellCol = `<section class="mk-col sell"><h4>${uiIcon('listing')} 팔기 <small>판매 중인 물건은 정산에 못 써요. 안 팔리면 거래가 끝날 때 돌아와요</small></h4>
+    ${selling() ? requestBoard(g) : ''}<ul class="rows">${selling() ? (sell || `<li class="row empty">창고에 내놓을 ${esc(label(g))}이(가) 없어요.</li>`) : '<li class="row empty">팔기는 판매 등록·거래 단계에 할 수 있어요.</li>'}</ul>
+    ${mine ? `<h5>내 판매 목록</h5><ul class="rows">${mine}</ul>` : ''}</section>`;
+  return [`시장 · ${S.phase_label}`, `<div class="mk">${marketShelf(g, offers)}<div class="mk-main">${head}<div class="mk-cols">${buyCol}${sellCol}</div></div></div>`];
 }
 
 // [−] 값 [+] : 숫자 칸을 직접 치지 않고 눌러서 정한다(칸에 직접 쳐도 된다)
@@ -459,11 +481,22 @@ function bankHtml() {
 
 // ---------------------------------------------------------------- 지구촌: 오염 게이지·구호·기여 점수 (RULES_v1 12절)
 const STAGE = [['깨끗', 'ok'], ['주의', 'warn'], ['위기', 'bad']];
-function gaugeChip() {
-  const P = S.pollution; if (!P) return '';
-  const [t, cls] = STAGE[P.stage];
-  return `<button class="gauge-chip ${cls}" data-act="win" data-win="globe" title="지구 오염 ${P.level}/100 · ${t}" aria-label="지구 오염 게이지 ${P.level}, ${t}">
-    <small>지구 오염 ${Math.round(P.level)} · ${t}</small><span class="gauge-bar"><i style="width:${Math.min(100, P.level)}%"></i></span></button>`;
+// 지구 오염: 오른쪽 위 지구. 오염이 오를수록 바다·땅이 어두워지고 매연이 낀다(40 주의, 70 위기)
+function drawGlobe() {
+  const el = $('#hud-globe'); if (!el) return;
+  const P = S.pollution;
+  if (!P) { render(el, '', drafts); el.hidden = true; return; }
+  el.hidden = false;
+  const lv = Math.max(0, Math.min(100, P.level)), k = lv / 100;
+  const mix = (a, b) => '#' + a.map((x, i) => Math.round(x + (b[i] - x) * k).toString(16).padStart(2, '0')).join('');
+  const sea = mix([58, 150, 220], [38, 36, 40]), land = mix([96, 190, 92], [52, 48, 40]), [t, cls] = STAGE[P.stage];
+  const smoke = lv >= 20 ? `<g class="smog" opacity="${Math.min(.9, (lv - 15) / 80).toFixed(2)}"><circle cx="20" cy="22" r="9"/><circle cx="30" cy="18" r="8"/><circle cx="42" cy="22" r="9"/><circle cx="24" cy="44" r="8"/><circle cx="38" cy="46" r="9"/></g>` : '';
+  render(el, `<button class="globe-btn ${cls}" data-act="win" data-win="globe" title="지구 오염 ${Math.round(lv)}/100 · ${t}" aria-label="지구 오염 ${Math.round(lv)}, ${t}. 지구촌 창 열기">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="gl-c"><circle cx="32" cy="32" r="27"/></clipPath><radialGradient id="gl-s" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient></defs>
+      <circle cx="32" cy="32" r="27" fill="${sea}"/>
+      <g clip-path="url(#gl-c)" fill="${land}"><path d="M12 18c6-6 14-6 18-2 3 3 0 7 4 9 3 2 1 7-3 8-5 1-6 6-10 6-5 0-4-6-8-8-4-2-6-9-1-13Z"/><path d="M38 12c5-2 12 1 15 6 2 4-2 6 1 10 2 4-1 8-5 7-3-1-4-5-8-5-4 0-6-4-5-8 0-4-1-8 2-10Z"/><path d="M34 42c4-2 9 0 11 4 2 5-3 9-8 9-4 0-7-3-6-7 0-2 1-5 3-6Z"/></g>
+      <g clip-path="url(#gl-c)">${smoke}</g><circle cx="32" cy="32" r="27" fill="url(#gl-s)"/></svg>
+    <span class="globe-num">${Math.round(lv)}</span><small>${t}</small></button>`, drafts);
 }
 function globeWindow() {
   const P = S.pollution, A = S.aid;
@@ -732,11 +765,19 @@ function resultWindow() {
 }
 
 const WINDOWS = { intro: introWindow, globe: globeWindow, deals: dealsWindow, market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, log: logWindow, nation: nationWindow, result: resultWindow };
+// 시장 창은 위쪽 재고 줄(높이가 바뀜) 바로 아래부터 화면 끝까지 채운다(넓은 화면)
+function fitMarket() {
+  const el = $('#window'), top = $('#hud-top');
+  if (!el) return;
+  el.style.top = win === 'market' && top && innerWidth > 700 ? `${Math.round(top.getBoundingClientRect().bottom - el.offsetParent?.getBoundingClientRect().top + 8)}px` : '';
+}
+addEventListener('resize', fitMarket);
 function drawWindow() {
   const el = $('#window');
   if (!win || !S || !WINDOWS[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); return; }
   const [title, body] = WINDOWS[win]();
   el.hidden = false; el.className = `hud-window win-${win}`;
+  fitMarket();
   const emblem = win === 'nation' ? countryFlag(nationKey) : win === 'intro' ? countryFlag(S.country) : uiIcon(win);
   render(el, `<header class="win-head"><span class="win-emblem">${emblem}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">${uiIcon('cross')}</button></header>
     <div class="win-body">${lastMsg ? `<p class="win-note" role="status">${esc(lastMsg)}</p>` : ''}${body}</div>`, drafts);
@@ -790,6 +831,7 @@ function onPhase() {
   lastMsg = '';
   negoReply = null;
   // The market opens by itself on its turn; other phases open their own window.
+  marketGood = null; // 단계가 바뀌면 물건을 다시 고른다(판매 등록: 대표 물건, 거래: 모자란 물건)
   if (S.phase === 'listing') { marketTab = 'sell'; win = 'market'; }
   else if (S.phase === 'trading') { marketTab = 'buy'; win = 'market'; }
   else if (S.phase === 'invest') win = 'invest';
@@ -808,6 +850,7 @@ function draw() {
   updateMap();
   drawIntroScreen();
   drawTop();
+  drawGlobe();
   drawMenu();
   drawTurn();
   drawWindow();
@@ -845,7 +888,7 @@ function setDraft(k, v) {
 // 조언 버튼: 알맞은 창을 연다(게임 행동은 학생이 직접 한다)
 function advisorAction(a) {
   if (a.startsWith('market:')) { // 'market:sell:물건-세대:수량' → 팔기 탭에 수량을 채워 연다
-    const [, tab, gk, qty] = a.split(':'); marketTab = tab; openWin('market'); if (gk && qty) setDraft('lq-' + gk, qty); return; }
+    const [, tab, gk, qty] = a.split(':'); marketTab = tab; if (gk) marketGood = gk.split('-')[0]; openWin('market'); if (gk && qty) setDraft('lq-' + gk, qty); return; }
   if (a.startsWith('trade:')) { // 'trade:나라:물건:수량:값' → 사기 제안서를 채워서 연다
     const [, to, good, qty, cash] = a.split(':');
     for (const [k, v] of Object.entries({ 'of-kind': 'buy', 'of-get-good': good, 'of-get-qty': qty, 'of-cash': cash, 'of-to': to })) if (v) setDraft(k, v); // 값(가격)은 비워 두면 학생이 정한다
@@ -871,6 +914,7 @@ async function act(el) {
   if (a === 'close') { win = null; return draw(); }
   if (a === 'intro-start') { if (mapReady() || hurry()) startGame(); return; }
   if (a === 'mtab') { marketTab = el.dataset.tab; return drawWindow(); }
+  if (a === 'mgood') { marketGood = el.dataset.good; return drawWindow(); }
   if (a === 'propose') { openTrade(el.dataset.to); return; }
   if (a === 'request') { // 의뢰 → 협상 테이블에 그 나라·팔기·물건을 놓는다(수량·값은 학생이 정한다)
     drafts['of-to'] = el.dataset.to; drafts['of-kind'] = 'sell'; drafts['of-give-good'] = el.dataset.good; negoReply = null;
@@ -889,7 +933,7 @@ async function act(el) {
     const d = el.dataset.do;
     if (d.startsWith('respond:')) { const [, id, acc] = d.split(':'); return result(await me.respond(num(id), acc === '1')); }
     if (d.startsWith('fta:')) { const [, id, acc] = d.split(':'); return result(await me.ftaRespond(num(id), acc === '1')); }
-    if (d === 'market') { marketTab = 'buy'; }
+    if (d === 'market') { marketTab = 'buy'; marketGood = null; }
     return openWin(d);
   }
   let r;
