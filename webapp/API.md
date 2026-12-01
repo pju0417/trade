@@ -75,7 +75,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `names`, `goods` | 나라·물건 한국어 이름 |
 | `profiles` | 지도용 나라 정보 `{나라: {main, expand, focus, levels:{산업:레벨}, student, evaluated}}`(9개국 모두). `evaluated`=false는 AI 전용 추가 3개국 |
 | `world_trades` | 이번 라운드의 모든 거래(지도 무역로용). 형식은 `transactions_this_round`와 같음. 교사 상태에도 있음 |
-| `room` | 진행 정보 `{code, mode, paused, ready:[나라], need:[나라], countdown_ms, deadline_ms, phase_seconds, advisor}`. `advisor` = 선장 도움 수준(`many`·`normal`·`alerts`·`off`, 교사가 정함). 남은 시간은 상태를 받은 순간 기준(받은 뒤 흐른 시간을 빼서 표시; `paused`면 멈춤) |
+| `room` | 진행 정보 `{code, mode, paused, ready:[나라], need:[나라], countdown_ms, deadline_ms, phase_seconds, advisor, unlock, tutorial}`. `advisor` = 선장 도움 수준(`many`·`normal`·`alerts`·`off`, 교사가 정함). `unlock` = 학생 화면 기능 열기(`step` 라운드마다 하나씩, `all` 처음부터, `js/unlock.js`, 화면만 바뀜). `tutorial` = 연습 항해(`play.html?tutorial=1`, 3라운드 미션, `js/tutorial-ui.js`). 남은 시간은 상태를 받은 순간 기준(받은 뒤 흐른 시간을 빼서 표시; `paused`면 멈춤) |
 | `contracts`, `contract_limit` | 납품 계약 `[{id, round, buyer, buyer_label, good, label, gen, qty, price, bonus, deadline, delivered, paid, status: offer·active·done·failed·expired}]` (RULES_v1 11절) |
 | `ftas`, `fta_limit`, `fta_ai_trust`, `fta_offers` | 협정 상대 나라 목록, 한도, AI가 받아 주는 신뢰도, 학생끼리 제안 `[{id, from, to, status}]` |
 | `tariff` | `{rate, export_rate, paid_round, collected_round, paid_total, collected_total}` 관세(%·G) |

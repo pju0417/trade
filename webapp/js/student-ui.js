@@ -13,6 +13,9 @@ import { goodIcon, uiIcon } from './good-icons.js';
 import { countryColor, countryFlag } from './country-flags.js';
 import { createAdvisor } from './advisor-ui.js';
 import { badgeIcon, createFun } from './fun-ui.js';
+import { FEATURES, unlocked } from './unlock.js';
+import { createTutorial } from './tutorial-ui.js';
+import { loreHtml } from './nation-lore.js';
 
 applyMapBackground($('#entry-map'));
 
@@ -31,6 +34,8 @@ let marketGood = null;      // 시장에서 고른 물건(물건 진열대에서
 let nationKey = null;
 let phaseKey = null;
 let advisor = null;
+let tutorial = null;      // 연습 항해 미션(tutorial-ui.js, S.room.tutorial일 때만)
+const visited = new Set(); // 이번 라운드에 열어 본 창(새로 열린 기능의 '새' 표시를 지운다)
 let fun = null;           // 거래 연출·라운드 카드·배지·시상식·소리(fun-ui.js)       // 마루 선장(조언 캐릭터)
 const toasts = [];         // {id, kind, icon, title, text, actions, until, sig}
 const dismissed = new Set();
@@ -92,6 +97,7 @@ async function join() {
     session.set(pinKey(parsed.code, country), pin);
     advisor = createAdvisor({ root: $('#advisor'), storageKey: `trade-advisor-tour:${parsed.code}:${country}`, onAction: advisorAction });
     fun = createFun({ root: $('#fun'), storageKey: `trade-fun:${parsed.code}:${country}`, toast: pushToast, onAction: advisorAction });
+    tutorial = createTutorial({ root: $('#hud-mission'), end: $('#tut-end'), storageKey: `trade-tutorial:${parsed.code}:${country}`, onAction: advisorAction });
     history.replaceState(null, '', `?room=${parsed.code}&country=${country}${LOCAL_FLAG ? '&local=1' : ''}`);
     draw();
   } catch (err) {
@@ -181,7 +187,7 @@ function drawTop() {
   const phase = S.phase === 'finished' ? '게임 끝' : `${S.round}라운드 · ${S.phase_label}`;
   render($('#hud-top'), `
     <div class="hud-stock"><div class="res money" title="돈">${uiIcon('coin', 'coin')}<b>${S.cash}<small class="unit">G</small></b></div>${res}</div>
-    <div class="res turn"><strong>${esc(S.label)} · ${esc(phase)}</strong><span id="clock">${S.room?.paused ? '잠시 멈춤' : ''}</span></div>
+    <button class="res turn" data-act="win" data-win="calendar" title="정산 달력 보기" aria-label="${esc(S.label)} ${esc(phase)}, 정산 달력 보기"><strong>${esc(S.label)} · ${esc(phase)}</strong><span id="clock">${S.room?.paused ? '잠시 멈춤' : ''}</span></button>
     ${settleChip()}
     ${S.event ? `<div class="res event-chip" title="${esc(S.event.text)}">${goodIcon(S.event.good)}<span><small>이번 라운드 사건</small><b>${esc(S.event.title)}</b></span></div>` : ''}`, drafts);
   updateClock();
@@ -215,21 +221,23 @@ function updateClock() {
 setInterval(updateClock, 1000);
 
 // ---------------------------------------------------------------- menu
+// 새로 열린 기능: 이번 라운드에 열렸고 아직 그 창을 안 열어 봤으면 메뉴에 '새' 표시
+const fresh = (k) => FEATURES.some((f) => f.win === k && f.round === S.round && unlocked(S, f.key)) && !visited.has(k);
 function drawMenu() {
   const inc = S.offers.filter(incoming).length;
   const items = [
     ['market', 'market', '시장', selling(), 0],
-    ['trade', 'trade', '거래', trading(), inc],
-    ['deals', 'news', '계약', dealsHot(), dealsBadge()],
-    ...(S.pollution ? [['globe', 'compass', '지구촌', (S.aid?.orgs || []).some((o) => o.urgent), 0]] : []),
-    ['invest', 'invest', '경영', S.phase === 'invest', 0],
+    ...(unlocked(S, 'trade') ? [['trade', 'trade', '협상', trading(), inc]] : []),
+    ...(unlocked(S, 'deals') ? [['deals', 'news', '계약', dealsHot(), dealsBadge()]] : []),
+    ...(S.pollution && unlocked(S, 'globe') ? [['globe', 'compass', '지구촌', (S.aid?.orgs || []).some((o) => o.urgent), 0]] : []),
+    ...(unlocked(S, 'invest') ? [['invest', 'invest', '경영', S.phase === 'invest', 0]] : []),
     ['goals', 'goals', '목표', false, shortages().length],
     ['log', 'log', '기록', false, 0],
   ];
   if (S.phase === 'finished') items.unshift(['result', 'result', '결과', true, 0]);
   const snd = fun ? fun.soundOn() : true;
-  render($('#hud-menu'), items.map(([k, ico, t, hot, badge]) => `<button data-act="win" data-win="${k}" aria-pressed="${win === k}" class="${hot ? 'hot' : ''}">
-    <span class="ico">${uiIcon(ico)}</span>${t}${badge ? `<span class="badge">${badge}</span>` : ''}</button>`).join('')
+  render($('#hud-menu'), items.map(([k, ico, t, hot, badge]) => `<button data-act="win" data-win="${k}" aria-pressed="${win === k}" class="${hot ? 'hot' : ''} ${fresh(k) ? 'fresh' : ''}">
+    <span class="ico">${uiIcon(ico)}</span>${t}${badge ? `<span class="badge">${badge}</span>` : fresh(k) ? '<span class="badge new">새</span>' : ''}</button>`).join('')
     + `<button data-act="sound" class="menu-sound" aria-pressed="${snd}" aria-label="소리 ${snd ? '끄기' : '켜기'}"><span class="ico">${uiIcon(snd ? 'sound' : 'mute')}</span>소리</button>`, drafts);
 }
 
@@ -316,7 +324,7 @@ function requestBoard(good = null) {
 }
 
 // ---------------------------------------------------------------- windows
-function openWin(k) { win = k; drawWindow(); drawMenu(); }
+function openWin(k) { win = k; visited.add(k); drawWindow(); drawMenu(); tutorial?.update(S, win); }
 function openNation(key) { nationKey = key; openWin('nation'); }
 function openTrade(to) { if (to) drafts['of-to'] = to; openWin('trade'); }
 
@@ -468,9 +476,9 @@ function dashboardHtml() {
     ${tile('invest', uiIcon('coin', 'coin'), '나라 금고', `${S.cash}G`, L ? `대출 ${L.due}G · ${L.due_round}R에 갚기` : '빚 없음', L && S.cash < L.due ? 'warn' : '')}
     ${tile('goals', uiIcon('happy'), '국민 만족도', hap === undefined ? '-' : Math.round(hap), hap === undefined ? '첫 정산 전' : prev !== undefined && hap !== prev ? `지난 라운드보다 ${hap > prev ? '+' : ''}${Math.round(hap - prev)}` : '그대로', hap !== undefined && hap < 70 ? 'warn' : '')}
     ${tile('invest', icon(S.main), '산업', `Lv.${lv}`, `대표 ${esc(label(S.main))} · 산업 레벨 합 ${ups}`, S.progress.main_levelled ? 'ok' : '')}
-    ${tile('deals', uiIcon('mail'), '외교', `협정 ${(S.ftas || []).length}/${S.fta_limit || 2}`, `평균 신뢰도 ${avgT}`)}
-    ${P ? tile('globe', uiIcon('compass'), '지구 오염', Math.round(P.level), `${['깨끗', '주의', '위기'][P.stage]} · 우리 배출 ${P.mine_last ?? 0}`, P.stage === 2 ? 'warn' : '') : ''}
-    ${A ? tile('globe', uiIcon('badge'), '지구촌 기여', `${A.points}/${A.max_points}점`, `기여 ${A.contrib}/${A.goal}`, A.points >= A.max_points ? 'ok' : '') : ''}
+    ${unlocked(S, 'deals') ? tile('deals', uiIcon('mail'), '외교', `협정 ${(S.ftas || []).length}/${S.fta_limit || 2}`, `평균 신뢰도 ${avgT}`) : ''}
+    ${P && unlocked(S, 'globe') ? tile('globe', uiIcon('compass'), '지구 오염', Math.round(P.level), `${['깨끗', '주의', '위기'][P.stage]} · 우리 배출 ${P.mine_last ?? 0}`, P.stage === 2 ? 'warn' : '') : ''}
+    ${A && unlocked(S, 'globe') ? tile('globe', uiIcon('badge'), '지구촌 기여', `${A.points}/${A.max_points}점`, `기여 ${A.contrib}/${A.goal}`, A.points >= A.max_points ? 'ok' : '') : ''}
   </div>`;
 }
 function policyEffect(kind) {
@@ -509,7 +517,7 @@ function facilitiesHtml() {
 }
 // 은행: 50·100G를 빌리고 3라운드 뒤 20%를 더해 갚는다(못 갚으면 남은 돈에 10%가 붙어 다음 라운드로)
 function bankHtml() {
-  const L = S.loan; if (!L) return '';
+  const L = S.loan; if (!L || !unlocked(S, 'bank')) return '';
   const a = L.active;
   const body = a ? `<p class="loan-now">${uiIcon('coin', 'coin')} <b>${a.amount}G</b>를 빌렸어요. <b>${a.due_round}라운드(${whenText(a.due_round)})</b> 거래가 끝날 때 <b>${a.due}G</b>를 갚아요
       ${S.cash >= a.due ? '<em class="ok">지금 돈으로 갚을 수 있어요</em>' : `<em class="short">지금 ${S.cash}G · ${a.due - S.cash}G 더 모아야 해요</em>`}</p>`
@@ -527,7 +535,7 @@ const STAGE = [['깨끗', 'ok'], ['주의', 'warn'], ['위기', 'bad']];
 function drawGlobe() {
   const el = $('#hud-globe'); if (!el) return;
   const P = S.pollution;
-  if (!P) { render(el, '', drafts); el.hidden = true; return; }
+  if (!P || !unlocked(S, 'globe')) { render(el, '', drafts); el.hidden = true; return; }
   el.hidden = false;
   const lv = Math.max(0, Math.min(100, P.level)), k = lv / 100;
   const mix = (a, b) => '#' + a.map((x, i) => Math.round(x + (b[i] - x) * k).toString(16).padStart(2, '0')).join('');
@@ -656,8 +664,8 @@ function deadlineText(x) {
   if (x.contract) return `${x.round}라운드(${whenText(x.round)}) 거래 끝까지 ${x.contract}에 ${label(x.good)} ${x.need}개 더 납품 (지금 창고 ${x.have}개)`;
   if (x.loan) return `${x.round}라운드(${whenText(x.round)}) 거래가 끝날 때 대출 ${x.need}G 갚기 (지금 ${x.have}G)`;
   return x.food ? `${x.round}라운드(${whenText(x.round)})부터 밀·바나나가 ${x.need}개씩 필요해요`
-    : x.keep ? `${x.round}라운드(${whenText(x.round)}) 정산 때 ${label(x.good)} ${x.need}개를 가지고 있어야 해요 (쓰고 없어지지 않음, 지금 창고 ${x.have}개)`
-      : `${x.round}라운드(${whenText(x.round)}) 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요 (지금 창고 ${x.have}개)`;
+    : x.keep ? `${x.round}라운드(${whenText(x.round)}) 정산 때 ${label(x.good)} ${x.need}개를 가지고 있어야 해요 (쓰지 않고 가지고만 있으면 돼요)`
+      : `${x.round}라운드(${whenText(x.round)}) 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요`;
 }
 // 앞으로 사야 할 물건(우리가 만들지 않는 것만): 정산 달력을 따라 창고를 써 보며 처음 모자라는 라운드와 대략 값
 // 값 = 시장의 가장 싼 다른 나라 물건. 시장에 없으면 지금 시세로 어림한다. 기계·전자제품은 만드는 나라가 다음 라운드에
@@ -687,25 +695,31 @@ function upcomingBuys(rounds = 3) {
   return out.sort((a, b) => a.round - b.round);
 }
 function buysText(list) { return list.map((x) => `${x.round}라운드(${whenText(x.round)}) ${label(x.good)} ${x.qty}개 ${costText(x.good, x.qty)}`).join(', '); }
+// 정산 달력(9라운드 표)은 화면에 늘 펼쳐 두지 않고, 위쪽 라운드 표시나 정산 준비 칩을 누를 때만 연다(사용자 2026-12-02).
+// 정산 내역은 바로 다음 정산(가장 가까운 라운드) 하나만 보여 준다.
+function nextDeadlines() {
+  const d = deadlines(); if (!d.length) return d;
+  return d.filter((x) => x.round === d[0].round);
+}
 function deadlineList() {
-  const d = deadlines();
+  const d = nextDeadlines();
   return d.length ? `<ul class="deadlines">${d.map((x) => `<li class="${x.food ? '' : x.have >= x.need ? 'ok' : 'short'}">${x.food ? icon('wheat') + icon('banana') : x.loan ? uiIcon('coin', 'coin') : icon(x.good)}<span class="dl-text">${esc(deadlineText(x))}</span>${x.food ? '' : `<em>${x.have >= x.need ? '준비됨' : `${x.need - x.have}${x.loan ? 'G' : '개'} 더`}</em>`}</li>`).join('')}</ul>` : '';
 }
 function calendarHtml() {
-  const plan = S.settlement_plan || []; if (!plan.length) return '';
-  const cur = S.phase === 'finished' ? 10 : S.round;
-  const cls = (r) => (r === cur ? 'now' : r < cur ? 'past' : '');
-  const head = plan.map((p) => `<th class="${cls(p.round)}">${p.round}R</th>`).join('');
-  const rows = CAL_GOODS.map((g) => `<tr><th>${icon(g)}<span>${esc(label(g))}</span></th>${plan.map((p) => { const n = needIn(p.round, g); return `<td class="${cls(p.round)}${n && (g === 'fuel' || g === 'ore') ? ' op' : ''}">${n || ''}</td>`; }).join('')}<td class="have">${stockOf(g).free}</td></tr>`).join('');
-  return `<div class="cal-wrap"><table class="settle-cal"><thead><tr><th>라운드</th>${head}<th class="have">창고</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="win-note">숫자는 그 라운드가 끝날 때 정산에 필요한 개수예요. 밀·바나나·연료·광물은 쓰면 없어지고, 전자제품은 가지고만 있으면 돼요. 판매 중인 물건은 정산에 쓸 수 없어요.</p>`;
+  // 앞으로 3라운드만(사용자 2026-12-02: 9라운드 표·창고 열은 너무 복잡). 필요 없는 물건 줄은 뺀다
+  const from = planFrom();
+  const plan = (S.settlement_plan || []).filter((p) => p.round >= from && p.round < from + 3); if (!plan.length) return '';
+  const head = plan.map((p) => `<th class="${p.round === S.round ? 'now' : ''}">${p.round === S.round ? '이번' : `${p.round}R`}<small>${p.round === S.round ? `${p.round}R` : whenText(p.round)}</small></th>`).join('');
+  const rows = CAL_GOODS.filter((g) => plan.some((p) => needIn(p.round, g))).map((g) => `<tr><th>${icon(g)}<span>${esc(label(g))}</span></th>${plan.map((p) => { const n = needIn(p.round, g); return `<td class="${p.round === S.round ? 'now' : ''}${n && (g === 'fuel' || g === 'ore') ? ' op' : ''}">${n ? `${n}개` : '-'}</td>`; }).join('')}</tr>`).join('');
+  return `<div class="cal-wrap"><table class="settle-cal"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="win-note">라운드가 끝날 때 창고에서 쓰는 개수예요. 전자제품은 쓰지 않고 가지고만 있으면 돼요.</p>`;
 }
 // HUD: 다음 정산 준비(연료·광물 마감)
 function settleChip() {
-  const d = deadlines().filter((x) => !x.food && !x.contract && !x.loan && !(x.keep && x.have >= x.need)).slice(0, 3); // 전자제품은 모자랄 때만
+  const d = nextDeadlines().filter((x) => !x.food && !x.contract && !x.loan && !(x.keep && x.have >= x.need)).slice(0, 3); // 전자제품은 모자랄 때만
   if (!d.length) return '';
   const tip = d.map(deadlineText).join(' / ');
-  return `<button class="res settle-chip" data-act="win" data-win="goals" title="${esc(tip)}" aria-label="정산 준비: ${esc(tip)}"><small>정산 준비</small>
+  return `<button class="res settle-chip" data-act="win" data-win="calendar" title="${esc(tip)} · 누르면 정산 달력" aria-label="정산 준비: ${esc(tip)}. 정산 달력 보기"><small>정산 준비</small>
     ${d.map((x) => `<span class="sc-line ${x.have >= x.need ? 'ok' : 'short'}">${icon(x.good)}<b>${x.round}R까지 ${x.need}개</b><i>${x.have >= x.need ? '준비됨' : `지금 ${x.have}개`}</i></span>`).join('')}</button>`;
 }
 const introKey = () => `trade-intro:${S.room?.code || 'solo'}:${S.country}`;
@@ -716,6 +730,7 @@ function introBody() {
   const made = Object.entries(S.levels).filter(([, lv]) => lv > 0).map(([g]) => g);
   const buy = CAL_GOODS.filter((g) => !made.includes(g));
   const target = S.progress?.export_target;
+  // 처음 소개는 정산 대신 나라 이야기(역사·인구·기후, js/nation-lore.js). 정산은 위쪽 라운드 표시를 누르면 본다
   return `
     <p class="intro-lead">${esc(GOOD_STORY[S.main] || '')} 이제 여러분이 ${esc(S.label)}를 이끌어요.</p>
     <div class="intro-grid">
@@ -726,7 +741,7 @@ function introBody() {
         <p>정산에 필요한데 우리가 만들지 않는 물건이에요.</p></div>
       ${target ? `<div class="intro-box"><small>수출 목표</small><b>${target}G</b><p>다른 나라가 실제로 쓴 우리 물건의 값을 모아요.</p></div>` : ''}
     </div>
-    <h3>정산 달력</h3>${deadlineList()}${calendarHtml()}`;
+    ${loreHtml(S.country, esc)}`;
 }
 // 처음 들어올 때: 지도를 불러오는 동안 전체 화면으로 우리 나라 소개. 지도가 준비되면 '게임 시작하기'가 켜진다
 let introOpen = false;
@@ -776,8 +791,15 @@ function goalsWindow() {
     <div class="stat"><span>급히 산 자원 비용</span><b>${p.emergency_paid}G</b></div>
     <h3>배지</h3>${fun ? fun.badgesHtml() : ''}
     <h3>이번 라운드 정산</h3><table><thead><tr><th>물건</th><th>쓰임</th><th>필요</th><th>창고</th><th>상태</th></tr></thead><tbody>${st}</tbody></table>
-    <h3>다가오는 정산</h3>${deadlineList()}${calendarHtml()}
-    <p><button class="btn ghost" data-act="win" data-win="intro">우리 나라 소개 다시 보기</button></p>`];
+    <h3>다음 정산</h3>${deadlineList()}
+    <p><button class="btn ghost" data-act="win" data-win="calendar">정산 달력 보기</button> <button class="btn ghost" data-act="win" data-win="intro">우리 나라 소개 다시 보기</button></p>`];
+}
+// 정산 달력 창: 위쪽 라운드 표시·정산 준비 칩을 누르면 열린다
+function calendarWindow() {
+  const d = nextDeadlines();
+  return ['정산 달력', `
+    <h3>바로 다음 정산${d.length ? ` · ${d[0].round}라운드(${whenText(d[0].round)})` : ''}</h3>${deadlineList() || '<p class="win-note">남은 정산이 없어요.</p>'}
+    <h3>앞으로 3라운드</h3>${calendarHtml()}`];
 }
 
 function logWindow() {
@@ -793,6 +815,7 @@ function nationWindow() {
   const canTrade = trading() && S.countries.includes(key);
   return [gname(key), `<p>${p.student ? '학생이 운영해요' : 'AI가 운영해요'}${p.evaluated === false ? ' · AI 전용 나라' : ''}</p>
     ${GOOD_STORY[p.main] ? `<p class="intro-lead">${esc(GOOD_STORY[p.main])}</p>` : ''}
+    ${loreHtml(key, esc)}
     <p>대표 산업 <b>${esc(label(p.main) || '-')}</b> · 주력 <b>${esc(label(p.focus) || '-')}</b></p><p>${levels}</p>
     <h3>시장에 내놓은 물건</h3><ul class="rows">${listings.map((o) => `<li class="row">${icon(o.good)}<div class="name"><b>${esc(o.label)}${genTxt(o.good, o.gen)}</b><small>${o.qty}개</small></div>
       <div class="price">${o.price}G<small>기준 ${o.reference}G</small></div>${trading() ? buyCtl(o) : ''}</li>`).join('') || '<li class="row">지금 내놓은 물건이 없어요.</li>'}</ul>
@@ -806,12 +829,15 @@ function resultWindow() {
     ${Object.entries(PARTS).filter(([k]) => r.parts[k] !== undefined).map(([k, t]) => `<div class="stat"><span>${t}</span><b>${fmt(r.parts[k])}점</b></div>`).join('')}`];
 }
 
-const WINDOWS = { intro: introWindow, globe: globeWindow, deals: dealsWindow, market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, log: logWindow, nation: nationWindow, result: resultWindow };
+const WINDOWS = { intro: introWindow, globe: globeWindow, deals: dealsWindow, market: marketWindow, trade: tradeWindow, invest: investWindow, goals: goalsWindow, calendar: calendarWindow, log: logWindow, nation: nationWindow, result: resultWindow };
 // 시장 창은 위쪽 재고 줄(높이가 바뀜) 바로 아래부터 화면 끝까지 채운다(넓은 화면)
 function fitMarket() {
   const el = $('#window'), top = $('#hud-top');
   if (!el) return;
-  el.style.top = win === 'market' && top && innerWidth > 700 ? `${Math.round(top.getBoundingClientRect().bottom - el.offsetParent?.getBoundingClientRect().top + 8)}px` : '';
+  // 연습 항해 미션 패널이 시장 창과 같은 줄(넓은 화면 오른쪽 위)에 있으면 그 아래부터
+  const mis = $('#hud-mission'), mr = mis && !mis.hidden ? mis.getBoundingClientRect() : null;
+  const misBottom = mr && mr.height && mr.top < 60 && mr.left < innerWidth - 144 ? mr.bottom : 0;
+  el.style.top = win === 'market' && top && innerWidth > 700 ? `${Math.round(Math.max(top.getBoundingClientRect().bottom, misBottom) - el.offsetParent?.getBoundingClientRect().top + 8)}px` : '';
 }
 addEventListener('resize', fitMarket);
 function drawWindow() {
@@ -869,6 +895,7 @@ function onPhase() {
   const key = `${S.round}:${S.phase}`;
   if (key === phaseKey) return;
   const first = phaseKey === null;
+  if (!first && phaseKey.split(':')[0] !== String(S.round)) visited.clear();
   phaseKey = key;
   lastMsg = '';
   negoReply = null;
@@ -889,6 +916,7 @@ function draw() {
   $('#entry-map').style.display = 'none';
   $('#game').hidden = false;
   onPhase();
+  if (win) visited.add(win);
   updateMap();
   drawIntroScreen();
   drawTop();
@@ -898,6 +926,7 @@ function draw() {
   drawWindow();
   drawToasts();
   drawNeeds();
+  tutorial?.update(S, win);
   fun?.update(S);      // 라운드 카드를 먼저 그려야 선장이 카드가 닫힐 때까지 기다린다
   advisor?.update(S);
 }

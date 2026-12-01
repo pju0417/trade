@@ -19,6 +19,7 @@ const symbols = {
 };
 const ui = {
   coin: '<circle cx="12" cy="12" r="9" fill="#e9c46a" stroke="#8a6a1f"/><circle cx="12" cy="12" r="6" stroke="#8a6a1f"/><path d="M12 8v8M10 10h3.5a1.5 1.5 0 0 1 0 3H10" stroke="#8a6a1f"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2"/>',
   warn: '<path d="M12 3 2 20h20Z"/><path d="M12 10v4m0 3v.5"/>',
   mail: '<rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="m3 7 9 6 9-6"/>',
   check: '<path d="m5 12 5 5 9-10"/>',

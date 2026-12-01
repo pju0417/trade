@@ -56,6 +56,8 @@
 .res.turn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding-right: 14px; }
 .res.turn strong { font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; color: var(--hud-gold); }
 .res.turn span { font-size: .75rem; color: var(--hud-muted); }
+.game button.res.turn { border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.game button.res.turn:hover, .game button.res.turn:focus-visible { background: rgba(233, 196, 106, .12); }
 .g-wheat { color: #e3b341; } .g-banana { color: #f2d14b; } .g-fuel { color: #ef7d62; }
 .g-ore { color: #c79a6b; } .g-machine { color: #a9bccb; } .g-electronics { color: #6fb3f2; }
 
@@ -489,7 +491,18 @@
 .game .settle-cal .past { opacity: .35; }
 .game .settle-cal .now { background: rgba(233, 196, 106, .18); color: var(--hud-gold); font-weight: 700; }
 .game .settle-cal td.op { color: #ffd38a; font-family: var(--game-font); font-size: 1rem; }
-.game .settle-cal .have { color: var(--hud-gold); border-left: 1px solid rgba(217, 184, 106, .35); }
+.game .settle-cal { font-size: .95rem; }
+.game .settle-cal thead th { font-size: .85rem; line-height: 1.2; }
+.game .settle-cal thead th small { display: block; font-size: .68rem; color: var(--hud-muted); font-weight: 400; }
+.game .settle-cal td { padding: 7px 4px; }
+/* 나라 이야기(js/nation-lore.js) */
+.lore { margin-top: 12px; }
+.lore-motto { margin: 0 0 8px; font-family: var(--game-font); color: var(--hud-gold); font-size: 1.05rem; }
+.lore-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin: 0; }
+.lore-facts > div { padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(217, 184, 106, .25); }
+.lore-facts dt { font-size: .72rem; color: var(--hud-muted); }
+.lore-facts dd { margin: 2px 0 0; font-size: .88rem; line-height: 1.4; }
+.lore-history { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: .9rem; line-height: 1.5; }
 .win-intro .win-emblem:has(.country-flag) { border-radius: 0; background: none; box-shadow: none; }
 .win-intro .win-emblem .country-flag { width: 36px; height: 24px; }
 .intro-lead { font-size: 1rem; line-height: 1.5; }
@@ -673,4 +686,87 @@
   .game .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .game .p-slots { grid-template-columns: 1fr; }
   .game .p-slot { min-height: 0; }
+}
+
+/* 기능 차례로 열기(js/unlock.js) · 연습 항해(js/tutorial-ui.js) 2026-12-02 */
+.game .hud-menu button.fresh { box-shadow: 0 0 0 2px var(--hud-gold), 0 0 14px rgba(233, 196, 106, .55); }
+.game .hud-menu .badge.new { background: var(--hud-gold); color: #2a1e08; }
+.game .hud-mission { position: absolute; top: 8px; right: 66px; width: 300px; z-index: 24; } /* 넓은 화면: 재고 막대와 확대 버튼 사이 */
+.game .hud-mission[hidden] { display: none; }
+.game .tut-panel { border-radius: 12px; background: rgba(9, 24, 32, .94); box-shadow: inset 0 0 0 2px var(--hud-gold), 0 6px 16px rgba(0, 0, 0, .45); color: #f3ead2; overflow: hidden; }
+.game .tut-head { width: 100%; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; background: linear-gradient(180deg, rgba(233, 196, 106, .28), rgba(233, 196, 106, .08)); color: inherit; cursor: pointer; text-align: left; }
+.game .tut-head b { flex: 1; font-family: var(--game-font); font-weight: 400; font-size: .95rem; }
+.game .tut-head em { font-style: normal; color: var(--hud-gold); font-weight: 700; font-size: .85rem; }
+.game .tut-head .ui-icon { width: 16px; height: 16px; }
+.game .tut-list { list-style: none; margin: 0; padding: 3px 6px 5px; display: grid; gap: 2px; }
+.game .tut-list li { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; padding: 1px 4px; border-radius: 6px; }
+.game .tut-list li > div { min-width: 0; font-size: .78rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game .tut-list small { color: var(--hud-gold); font-size: .7rem; margin-right: 4px; }
+.game .tut-list b { font-weight: 600; }
+.game .tut-list li.done b { color: var(--hud-muted); text-decoration: line-through; }
+.game .tut-check { width: 16px; height: 16px; border-radius: 4px; border: 2px solid rgba(233, 196, 106, .6); display: grid; place-items: center; color: var(--hud-good); }
+.game .tut-list li.done .tut-check { background: rgba(120, 200, 120, .2); border-color: var(--hud-good); }
+.game .tut-check .ui-icon { width: 12px; height: 12px; }
+.game .tut-list .btn { padding: 1px 8px; font-size: .7rem; min-height: 0; line-height: 1.4; }
+.game .tut-foot { margin: 0; padding: 0 10px 4px; font-size: .7rem; color: var(--hud-good); }
+.game .tut-end { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(3, 12, 18, .78); }
+.game .tut-end[hidden] { display: none; }
+.game .tut-card { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 24px; border-radius: 18px; text-align: center; background: linear-gradient(180deg, #13303f, #0b1d26); box-shadow: inset 0 0 0 2px var(--hud-gold), 0 16px 40px rgba(0, 0, 0, .6); color: #f3ead2; }
+.game .tut-card h1 { margin: 4px 0 8px; font-family: var(--game-font); font-weight: 400; color: var(--hud-gold); }
+.game .tut-card small { color: var(--hud-muted); }
+.game .tut-medal .ui-icon { width: 64px; height: 64px; }
+.game .tut-learned { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.game .tut-learned li { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: rgba(120, 200, 120, .15); font-size: .85rem; }
+.game .tut-learned .ui-icon { width: 14px; height: 14px; color: var(--hud-good); }
+.game .tut-missed { list-style: none; padding: 0; margin: 4px 0 12px; font-size: .8rem; color: var(--hud-muted); }
+.game .tut-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.game .tut-go a.btn { text-decoration: none; }
+
+/* ---------------- 겹침 정리(2026-12-02): 버튼·패널이 서로 가리지 않게 화면 크기별 자리를 정한다
+   오른쪽 줄(144px) = 확대 버튼 · (좁은 화면에서) 지구 · 미션 · 준비 완료 다이얼. 시장 창은 이 줄을 비워 둔다.
+   왼쪽 줄 = 메뉴(위)와 선장(아래). 아래 가운데 = 지도 나라 막대(선장 옆부터). */
+@media (min-width: 701px) {
+  .hud-menu { top: 92px; } /* 재고 막대(아래 끝 84px)와 띄운다 */
+  .hud-window.win-market { right: 144px; }
+  .turn-note { max-width: 128px; white-space: normal; text-align: center; line-height: 1.3; }
+  .wm-natbar { left: calc(50% + 38px) !important; max-width: calc(100% - 100px) !important; } /* 선장 얼굴(왼쪽 아래) 옆부터 */
+}
+/* 키가 작은 화면: 메뉴 8개가 선장 얼굴까지 내려오지 않게 촘촘히 */
+@media (min-width: 701px) and (max-height: 860px) {
+  .hud-menu { gap: 6px; }
+  .game .hud-menu button { width: 58px; padding: 4px 0 3px; gap: 2px; font-size: .74rem; }
+  .game .hud-menu button .ico { width: 30px; height: 30px; }
+  .game .hud-menu button .ico .ui-icon { width: 18px; height: 18px; }
+}
+@media (min-width: 701px) and (max-height: 700px) {
+  .hud-menu { gap: 4px; top: 90px; }
+  .game .hud-menu button { padding: 3px 0 2px; font-size: .68rem; }
+  .game .hud-menu button .ico { width: 26px; height: 26px; }
+}
+/* 넓은 화면 + 연습 항해: 미션 패널 아래로 시장 창·지구·알림을 내린다 */
+@media (min-width: 1181px) {
+  .game:has(.hud-mission:not([hidden])) .hud-globe { top: 116px; right: 132px; } /* 지도 '이번 라운드 거래' 표(오른쪽 12px·위 172px)를 피한다 */
+  .game:has(.hud-mission:not([hidden])) .hud-toasts { top: 124px; right: 212px; }
+}
+/* 중간 너비(태블릿·작은 노트북): 재고 막대 옆에 자리가 없어 지구·미션을 오른쪽 줄로, 지도 거래 표는 숨긴다 */
+@media (min-width: 701px) and (max-width: 1180px) {
+  .wm-legend { display: none !important; }
+  .hud-globe { top: 162px; right: 4px; }
+  .hud-toasts { right: 150px; }
+  .game .hud-mission { top: 162px; right: 8px; width: 132px; }
+  .game:has(.hud-globe:not([hidden])) .hud-mission { top: 258px; }
+  .game .hud-mission .tut-head { flex-wrap: wrap; padding: 4px 8px; }
+  .game .hud-mission .tut-head b { font-size: .8rem; }
+  .game .hud-mission .tut-list li { grid-template-columns: 16px 1fr; align-items: start; padding: 3px 2px; }
+  .game .hud-mission .tut-list li > div { white-space: normal; overflow: visible; font-size: .74rem; }
+  .game .hud-mission .tut-list small { display: block; }
+  .game .hud-mission .tut-list li .btn { grid-column: 2; justify-self: start; margin-top: 2px; }
+}
+/* 휴대폰: 아래 메뉴가 나라 바로가기를 맡으니 지도 나라 막대·거래 표는 숨기고, 미션은 선장 옆 줄에 둔다 */
+@media (max-width: 700px) {
+  .wm-natbar, .wm-legend { display: none !important; }
+  .game .hud-mission { position: relative; grid-row: 2; grid-column: 1; top: auto; right: auto; left: auto; bottom: auto; width: auto; margin-left: 60px; z-index: 6; }
+  .game:has(.advisor-bubble) .hud-mission { display: none; }
+  .game:has(.hud-window.win-market:not([hidden])) .hud-mission { display: none; }
+  .game:has(.hud-window.win-market:not([hidden])) .hud-globe, .game:has(.advisor-bubble) .hud-globe { display: none; }
 }

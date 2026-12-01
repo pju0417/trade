@@ -51,7 +51,7 @@ function setup() {
   if (drafts.rooms === undefined) Object.assign(drafts, {
     rooms: '1', mode: DEFAULT_SETTINGS.mode, first: 'yes', countdown: String(DEFAULT_SETTINGS.countdownSec),
     t_listing: String(DEFAULT_SETTINGS.timer.listing), t_trading: String(DEFAULT_SETTINGS.timer.trading), t_invest: String(DEFAULT_SETTINGS.timer.invest),
-    server: (servers.find((s) => s.local && LOCAL_FLAG) || servers[0]).id, expected: '', advisor: DEFAULT_SETTINGS.advisor, events: DEFAULT_SETTINGS.events,
+    server: (servers.find((s) => s.local && LOCAL_FLAG) || servers[0]).id, expected: '', advisor: DEFAULT_SETTINGS.advisor, events: DEFAULT_SETTINGS.events, unlock: DEFAULT_SETTINGS.unlock,
   });
   const saved = savedClasses(browserStorage);
   render($('#app'), `
@@ -74,7 +74,9 @@ function setup() {
     <div class="fields"><label>진행 방식 <select data-k="mode">${Object.entries(MODE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
        <label>첫 라운드 <select data-k="first"><option value="yes">1라운드는 선생님이 넘김</option><option value="no">1라운드도 같은 방식</option></select></label>
        <label>선장 도움 <select data-k="advisor">${Object.entries(ADVISOR).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-       <label>세계 사건 카드 <select data-k="events"><option value="off">끄기</option><option value="random">켜기(2~8라운드에 하나씩)</option></select></label></div>
+       <label>세계 사건 카드 <select data-k="events"><option value="off">끄기</option><option value="random">켜기(2~8라운드에 하나씩)</option></select></label>
+       <label>학생 화면 기능 <select data-k="unlock"><option value="step">라운드마다 하나씩 열기</option><option value="all">처음부터 모두 보이기</option></select></label></div>
+    <p><small>학생 화면 기능: 하나씩 열기를 고르면 1라운드는 시장·목표만 보이고, 1라운드 투자 단계에 경영, 2라운드에 협상·계약, 3라운드에 지구촌, 3라운드 투자 단계에 은행이 열려요. 열릴 때 선장이 소개해요. 규칙과 점수는 처음부터 같아요(화면만 늦게 보여요).</small></p>
     <p><small>세계 사건 카드(사회 3단원 「지구촌 사람들」 연결): 지구촌 문제 5장(기후변화 가뭄·홍수, 자원과 에너지 고갈, 생태계 파괴, 분쟁과 난민)과 지속가능한 미래를 위한 노력 2장(국제기구의 농업 지원, 친환경 기술 개발)이 2~8라운드에 하나씩 일어나 그 라운드 생산량이 바뀌어요(점수 공식은 그대로). 카드마다 원인과 생각해 볼 질문, 교과서 쪽수가 나와요. 방마다 순서와 대상 나라가 달라요. 수업을 만든 뒤에는 바꿀 수 없어요.</small></p>
     <p><small>선장 도움: 보통은 1라운드에 예시를 들어 주고, 2~3라운드는 질문으로 힌트를 주고, 4라운드부터는 모자람·연료·광물 같은 규칙 경고만 저절로 보여 줘요(학생이 선장을 누르면 힌트). 결과가 비슷해지지 않게 하려면 보통이나 경고만을 권해요.</small></p>
     <fieldset><legend>단계 시간 (초)</legend><div class="fields">
@@ -210,7 +212,7 @@ async function act(el) {
     drafts.server = info.id;
     const settings = {
       mode: drafts.mode, firstRoundTeacher: drafts.first !== 'no', countdownSec: num(drafts.countdown),
-      timer: { listing: num(drafts.t_listing), trading: num(drafts.t_trading), invest: num(drafts.t_invest) }, advisor: drafts.advisor, events: drafts.events,
+      timer: { listing: num(drafts.t_listing), trading: num(drafts.t_trading), invest: num(drafts.t_invest) }, advisor: drafts.advisor, events: drafts.events, unlock: drafts.unlock,
     };
     lastMsg = '수업을 만드는 중…'; setup();
     try {

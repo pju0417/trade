@@ -22,7 +22,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} $
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://test.local/webapp/play.html?local=1');
   await p.waitForSelector('button[data-act=new]:not([disabled])', { timeout: 120000 });
-  await p.fill('input[data-k=seed]', '7'); await p.click('button[data-act=new]');
+  await p.fill('input[data-k=seed]', '7'); await p.selectOption('select[data-k=unlock]', 'all'); await p.click('button[data-act=new]'); // 기능을 모두 연 채로 본다(차례로 열기는 ui_tutorial.cjs)
   await p.waitForSelector('#bar-handle:not([hidden])', { timeout: 60000 }); await p.click('#bar-handle');
   const fr = p.frameLocator('iframe[data-country=Tropia]');
   await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 }); // 처음 들어올 때 전체 화면 나라 소개(지도 준비되면 켜짐)

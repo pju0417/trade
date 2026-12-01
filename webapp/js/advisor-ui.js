@@ -8,6 +8,7 @@
 //   adv.update(state)    // after every state change
 import { esc } from './dom.js';
 import { goodIcon } from './good-icons.js';
+import { openingNow, unlocked } from './unlock.js';
 
 const NAME = '마루 선장';
 const GEN_GOODS = ['machine', 'electronics'];
@@ -57,6 +58,12 @@ export function adviceFor(S, stage = 'coach') {
     return tips;
   }
   if (!S.is_student) return [{ id: 'ai', type: 'rule', mood: '', text: '지금은 선생님이 우리 나라를 AI에게 맡겼어요. 다시 맡게 되면 알려 줄게요.' }];
+  // 새로 열린 기능 소개(라운드마다 하나씩 열기, unlock.js): 열리는 단계에 한 번, 맨 앞에
+  const opening = openingNow(S);
+  if (opening.length) {
+    R(`unlock-${S.round}-${S.phase}`, 'happy', `<b>새 기능이 열렸어요!</b> ${opening.map((f) => `<br><b>${f.title}</b>: ${f.text}`).join('')}`,
+      [`${opening[0].title} 열기`, opening[0].win]);
+  }
   const short = S.settlement.rows.filter((r) => r.short > 0);
   const nextR = S.round + 1, sched = S.operating_schedule || { fuel: [], ore: [] };
   const upcoming = [['fuel', sched.fuel], ['ore', sched.ore]].filter(([g, rs]) => rs.includes(nextR) && freeOf(S, g) - needOf(S, g) < 1).map(([g]) => g);
@@ -105,7 +112,7 @@ export function adviceFor(S, stage = 'coach') {
 // 학생용 추가 규칙(계약·협정·대출, RULES_v1 11절)과 지구촌(오염 게이지·구호·기여, 12절) 조언.
 // 규칙 경고(R)는 늘 보이고, 전략 힌트(T)는 코치 단계에서만 구체적으로 말한다(그 밖에는 질문만).
 function addonAdvice(S, coach, R, T) {
-  const ks = S.contracts || [];
+  const ks = unlocked(S, 'deals') ? S.contracts || [] : [];
   const left = (k) => k.qty - k.delivered;
   // 계약 기한: 이번 라운드 거래가 끝나면 마감
   for (const k of ks.filter((x) => x.status === 'active' && x.deadline === S.round && left(x) > 0)) {
@@ -119,17 +126,17 @@ function addonAdvice(S, coach, R, T) {
     R('loan-due', 'warn', `이번 라운드 거래가 끝날 때 대출 <b>${L.due}G</b>를 갚아요. 지금 ${S.cash}G라 <b>${L.due - S.cash}G</b>가 모자라요. 모자라면 남은 돈에 ${S.loan.late}%가 더 붙어요.`, ['투자 창 열기', 'invest']);
   }
   // 학생끼리 협정 제안
-  const fta = (S.fta_offers || []).filter((o) => o.status === 'pending' && o.to === S.country);
+  const fta = (unlocked(S, 'deals') ? S.fta_offers || [] : []).filter((o) => o.status === 'pending' && o.to === S.country);
   if (fta.length) R('fta-in', '', `${esc(fta.map((o) => S.names[o.from] || o.from).join('·'))}에서 <b>무역 협정</b>을 제안했어요. 협정을 맺으면 두 나라 사이 거래에 관세가 없어져요.`, ['계약 창 열기', 'deals']);
   // 지구 오염 게이지
-  const P = S.pollution;
+  const P = unlocked(S, 'globe') ? S.pollution : null;
   if (P && P.stage > 0 && S.phase === 'listing') {
     R('pollution-' + P.stage, 'warn', P.stage === 2
       ? `지구 오염이 <b>${Math.round(P.level)}</b>으로 <b>위기</b> 단계예요. 모든 나라 식량이 줄고 만족도도 떨어져요. 세계 자연 기금 구호나 재생 에너지 발전소로 줄일 수 있어요.`
       : `지구 오염이 <b>${Math.round(P.level)}</b>으로 <b>주의</b> 단계예요. 기후변화로 식량이 줄어드는 나라가 생겨요. ${P.stages[1]}을 넘으면 모든 나라가 피해를 입어요.`, ['지구촌 창 열기', 'globe']);
   }
   // 긴급 구호 요청(사건 카드와 맞는 단체)
-  const urgent = (S.aid && S.aid.orgs || []).filter((o) => o.urgent);
+  const urgent = (unlocked(S, 'globe') && S.aid && S.aid.orgs || []).filter((o) => o.urgent);
   if (urgent.length && S.phase !== 'invest') T('aid-urgent', '', coach
     ? `이번 라운드 사건으로 <b>${esc(urgent[0].label)}</b>에 긴급 요청이 왔어요. 지금 보내면 지구촌 기여가 <b>${S.aid.urgent_bonus}배</b>로 쌓여요. 남는 식량이 있다면 보내 볼 수 있어요.`
     : `지구촌에 긴급 구호 요청이 왔어요. 도울까요, 우리 나라 투자에 쓸까요?`, ['지구촌 창 열기', 'globe']);
@@ -148,7 +155,7 @@ function addonAdvice(S, coach, R, T) {
     if (k) T('contract-send', 'happy', `계약한 ${icon(k.good)} <b>${esc(j(k.label, '을', '를'))}</b> 보낼 수 있어요. ${esc(k.buyer_label)}에 보내면 개당 <b>${k.price}G</b>를 받아요.`, ['계약 창 열기', 'deals']);
   }
   // 지구촌 기여: 투자 단계에 돈을 어디에 쓸지
-  const A = S.aid;
+  const A = unlocked(S, 'globe') ? S.aid : null;
   if (A && S.phase === 'invest' && S.progress.main_levelled && A.points < A.max_points) {
     T('contrib', '', coach
       ? `지구촌 기여 점수가 <b>${A.points}/${A.max_points}점</b>이에요. 산업 투자·시설에 쓴 돈과 구호로 보낸 돈·식량이 모두 쌓여요(만점 기여 ${A.goal}).`
@@ -162,7 +169,8 @@ function tour(S) {
   return [
     { text: `안녕! 나는 <b>${NAME}</b>이야. ${esc(j(S.label, '을', '를'))} 함께 키워 보자. 처음이니까 화면부터 같이 볼까?` },
     { target: '#hud-top', text: '왼쪽 위는 <b>창고</b>야. 돈과 물건 6가지가 몇 개 있는지 보여 줘. 빨간 숫자는 <b>정산 때 모자란</b> 물건이야.' },
-    { target: '#hud-menu', text: '왼쪽 메뉴로 <b>시장</b>·<b>거래</b>·<b>투자</b>·<b>목표</b> 창을 열 수 있어. 단계가 바뀌면 필요한 창이 저절로 열려.' },
+    { target: '#hud-menu', text: unlocked(S, 'trade') ? '왼쪽 메뉴로 창을 열 수 있어. 단계가 바뀌면 필요한 창이 저절로 열려.'
+      : '왼쪽 메뉴로 <b>시장</b>과 <b>목표</b> 창을 열 수 있어. 라운드가 지나면 <b>새 메뉴가 하나씩</b> 열리고, 그때마다 내가 알려 줄게.' },
     { target: '#hud-menu [data-win=goals]', text: `목표는 다른 나라가 우리 물건을 <b>${p.export_target}G</b>어치 써 주는 거야. 그리고 대표 산업을 한 번 키우고, 먹을 것·쓸 것을 모자라지 않게 챙기면 돼.` },
     { target: '#hud-turn', text: '한 라운드는 <b>판매 등록 → 거래 → 투자</b> 순서야. 할 일을 마치면 <b>준비 완료</b>를 눌러.' },
     { target: '#advisor .advisor-face', text: '헷갈리면 언제든 나를 눌러! 지금 무엇을 하면 좋은지 알려 줄게.' },
@@ -271,8 +279,9 @@ export function createAdvisor({ root, storageKey, onAction }) {
       const coachNow = stageFor(level, S.round) === 'coach';
       const loud = (x) => x.mood === 'warn' && !(S.phase === 'trading' && x.id.startsWith('short-'));
       const fresh = tips.filter((x) => !seen.has(x.id));
-      // 코치 단계가 아니면 저절로 여는 것은 라운드당 한 번(나머지는 얼굴의 '!')
-      const pick = coachNow ? (fresh.find(loud) || (newPhase ? fresh[0] : null)) : (autoRound !== S.round ? fresh.find(loud) : null);
+      // 새 기능 소개는 늘 한 번 연다. 코치 단계가 아니면 그 밖에 저절로 여는 것은 라운드당 한 번(나머지는 얼굴의 '!')
+      const intro = fresh.find((x) => x.id.startsWith('unlock-'));
+      const pick = intro || (coachNow ? (fresh.find(loud) || (newPhase ? fresh[0] : null)) : (autoRound !== S.round ? fresh.find(loud) : null));
       if (!steps && !muted() && !open && pick) {
         if (cardOpen()) { clearTimeout(waitCard); waitCard = setTimeout(() => api.update(S), 700); } // 라운드 카드를 닫은 뒤에
         else { open = true; idx = Math.max(0, tips.indexOf(pick)); autoRound = S.round; }

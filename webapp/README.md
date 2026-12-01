@@ -116,6 +116,8 @@ python3 -m http.server 8000
 | `node_firebase_mock.mjs` | Firebase 연결 코드(가짜 DB): 교사 화면 연결 1개로 방 2개, 요청·결과·정리, 접속 인원과 연결 끊김 시 자동 삭제, 접속 인원 읽기(REST), 교사 화면 재시작, 수업 끝내기 시 자료 삭제 | 통과 |
 | 실제 서버 수동 확인 | 1서버 + GitHub Pages(`https://pju0417.github.io/trade/webapp/`): 학생 접속·행동·진행·접속 인원·수업 끝내기 | 통과(방 1개) |
 | `ui_play.cjs OUTDIR [W H]` | 학생 게임 화면(`play.html`, 시드 7, 트로피아): 시장 창 자동 열림, [−]/[+] 조절기, 내놓기·사기 결과 알림, 거래·투자 창 자동 전환, 목표 창, 9라운드 끝 결과 창, 외부 접속 없음, 페이지 오류 0 | 통과(2026-11-27, 1280×860·390×844 각 1판) |
+| `ui_tutorial.cjs OUTDIR` | 연습 항해(`play.html?local=1&tutorial=1`)와 기능 차례로 열기: 1라운드 메뉴 시장·목표·기록, 1라운드 투자에 경영+선장 소개, 2라운드 협상·계약('새' 표시), 3라운드 지구촌·지구, 3라운드 투자에 은행, 미션 체크 7개, 4라운드 끝 화면, 페이지 오류 0 | 17항목 통과(2026-12-02, 1280×860) |
+| `ui_layout.cjs OUTDIR` | 버튼·패널 겹침: 화면 6가지(1920×1080·1366×768·1280×720·1024×768·768×1024·390×844) × 보통 게임·연습 항해 × 지도만·시장 창·선장 말풍선에서 재고 막대·메뉴·지구·다이얼·미션·알림·선장·지도 조작이 3px 넘게 겹치지 않는지(창이 지도 조작을 덮는 것, 선장 말풍선, 휴대폰 시장 창은 뺌) | 36항목 통과(2026-12-02) |
 | `ui_advisor.cjs OUTDIR [W H]` | 마루 선장 도움 수준별: 보통(안내 6단계, 1라운드 코치 예시·숫자 안 채움, 2라운드 질문 힌트, 4라운드 경고만·누르면 힌트), 많이(4라운드도 코치), 경고만(전략 없음), 끔(선장 없음) | 12항목 통과(2026-11-28, 1280×860) |
 | `ui_host.cjs OUTDIR TAG [W H]` | 교사 화면: 수업 만들기(방 2개), 접속 정보, 모든 방 다음 단계, 방 자세히(지도·표), 9라운드 끝 결과 | 통과(2026-11-27, 1366×900·390×844) |
 | `advisor_follower.py [A K]` | 선장 말대로만 하는 학생(도움 수준 많이·보통·경고만) vs 아무것도 안 함 vs 생각하는 학생, 시드 170000~170029 × 5정책(`docs/advisor_follower.md`) | 기준 C1~C3 통과(2026-11-28): 보통 수준 추종은 모두 D(49~55점), 생각하는 학생 90~95점 |
@@ -145,6 +147,8 @@ python3 browser_e2e.py /tmp/e2e     # playwright + chrome 필요(2026-11-26 화�
 # 화면·지도 확인(저장소 루트에서, 웹 서버 없이 Playwright가 파일을 직접 넘김)
 node webapp/tests/ui_play.cjs /tmp/ui
 node webapp/tests/ui_advisor.cjs /tmp/ui
+node webapp/tests/ui_tutorial.cjs /tmp/ui
+node webapp/tests/ui_layout.cjs /tmp/ui
 node webapp/tests/ui_host.cjs /tmp/ui host
 node webapp/tests/ui_fun.cjs /tmp/ui
 node webapp/tests/map_audit.cjs

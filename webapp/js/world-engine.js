@@ -1680,7 +1680,7 @@ function createWorldMap(container, THREE, opts) {
   var zoomBox = el('div', 'position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;pointer-events:auto;'); ui.appendChild(zoomBox);
   [[svgI('plus', 22), function () { zoomBy(0.45); }, '확대'], [svgI('minus', 22), function () { zoomBy(2.2); }, '축소'], [svgI('home', 22, null, 1.8), function () { flyTo(HOME[0], HOME[1], HOME[2]); }, '세계 전체 보기']].forEach(function (b) { var e = el('button', btnCss, b[0]); e.setAttribute('aria-label', b[2]); e.title = b[2]; e.addEventListener('click', b[1]); zoomBox.appendChild(e); });
 
-  var legend = el('div', 'position:absolute;right:12px;top:172px;border-radius:' + (GAME ? 10 : 12) + 'px;padding:8px 10px;font-size:11px;font-weight:600;pointer-events:none;display:none;' + TH.panel); ui.appendChild(legend);
+  var legend = el('div', 'position:absolute;right:12px;top:172px;border-radius:' + (GAME ? 10 : 12) + 'px;padding:8px 10px;font-size:11px;font-weight:600;pointer-events:none;display:none;' + TH.panel); legend.className = 'wm-legend'; ui.appendChild(legend);
   function refreshLegend() {
     var used = {}; routes.forEach(function (r) { used[r.info.good] = (used[r.info.good] || 0) + r.info.qty; });
     var keys = GOOD_KEYS.filter(function (g) { return used[g]; });
@@ -1692,7 +1692,7 @@ function createWorldMap(container, THREE, opts) {
   var natBtns = NATIONS.map(function (n) { var b = el('button', 'flex:none;border:none;border-radius:' + (GAME ? 6 : 10) + 'px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit;display:flex;align-items:center;gap:5px;' + TH.chip + 'border-bottom:4px solid ' + n.color + ';'); b.addEventListener('click', function () { flyToNation(n.key); }); natBar.appendChild(b); return b; });
   function refreshNatBar() { natBtns.forEach(function (b, i) { var n = NATIONS[i]; b.innerHTML = flagHtml(n, 13) + ' ' + esc(names[n.key] || n.ko) + (me === n.key ? (GAME ? '' : ' ★') : ''); if (GAME) b.style.outline = me === n.key ? '2px solid #e9c46a' : 'none'; }); }
   if (opts.natBar === false) natBar.style.display = 'none'; // 게임 화면이 좁을 때 아래쪽 나라 버튼 줄을 숨긴다
-  ui.appendChild(natBar);
+  natBar.className = 'wm-natbar'; ui.appendChild(natBar);
 
   var card = el('div', 'position:absolute;left:12px;bottom:78px;min-width:210px;border-radius:' + (GAME ? 10 : 14) + 'px;padding:12px 14px;pointer-events:auto;display:none;font-size:12px;' + TH.panel); ui.appendChild(card);
   var toast = el('div', 'position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#1f2933;color:#ffffff;' + (GAME ? TH.panel : '') + 'padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap;'); ui.appendChild(toast);

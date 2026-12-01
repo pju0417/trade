@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS = {
   timer: { listing: 90, trading: 150, invest: 60 }, // 라운드당 최대 5분: 2~9라운드가 타이머 끝까지 가도 40분(수업안 53분 안)
   advisor: 'normal', // 학생 화면 '마루 선장' 도움 수준: many | normal | alerts | off (advisor-ui.js)
   events: 'off',     // 세계 사건 카드(RULES_v1 §10): off | random. 수업을 만들 때 정하고 게임 중에는 바뀌지 않는다
+  unlock: 'step',    // 학생 화면 기능 열기(2026-12-02): step = 라운드마다 하나씩(js/unlock.js), all = 처음부터 모두. 화면만 바뀌고 규칙은 같다
+  tutorial: false,   // 연습 항해(play.html?tutorial=1): 3라운드 미션 뒤 끝 화면
 };
 const TEACHER_ONLY = new Set(['advance', 'set_controller']);
 const KEEP_IDS = 300;
@@ -235,7 +237,7 @@ export class RoomHost {
       ready: need.filter((n) => this.ready.has(n)), need,
       countdown_ms: left(this.countdownAt), deadline_ms: left(this.deadline),
       phase_seconds: this.cls.settings.timer[this.view ? this.view.phase : ''] || null,
-      advisor: this.cls.settings.advisor,
+      advisor: this.cls.settings.advisor, unlock: this.cls.settings.unlock, tutorial: this.cls.settings.tutorial,
     };
   }
 
@@ -456,8 +458,9 @@ function mergeSettings(s = {}) {
   for (const k of Object.keys(t)) t[k] = Math.max(0, Math.min(1800, Math.round(Number(t[k]) || 0)));
   const advisor = ['many', 'normal', 'alerts', 'off'].includes(s.advisor) ? s.advisor : d.advisor;
   const events = ['off', 'random'].includes(s.events) ? s.events : d.events;
+  const unlock = ['step', 'all'].includes(s.unlock) ? s.unlock : d.unlock;
   return {
-    mode, timer: t, advisor, events,
+    mode, timer: t, advisor, events, unlock, tutorial: !!s.tutorial,
     firstRoundTeacher: s.firstRoundTeacher === undefined ? d.firstRoundTeacher : !!s.firstRoundTeacher,
     countdownSec: Math.max(0, Math.min(30, Math.round(Number(s.countdownSec ?? d.countdownSec)))),
   };
