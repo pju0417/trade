@@ -222,7 +222,7 @@ function drawMenu() {
     ['trade', 'trade', '거래', trading(), inc],
     ['deals', 'news', '계약', dealsHot(), dealsBadge()],
     ...(S.pollution ? [['globe', 'compass', '지구촌', (S.aid?.orgs || []).some((o) => o.urgent), 0]] : []),
-    ['invest', 'invest', '투자', S.phase === 'invest', 0],
+    ['invest', 'invest', '경영', S.phase === 'invest', 0],
     ['goals', 'goals', '목표', false, shortages().length],
     ['log', 'log', '기록', false, 0],
   ];
@@ -448,15 +448,57 @@ function investWindow() {
   const plan = buys.length ? `<div class="money-plan ${S.cash >= need ? 'ok' : 'short'}"><b>${uiIcon('coin', 'coin')} 앞으로 살 물건</b>
     <ul>${buys.map((x) => `<li>${icon(x.good)} <span>${x.round}라운드(${whenText(x.round)}) 정산</span> ${esc(label(x.good))} ${x.qty}개 <em>${costText(x.good, x.qty)}</em></li>`).join('')}</ul>
     <p>지금 ${S.cash}G · 모두 사려면 최대 약 ${need}G${S.cash >= need ? '' : ` → <b>${need - S.cash}G 모자라요</b>. 투자하기 전에 남는 물건을 팔 계획을 세워요.`}</p></div>` : '';
-  return ['투자', `${S.phase === 'invest' ? plan : ''}<p>대표 산업 <b>${esc(label(S.main))}</b> · 이번 주력 <b>${esc(label(S.focus))}</b> · 다음 주력 <b>${esc(label(S.next_focus))}</b></p>
+  return ['나라 경영', `${dashboardHtml()}${policyHtml()}${S.phase === 'invest' ? plan : ''}<p>대표 산업 <b>${esc(label(S.main))}</b> · 이번 주력 <b>${esc(label(S.focus))}</b> · 다음 주력 <b>${esc(label(S.next_focus))}</b></p>
     ${S.phase === 'invest' ? '' : '<p class="win-note">투자는 투자 단계에서 할 수 있어요(1~7라운드, 라운드당 1번).</p>'}
     <h3>산업 키우기</h3><ul class="rows">${inv || '<li class="row">지금 투자할 수 있는 산업이 없어요.</li>'}</ul>
-    ${facilitiesHtml()}
     ${S.phase === 'invest' ? `<h3>주력 산업</h3>${focus}` : ''}
     ${bankHtml()}`];
 }
 
-// 시설: 산업 대신 한 번씩 지을 수 있다(그 라운드 투자 1번을 씀)
+// ---------------------------------------------------------------- 나라 경영: 상황판 + 정책 카드 슬롯 (2026-12-01)
+// 상황판: 나라 살림을 한눈에(누르면 그 창). 정책 카드: 1·3·5라운드에 슬롯이 하나씩 열리고, 슬롯마다 카드 1장을 장착(그 라운드 투자 1번, 떼어 낼 수 없음).
+const CARD_ICON = { port: 'ship', office: 'mail', park: 'happy', green: 'compass' };
+function dashboardHtml() {
+  const hap = (S.happiness || []).slice(-1)[0], prev = (S.happiness || []).slice(-2)[0];
+  const lv = S.levels[S.main] || 0, ups = Object.values(S.levels).reduce((a, x) => a + x, 0);
+  const P = S.pollution, A = S.aid, L = S.loan?.active;
+  const trust = Object.values(S.trust || {}); const avgT = trust.length ? Math.round(trust.reduce((a, x) => a + x, 0) / trust.length) : 0;
+  const tile = (win, ico, t, big, small, cls = '') => `<button class="dash-tile ${cls}" data-act="win" data-win="${win}"><span class="d-ico">${ico}</span><small>${t}</small><b>${big}</b><i>${small}</i></button>`;
+  return `<div class="dashboard">
+    ${tile('invest', uiIcon('coin', 'coin'), '나라 금고', `${S.cash}G`, L ? `대출 ${L.due}G · ${L.due_round}R에 갚기` : '빚 없음', L && S.cash < L.due ? 'warn' : '')}
+    ${tile('goals', uiIcon('happy'), '국민 만족도', hap === undefined ? '-' : Math.round(hap), hap === undefined ? '첫 정산 전' : prev !== undefined && hap !== prev ? `지난 라운드보다 ${hap > prev ? '+' : ''}${Math.round(hap - prev)}` : '그대로', hap !== undefined && hap < 70 ? 'warn' : '')}
+    ${tile('invest', icon(S.main), '산업', `Lv.${lv}`, `대표 ${esc(label(S.main))} · 산업 레벨 합 ${ups}`, S.progress.main_levelled ? 'ok' : '')}
+    ${tile('deals', uiIcon('mail'), '외교', `협정 ${(S.ftas || []).length}/${S.fta_limit || 2}`, `평균 신뢰도 ${avgT}`)}
+    ${P ? tile('globe', uiIcon('compass'), '지구 오염', Math.round(P.level), `${['깨끗', '주의', '위기'][P.stage]} · 우리 배출 ${P.mine_last ?? 0}`, P.stage === 2 ? 'warn' : '') : ''}
+    ${A ? tile('globe', uiIcon('badge'), '지구촌 기여', `${A.points}/${A.max_points}점`, `기여 ${A.contrib}/${A.goal}`, A.points >= A.max_points ? 'ok' : '') : ''}
+  </div>`;
+}
+function policyEffect(kind) {
+  const E = S.policy?.effects || {}, T = S.tariff || {};
+  if (kind === 'port') return `수출 관세 ${T.export_rate ?? 5}% · 계약 ${S.contract_limit}개까지 · 지금까지 아낀 관세 <b>${E.port || 0}G</b>`;
+  if (kind === 'office') return `협정 ${(S.ftas || []).length}/${S.fta_limit}개 · 모든 나라 신뢰도 +20`;
+  if (kind === 'park') return `라운드마다 만족도 +5 · 지금까지 <b>+${E.park || 0}</b>`;
+  if (kind === 'green') return `우리 오염 배출 절반 · 지금까지 줄인 오염 <b>${E.green || 0}</b>`;
+  return '';
+}
+function policyHtml() {
+  const P = S.policy, fs = S.facilities || []; if (!P) return '';
+  const byKind = Object.fromEntries(fs.map((f) => [f.kind, f]));
+  const slot = (x, i) => {
+    if (!x.open) return `<div class="p-slot locked"><span class="lock">${uiIcon('pause')}</span><small>슬롯 ${i + 1}</small><b>${x.round}라운드에 열려요</b></div>`;
+    if (!x.card) return `<div class="p-slot empty"><small>슬롯 ${i + 1}</small><b>빈 슬롯</b><i>${S.phase === 'invest' ? '아래 카드를 장착하세요' : '투자 단계에 장착해요'}</i></div>`;
+    const f = byKind[x.card] || {};
+    return `<div class="p-slot on k-${x.card}"><span class="p-ico">${uiIcon(CARD_ICON[x.card] || 'badge')}</span><small>슬롯 ${i + 1} · ${x.since}R부터</small><b>${esc(f.label || x.card)}</b><i>${policyEffect(x.card)}</i></div>`;
+  };
+  const hand = fs.filter((f) => !f.built).map((f) => `<div class="p-card k-${f.kind} ${f.ok ? 'ready' : ''}"><span class="p-ico">${uiIcon(CARD_ICON[f.kind] || 'badge')}</span>
+    <b>${esc(f.label)}</b><small>${esc(f.text)}</small><em>${f.cost}G</em>
+    ${f.ok ? `<button class="btn" data-act="build" data-kind="${f.kind}">장착</button>` : S.phase === 'invest' ? `<small class="dear">${esc(f.reasons.filter((r) => r !== '투자 단계가 아니에요').join(' · '))}</small>` : ''}</div>`).join('');
+  return `<h3>${uiIcon('badge')} 정책 카드 <small class="win-note">1·3·5라운드에 슬롯이 하나씩 열려요 · 장착하면 그 라운드 투자 1번 · 떼어 낼 수 없어요</small></h3>
+    <div class="p-slots">${P.slots.map(slot).join('')}</div>
+    ${hand ? `<div class="p-hand">${hand}</div>` : ''}`;
+}
+
+// (이전) 시설 목록 — 정책 카드로 바뀜(policyHtml)
 function facilitiesHtml() {
   const fs = S.facilities || []; if (!fs.length) return '';
   return `<h3>시설 짓기 <small class="win-note">각각 한 번, 산업 투자 대신</small></h3><ul class="rows">${fs.map((f) => `<li class="row ${f.built ? 'done' : ''}">

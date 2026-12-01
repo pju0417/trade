@@ -79,7 +79,8 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `contracts`, `contract_limit` | 납품 계약 `[{id, round, buyer, buyer_label, good, label, gen, qty, price, bonus, deadline, delivered, paid, status: offer·active·done·failed·expired}]` (RULES_v1 11절) |
 | `ftas`, `fta_limit`, `fta_ai_trust`, `fta_offers` | 협정 상대 나라 목록, 한도, AI가 받아 주는 신뢰도, 학생끼리 제안 `[{id, from, to, status}]` |
 | `tariff` | `{rate, export_rate, paid_round, collected_round, paid_total, collected_total}` 관세(%·G) |
-| `facilities` | `[{kind, label, cost, text, built, ok, reasons}]` 시설 |
+| `facilities` | `[{kind, label, cost, text, built, ok, reasons}]` 정책 카드(시설) |
+| `policy` | `{slots: [{round, open, card, since}], effects: {port: 아낀 관세 G, park: 올린 만족도, green: 줄인 오염}, free}` 정책 슬롯(1·3·5라운드에 열림) |
 | `pollution` | `{level, stage: 0 깨끗·1 주의·2 위기, stages, recover, history: [{round, after, emitted}], climate_now: [{country, label, good, delta}], crisis_now, mine_last, green}` 학생이 없으면 null |
 | `aid` | `{orgs: [{id, label, text, goods, urgent, page}], contrib, goal, points, max_points, urgent_bonus, wwf_per_point, mine: [...], class_total}` |
 | `loan` | `{active: {amount, due, due_round, paid, taken, status} \| null, last, options: [{amount, repay, due_round}], ok, reason, rate, late, term}` |

@@ -58,7 +58,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   await p.waitForTimeout(500);
   await p.screenshot({ path: `${OUT}/g3-goals-${W}.png` });
   await fr.locator('.turn-dial').click();
-  await fr.locator('#window .win-head h2', { hasText: '투자' }).waitFor({ timeout: 15000 });
+  await fr.locator('#window .win-head h2', { hasText: '경영' }).waitFor({ timeout: 15000 });
   await p.waitForTimeout(800);
   await p.screenshot({ path: `${OUT}/g4-invest-${W}.png` });
   for (let i = 0; i < 40; i++) {

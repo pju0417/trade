@@ -139,6 +139,7 @@ FACILITIES = {
     'green': {'label': '재생 에너지 발전소', 'cost': 60, 'text': '우리 나라가 내는 오염이 절반이 되고, 지구촌 기여 60이 쌓여요.'},
 }
 PARK_LIFT = 5
+POLICY_SLOT_ROUNDS = (1, 3, 5)   # 정책 슬롯이 열리는 라운드(사용자 결정 2026-12-01): 시설 = 정책 카드, 슬롯마다 1장
 # 지구 오염 게이지·구호·지구촌 기여 점수(사용자 결정 2026-12-01, RULES_v1 12절, 사회 3단원 연결). 학생이 있을 때만.
 POLLUTION_WEIGHT = {'fuel': 1.0, 'ore': 1.0, 'machine': 1.0, 'electronics': 1.0}   # 그 라운드에 만든 1개당
 POLLUTION_SCALE = 0.6        # 게이지 = Σ(나라별 배출) × SCALE (아래 보정 기록 참고)
@@ -186,6 +187,7 @@ class ClassroomGame(L.Emergency):
         self.facilities = {}       # 나라 -> set(시설)
         self.tariff_log = []       # {round, collector, payer, amount}
         self.climate_prod = {}     # {(round, country, good): delta} 오염 게이지가 부른 기후변화
+        self.policy_effects = {}   # 나라 -> Counter: 정책 카드가 지금까지 낸 효과(아낀 관세 G, 만족도, 줄인 오염)
         self.crisis_rounds = set() # 위기 단계였던 라운드(정산 때 만족도 −5)
         super().__init__(seed, mode='baseline', operating_profile='light')
         # 학생 나라 시작 돈: 처음부터 가진 돈으로 본다(시작 장부·자산 기준·현금 관찰 기록 모두 함께 올린다)
@@ -214,6 +216,8 @@ class ClassroomGame(L.Emergency):
             buyer, seller, amount = cash
             rate = self.tariff_rate(seller, buyer)
             t = int(amount * rate + .5) if rate else 0
+            if rate == PORT_TARIFF:   # 항구 확장 카드가 아낀 관세
+                self.policy_effects.setdefault(seller, Counter())['port'] += int(amount * TARIFF + .5) - t
             if t > 0:
                 # 산 나라 정부가 판 나라에게서 관세를 걷는다(돈은 두 나라 사이에서만 옮겨 간다)
                 S, B = self.cs[seller], self.cs[buyer]
@@ -272,6 +276,8 @@ class ClassroomGame(L.Emergency):
         if ok:
             if free:
                 c.need_slots -= want
+            if park:
+                self.policy_effects.setdefault(c.name, Counter())['park'] += max(0, min(PARK_LIFT, 100 - c.happy))
             lift = min(lift + (PARK_LIFT if park else 0) - (CRISIS_HAPPY if crisis else 0), 100 - c.happy)
             lift = max(lift, -c.happy)
             if lift != 0:
@@ -448,6 +454,7 @@ class Session:
         self.fta_offers = {}; self.fta_seq = 0         # 학생끼리 협정 제안
         self.loans = {}                                # 나라 -> 대출
         self.built_rounds = set()                      # (라운드, 나라): 시설을 지은 라운드(투자 1번을 씀)
+        self.policy_cards = {}                         # 나라 -> [(카드, 장착한 라운드)] 정책 슬롯 순서대로
         self.pollution = 0.0                            # 지구 오염 게이지 0~100
         self.pollution_log = []                         # [{round, before, emitted, recovered, wwf, after, by: {나라: 배출}}]
         self.wwf_cut = 0.0                              # 이번 라운드 환경 단체 기여로 내린 양
@@ -1061,6 +1068,9 @@ class Session:
                 reasons.append('이번 라운드에 이미 투자했어요')
             if c.cash < f['cost']:
                 reasons.append(f'돈이 {f["cost"] - c.cash}G 모자라요')
+            if not built and self.free_slots(c.name) <= 0:
+                nxt = next((r for r in POLICY_SLOT_ROUNDS if r > g.r), None)
+                reasons.append(f'빈 정책 슬롯이 없어요{f"({nxt}라운드에 새 슬롯이 열려요)" if nxt else "(슬롯이 모두 찼어요)"}')
             out.append({'kind': kind, 'label': f['label'], 'cost': f['cost'], 'text': f['text'], 'built': built,
                         'ok': not reasons, 'reasons': reasons})
         return out
@@ -1076,6 +1086,7 @@ class Session:
         cost = opt['cost']
         c.cash -= cost; c.tax -= cost; g.minted -= cost   # 나라 돈이 시설로 나간다(긴급 조달과 같은 장부 처리)
         g.facilities.setdefault(c.name, set()).add(opt['kind'])
+        self.policy_cards.setdefault(c.name, []).append((opt['kind'], g.r))
         self.built_rounds.add((g.r, c.name))
         if opt['kind'] == 'green' or CONTRIB_INVEST:
             self.contrib[c.name] = self.contrib.get(c.name, 0) + cost
@@ -1084,7 +1095,23 @@ class Session:
                 if m != c.name:
                     pair = tuple(sorted((c.name, m)))
                     g.trust[pair] = min(100, g.trust.get(pair, 0) + 20)
-        return {'msg': f'{opt["label"]}을(를) 지었어요({cost}G). {opt["text"]}'}
+        return {'msg': f'정책 카드 「{opt["label"]}」을(를) 장착했어요({cost}G). {opt["text"]}'}
+
+    def free_slots(self, n):
+        return sum(1 for r in POLICY_SLOT_ROUNDS if self.g.r >= r) - len(self.policy_cards.get(n, []))
+
+    def policy_view(self, n):
+        """정책 슬롯(1·3·5라운드에 하나씩 열림)과 장착한 카드, 카드마다 지금까지 낸 효과."""
+        g = self.g
+        cards = self.policy_cards.get(n, [])
+        eff = g.policy_effects.get(n, Counter())
+        slots = []
+        for i, r in enumerate(POLICY_SLOT_ROUNDS):
+            card = cards[i] if i < len(cards) else None
+            slots.append({'round': r, 'open': g.r >= r, 'card': card[0] if card else None, 'since': card[1] if card else None})
+        return {'slots': slots, 'effects': {'port': eff.get('port', 0), 'park': eff.get('park', 0),
+                                            'green': round(eff.get('green', 0), 1)},
+                'free': max(0, self.free_slots(n))}
 
     # ------------------------------------------------------------------ loans
     def loan_view(self, c):
@@ -1146,6 +1173,9 @@ class Session:
         if not g.students:
             return
         by = {n: round(self.emission(n) * POLLUTION_SCALE, 2) for n in g.cs}
+        for n in g.cs:
+            if g.has(n, 'green'):   # 재생 에너지 발전소 카드가 줄인 오염(절반)
+                g.policy_effects.setdefault(n, Counter())['green'] += round(by[n] / GREEN_CUT * (1 - GREEN_CUT), 2)
         before = self.pollution
         emitted = sum(by.values())
         self.pollution = max(0.0, min(100.0, before + emitted - POLLUTION_RECOVER))
@@ -1412,6 +1442,7 @@ class Session:
             'fta_offers': [dict(o) for o in self.fta_offers.values() if n in (o['from'], o['to']) and o['round'] >= g.r - 1],
             'tariff': self.tariff_view(n),
             'facilities': self.facility_options(c),
+            'policy': self.policy_view(n),
             'loan': self.loan_view(c),
             'pollution': self.pollution_view(n),
             'aid': self.aid_view(n),
