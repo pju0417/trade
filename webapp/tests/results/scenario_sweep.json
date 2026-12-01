@@ -1,0 +1,380 @@
+{
+ "seeds": [
+  198000,
+  198019
+ ],
+ "scenarios": {
+  "S1_one_H": {
+   "countries": {
+    "Tropia": {
+     "policy": "H",
+     "total": 87.7,
+     "min": 86.7,
+     "grades": {
+      "B": 20
+     },
+     "cash": 439,
+     "contrib_pts": 2.5
+    }
+   },
+   "end_gauge": 89.3,
+   "crisis_games": 20
+  },
+  "S2_three_H": {
+   "countries": {
+    "Tropia": {
+     "policy": "H",
+     "total": 88.4,
+     "min": 88.0,
+     "grades": {
+      "B": 20
+     },
+     "cash": 446,
+     "contrib_pts": 2.5
+    },
+    "Mechania": {
+     "policy": "H",
+     "total": 85.4,
+     "min": 84.8,
+     "grades": {
+      "B": 20
+     },
+     "cash": 302,
+     "contrib_pts": 4.2
+    },
+    "Mineria": {
+     "policy": "H",
+     "total": 89.1,
+     "min": 86.8,
+     "grades": {
+      "B": 20
+     },
+     "cash": 462,
+     "contrib_pts": 3.2
+    }
+   },
+   "end_gauge": 83.8,
+   "crisis_games": 20
+  },
+  "S3_three_HM": {
+   "countries": {
+    "Tropia": {
+     "policy": "HM",
+     "total": 95.3,
+     "min": 91.6,
+     "grades": {
+      "A": 20
+     },
+     "cash": 642,
+     "contrib_pts": 8.8
+    },
+    "Mechania": {
+     "policy": "HM",
+     "total": 91.3,
+     "min": 89.8,
+     "grades": {
+      "A": 18,
+      "B": 2
+     },
+     "cash": 281,
+     "contrib_pts": 8.2
+    },
+    "Mineria": {
+     "policy": "HM",
+     "total": 92.4,
+     "min": 89.7,
+     "grades": {
+      "A": 18,
+      "B": 2
+     },
+     "cash": 634,
+     "contrib_pts": 7.2
+    }
+   },
+   "end_gauge": 65.4,
+   "crisis_games": 0
+  },
+  "S4_three_mixed": {
+   "countries": {
+    "Tropia": {
+     "policy": "HM",
+     "total": 95.3,
+     "min": 92.6,
+     "grades": {
+      "A": 20
+     },
+     "cash": 632,
+     "contrib_pts": 8.5
+    },
+    "Mechania": {
+     "policy": "HA",
+     "total": 91.9,
+     "min": 88.6,
+     "grades": {
+      "B": 2,
+      "A": 18
+     },
+     "cash": 162,
+     "contrib_pts": 10
+    },
+    "Mineria": {
+     "policy": "H",
+     "total": 88.9,
+     "min": 86.6,
+     "grades": {
+      "B": 20
+     },
+     "cash": 478,
+     "contrib_pts": 3.2
+    }
+   },
+   "end_gauge": 71.8,
+   "crisis_games": 18
+  },
+  "S5_six_HM": {
+   "countries": {
+    "Tropia": {
+     "policy": "HM",
+     "total": 94.5,
+     "min": 92.6,
+     "grades": {
+      "A": 20
+     },
+     "cash": 630,
+     "contrib_pts": 8.0
+    },
+    "Grainia": {
+     "policy": "HM",
+     "total": 96.5,
+     "min": 92.9,
+     "grades": {
+      "A": 20
+     },
+     "cash": 473,
+     "contrib_pts": 10.0
+    },
+    "Oilia": {
+     "policy": "HM",
+     "total": 82.5,
+     "min": 78.5,
+     "grades": {
+      "B": 16,
+      "C": 4
+     },
+     "cash": 475,
+     "contrib_pts": 7.2
+    },
+    "Mechania": {
+     "policy": "HM",
+     "total": 73.9,
+     "min": 70.1,
+     "grades": {
+      "C": 20
+     },
+     "cash": 170,
+     "contrib_pts": 8.6
+    },
+    "Mineria": {
+     "policy": "HM",
+     "total": 90.0,
+     "min": 87.1,
+     "grades": {
+      "A": 11,
+      "B": 9
+     },
+     "cash": 514,
+     "contrib_pts": 7.2
+    },
+    "Technia": {
+     "policy": "HM",
+     "total": 85.3,
+     "min": 80.6,
+     "grades": {
+      "B": 19,
+      "A": 1
+     },
+     "cash": 512,
+     "contrib_pts": 10
+    }
+   },
+   "end_gauge": 45.9,
+   "crisis_games": 0
+  },
+  "S6_six_HA": {
+   "countries": {
+    "Tropia": {
+     "policy": "HA",
+     "total": 92.9,
+     "min": 92.6,
+     "grades": {
+      "A": 20
+     },
+     "cash": 316,
+     "contrib_pts": 10
+    },
+    "Grainia": {
+     "policy": "HA",
+     "total": 90.1,
+     "min": 89.6,
+     "grades": {
+      "A": 17,
+      "B": 3
+     },
+     "cash": 197,
+     "contrib_pts": 9.7
+    },
+    "Oilia": {
+     "policy": "HA",
+     "total": 83.1,
+     "min": 82.1,
+     "grades": {
+      "B": 20
+     },
+     "cash": 260,
+     "contrib_pts": 10
+    },
+    "Mechania": {
+     "policy": "HA",
+     "total": 71.4,
+     "min": 71.3,
+     "grades": {
+      "C": 20
+     },
+     "cash": 62,
+     "contrib_pts": 9.5
+    },
+    "Mineria": {
+     "policy": "HA",
+     "total": 89.4,
+     "min": 89.2,
+     "grades": {
+      "B": 20
+     },
+     "cash": 240,
+     "contrib_pts": 10
+    },
+    "Technia": {
+     "policy": "HA",
+     "total": 92.4,
+     "min": 92.4,
+     "grades": {
+      "A": 20
+     },
+     "cash": 522,
+     "contrib_pts": 10
+    }
+   },
+   "end_gauge": 45.7,
+   "crisis_games": 0
+  },
+  "S7_three_HM_events": {
+   "countries": {
+    "Tropia": {
+     "policy": "HM",
+     "total": 94.6,
+     "min": 91.6,
+     "grades": {
+      "A": 20
+     },
+     "cash": 672,
+     "contrib_pts": 8.1
+    },
+    "Mechania": {
+     "policy": "HM",
+     "total": 91.3,
+     "min": 89.8,
+     "grades": {
+      "A": 18,
+      "B": 2
+     },
+     "cash": 279,
+     "contrib_pts": 8.2
+    },
+    "Mineria": {
+     "policy": "HM",
+     "total": 92.7,
+     "min": 91.5,
+     "grades": {
+      "A": 20
+     },
+     "cash": 631,
+     "contrib_pts": 7.2
+    }
+   },
+   "end_gauge": 65.5,
+   "crisis_games": 0
+  },
+  "S8_three_N": {
+   "countries": {
+    "Tropia": {
+     "policy": "N",
+     "total": 19.0,
+     "min": 19.0,
+     "grades": {
+      "D": 20
+     },
+     "cash": 406,
+     "contrib_pts": 0.0
+    },
+    "Mechania": {
+     "policy": "N",
+     "total": 18.8,
+     "min": 18.6,
+     "grades": {
+      "D": 20
+     },
+     "cash": 437,
+     "contrib_pts": 0.0
+    },
+    "Mineria": {
+     "policy": "N",
+     "total": 14.2,
+     "min": 14.1,
+     "grades": {
+      "D": 20
+     },
+     "cash": 513,
+     "contrib_pts": 0.0
+    }
+   },
+   "end_gauge": 74.0,
+   "crisis_games": 19
+  },
+  "S9_three_captain": {
+   "countries": {
+    "Tropia": {
+     "policy": "F",
+     "total": 63.1,
+     "min": 61.1,
+     "grades": {
+      "C": 20
+     },
+     "cash": 271,
+     "contrib_pts": 2.5
+    },
+    "Mechania": {
+     "policy": "F",
+     "total": 63.0,
+     "min": 61.8,
+     "grades": {
+      "C": 20
+     },
+     "cash": 174,
+     "contrib_pts": 4.2
+    },
+    "Mineria": {
+     "policy": "F",
+     "total": 58.3,
+     "min": 56.9,
+     "grades": {
+      "D": 20
+     },
+     "cash": 236,
+     "contrib_pts": 3.2
+    }
+   },
+   "end_gauge": 85.0,
+   "crisis_games": 20
+  }
+ }
+}

@@ -95,7 +95,7 @@ export function adviceFor(S, stage = 'coach') {
       : `대표 산업 ${icon(main.good)} <b>${esc(j(main.label, '은', '는'))}</b> 아직 못 키워요: ${esc(main.reasons.join(', '))}.`, ['투자 창 열기', 'invest']);
     else if (coach && S.progress.main_levelled && any.length) T('inv-more', 'happy', `대표 산업은 이미 키웠어요. 돈이 넉넉하면 더 키울 수 있어요. 다음 라운드에 살 물건 값은 남겨 두세요.`, ['투자 창 열기', 'invest']);
     if (S.cash < 60) T('cash-low', 'warn', coach ? `돈이 <b>${S.cash}G</b>밖에 없어요. 다음 라운드에 모자란 물건을 사려면 돈을 조금 남겨 두는 게 좋아요.` : `돈이 <b>${S.cash}G</b> 남았어요. 다음 라운드에 무엇을 사야 하는지 먼저 생각해 봐요.`);
-    for (const g of upcoming) R('next-inv-' + g, 'warn', `다음 라운드에 ${icon(g)} <b>${esc(j(L(g), '이', '가'))}</b> 필요해요. 투자하고 남은 돈으로 살 수 있는지 확인해요.`);
+    for (const g of upcoming) R('next-' + g, 'warn', `다음 라운드에 ${icon(g)} <b>${esc(j(L(g), '이', '가'))}</b> 필요해요. 투자하고 남은 돈으로 살 수 있는지 확인해요.`);
   }
   addonAdvice(S, coach, R, T);
   if (coach && !tips.length) T('idle-' + S.phase, '', '지금 할 일은 다 했어요. 오른쪽 아래 <b>준비 완료</b>를 눌러 다음 단계로 가요.');
@@ -174,7 +174,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode: keep in memory only */ } },
   };
-  let S = null, tips = [], all = [], manual = false, idx = 0, open = false, seen = new Set(), steps = null, step = 0, lastPhase = null, highlighted = null;
+  let S = null, tips = [], all = [], manual = false, idx = 0, open = false, seen = new Set(), steps = null, step = 0, lastPhase = null, lastRound = null, autoRound = null, waitCard = null, highlighted = null;
   const muted = () => store.get('trade-advisor-muted') === '1';
   root.className = 'advisor';
   root.addEventListener('click', (e) => {
@@ -191,11 +191,35 @@ export function createAdvisor({ root, storageKey, onAction }) {
     draw();
   });
   function endTour() { steps = null; store.set(storageKey, 'done'); open = true; idx = 0; }
+  // 선장이 말할 때: 화면을 어둡게 하고 선장과 가리키는 곳만 밝게(스포트라이트)
+  const LIFT = '.hud-menu, .hud-top, .hud-turn, .hud-globe, .hud-window, .advisor';
+  let lifted = null;
   function highlight(sel) {
     if (highlighted) highlighted.classList.remove('advisor-focus');
+    if (lifted) lifted.classList.remove('advisor-lift');
     highlighted = sel ? document.querySelector(sel) : null;
+    lifted = highlighted ? highlighted.closest(LIFT) : null;
     if (highlighted) highlighted.classList.add('advisor-focus');
+    if (lifted && lifted !== root) lifted.classList.add('advisor-lift');
   }
+  let dim = null;
+  function setDim(on) {
+    if (on && !dim) {
+      dim = document.createElement('div'); dim.className = 'advisor-dim';
+      root.parentElement.insertBefore(dim, root);
+      // 어두운 막은 보기만 한다(눌러도 그 아래가 눌린다). 선장 밖을 누르면 말풍선이 닫히고, 누른 것은 그대로 동작한다.
+      document.addEventListener('click', (e) => {
+        if (steps || !open || root.contains(e.target)) return;
+        open = false; tips.forEach((t) => seen.add(t.id)); manual = false; if (S) computeTips(); draw();
+      }, true);
+    }
+    if (dim) dim.hidden = !on;
+    root.classList.toggle('spot', !!on);
+  }
+  // 조언 버튼이 여는 창 = 강조할 곳
+  const TARGET = (a) => !a ? null : a.startsWith('market') ? '#hud-menu [data-win=market]' : a.startsWith('trade') ? '#hud-menu [data-win=trade]'
+    : a === 'globe' ? '#hud-globe .globe-btn, #hud-menu [data-win=globe]' : `#hud-menu [data-win=${a}]`;
+  const cardOpen = () => !!document.querySelector('#fun:not([hidden]) .fun-card');
   function draw() {
     if (!S) return;
     const t = steps ? null : tips[idx];
@@ -208,7 +232,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
       bubble = `<div class="advisor-bubble" role="dialog" aria-label="${NAME}의 안내"><b class="advisor-name">${NAME}</b><p>${st.text}</p>
         <div class="advisor-actions"><button class="btn" data-adv="tour-next">${step === steps.length - 1 ? '시작하기' : '다음'} (${step + 1}/${steps.length})</button><button class="btn ghost" data-adv="tour-skip">건너뛰기</button></div></div>`;
     } else {
-      highlight(null);
+      highlight(open && t && t.action ? TARGET(t.action[1]) : null);
       if (open && t) bubble = `<div class="advisor-bubble ${t.mood || ''}" role="status"><b class="advisor-name">${NAME}</b><p>${t.text}</p>
         <div class="advisor-actions">${t.action ? `<button class="btn" data-adv="go" data-do="${t.action[1]}">${t.action[0]}</button>` : ''}
         ${tips.length > 1 ? `<button class="btn ghost" data-adv="next">다른 조언 (${idx + 1}/${tips.length})</button>` : ''}
@@ -216,6 +240,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
         <button class="advisor-mute" data-adv="mute">${muted() ? '조언 자동으로 보이기' : '자동으로 열지 않기'}</button></div>`;
     }
     root.innerHTML = `<button class="advisor-face ${unseen && !open ? 'has-tip' : ''}" data-adv="face" aria-label="${NAME}: 조언 보기">${face(mood)}${unseen && !open ? '<span class="advisor-dot">!</span>' : ''}</button>${bubble}`;
+    setDim(!!bubble);
   }
   let auto = [];
   // 저절로 보여 주는 조언(auto): 코치·힌트 단계는 전부, 조용한 단계는 규칙 경고만.
@@ -228,7 +253,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
     tips = manual ? (asked.length ? asked : [{ id: 'self', type: 'strategy', mood: 'happy', text: '이번에는 여러분이 스스로 정해 볼 차례예요. 목표 창에서 우리 나라 상황을 살펴봐요.', action: ['목표 보기', 'goals'] }]) : auto;
     if (idx >= tips.length) idx = 0;
   }
-  return {
+  const api = {
     update(state) {
       S = state;
       const level = (S.room && S.room.advisor) || 'normal';
@@ -236,14 +261,24 @@ export function createAdvisor({ root, storageKey, onAction }) {
       if (level === 'off') { highlight(null); root.innerHTML = ''; return; }
       computeTips();
       if (steps === null && store.get(storageKey) !== 'done' && S.phase !== 'finished' && S.is_student) { steps = tour(S); step = 0; }
-      // a new phase, or a new warning, opens the bubble by itself (unless muted)
+      // 저절로 여는 때(2026-12-01 줄임): 새 경고가 생겼을 때만, 같은 경고는 한 라운드에 한 번.
+      // 코치 단계에서는 각 단계의 첫 조언도 연다. 전략 힌트는 선장 얼굴의 '!'로만 알린다.
+      // 거래 단계 '모자라요'는 주민 요청 카드가 이미 보여 주므로 저절로 열지 않는다. 라운드 카드가 떠 있으면 기다린다.
       const key = `${S.round}:${S.phase}`;
+      if (S.round !== lastRound) { seen = new Set(); lastRound = S.round; }
+      const newPhase = key !== lastPhase;
+      if (newPhase) { lastPhase = key; manual = false; open = false; idx = 0; }
+      const coachNow = stageFor(level, S.round) === 'coach';
+      const loud = (x) => x.mood === 'warn' && !(S.phase === 'trading' && x.id.startsWith('short-'));
       const fresh = tips.filter((x) => !seen.has(x.id));
-      if (!steps && !muted() && (key !== lastPhase || fresh.some((x) => x.mood === 'warn'))) {
-        if (key !== lastPhase || !open) { open = fresh.length > 0; idx = Math.max(0, tips.indexOf(fresh[0])); }
+      // 코치 단계가 아니면 저절로 여는 것은 라운드당 한 번(나머지는 얼굴의 '!')
+      const pick = coachNow ? (fresh.find(loud) || (newPhase ? fresh[0] : null)) : (autoRound !== S.round ? fresh.find(loud) : null);
+      if (!steps && !muted() && !open && pick) {
+        if (cardOpen()) { clearTimeout(waitCard); waitCard = setTimeout(() => api.update(S), 700); } // 라운드 카드를 닫은 뒤에
+        else { open = true; idx = Math.max(0, tips.indexOf(pick)); autoRound = S.round; }
       }
-      if (key !== lastPhase) { seen = new Set(); lastPhase = key; manual = false; computeTips(); open = !steps && !muted() && tips.length > 0; idx = 0; }
       draw();
     },
   };
+  return api;
 }

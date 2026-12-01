@@ -856,8 +856,8 @@ function draw() {
   drawWindow();
   drawToasts();
   drawNeeds();
+  fun?.update(S);      // 라운드 카드를 먼저 그려야 선장이 카드가 닫힐 때까지 기다린다
   advisor?.update(S);
-  fun?.update(S);
 }
 
 // 주민 요청: 우리 수도 위 말풍선(모자란 물건 그림), 다 구하면 '주민들이 기뻐해요'

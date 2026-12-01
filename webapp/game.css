@@ -631,3 +631,12 @@
   .game:has(.hud-window.win-market:not([hidden])):not(:has(.advisor-bubble)) .advisor { position: absolute; left: 14px; bottom: 72px; z-index: 9; }
   .game:has(.hud-window.win-market:not([hidden])):not(:has(.advisor-bubble)) .advisor-face { width: 40px; height: 40px; }
 }
+
+/* 마루 선장 스포트라이트(2026-12-01): 선장이 말하면 화면을 어둡게, 선장과 가리키는 곳만 밝게 */
+.advisor-dim { position: absolute; inset: 0; z-index: 30; pointer-events: none; background: rgba(3, 12, 18, .7); animation: advisor-dim-in .25s ease-out; }
+.advisor-dim[hidden] { display: none; }
+.advisor.spot { z-index: 32; }
+.advisor-lift { z-index: 31 !important; }
+.advisor.spot .advisor-bubble { box-shadow: 0 0 0 2px #c99a3a, 0 0 0 4px #0a1820, 0 0 40px rgba(233, 196, 106, .45), 0 10px 30px rgba(0, 0, 0, .45); }
+@keyframes advisor-dim-in { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 700px) { .advisor-dim { position: fixed; } }
