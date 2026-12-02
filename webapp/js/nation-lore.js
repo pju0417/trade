@@ -104,6 +104,6 @@ export function loreHtml(key, esc, full = true) {
       <div><dt>기후</dt><dd>${esc(L.climate)}</dd></div>
       <div><dt>땅</dt><dd>${esc(L.land)}</dd></div>
     </dl>
-    ${full ? `<h3>나라의 역사</h3><ol class="lore-history">${L.history.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+    ${full ? `<h3>나라의 역사</h3><p class="lore-history">${esc(L.history.join(' '))}</p>` : ''}
   </div>`;
 }

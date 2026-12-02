@@ -30,8 +30,18 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await p.goto('http://test.local/webapp/play.html?local=1&tutorial=1');
   const fr = p.frameLocator('iframe[data-country=Tropia]');
   await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 180000 });
-  const skip = fr.locator('[data-adv=tour-skip]');
-  if (await skip.count()) await skip.click({ force: true });
+  // T8 선장 첫 안내: 설명하는 창이 실제로 열린다(정산 달력 → 시장 → 목표), 끝나면 시장으로 돌아간다
+  await fr.locator('[data-adv=tour-next]').waitFor({ timeout: 20000 });
+  const seenWins = [];
+  for (let i = 0; i < 10 && await fr.locator('[data-adv=tour-next]').count(); i++) {
+    const w = await fr.locator('#window').evaluate((e) => (e.hidden ? '' : (e.className.match(/win-(\w+)/) || [])[1] || '?'));
+    seenWins.push(w || '-');
+    if (i === 2) await p.screenshot({ path: `${OUT}/t8-tour-calendar.png` });
+    await fr.locator('[data-adv=tour-next]').click({ force: true });
+    await p.waitForTimeout(250);
+  }
+  const afterTour = await fr.locator('#window').evaluate((e) => (e.hidden ? '' : (e.className.match(/win-(\w+)/) || [])[1]));
+  check('T8 tour opens each window', seenWins.join(',') === '-,-,calendar,market,goals,-,-' && afterTour === 'market', `${seenWins.join(',')} → ${afterTour}`);
   const closeCards = async () => { await p.waitForTimeout(500); while (await fr.locator('.fun-card [data-fun=close]').count()) { await fr.locator('.fun-card [data-fun=close]').first().click(); await p.waitForTimeout(200); } };
   const menu = async () => (await fr.locator('#hud-menu button[data-win]').evaluateAll((bs) => bs.map((x) => x.dataset.win))).join(',');
   const done = async () => (await fr.locator('.tut-list li.done').count());

@@ -163,26 +163,29 @@ function addonAdvice(S, coach, R, T) {
   }
 }
 
-// First-visit tour. target = CSS selector to highlight.
+// First-visit tour. target = CSS selector to highlight, show = 이 단계에서 열어 둘 창(''이면 창을 닫고 지도만).
+// 설명하는 화면을 실제로 열어 놓고 가리킨다(사용자 2026-12-02). 안내가 끝나면 지금 단계의 창(시장/경영)으로 돌아간다.
 function tour(S) {
   const p = S.progress;
   return [
-    { text: `안녕! 나는 <b>${NAME}</b>이야. ${esc(j(S.label, '을', '를'))} 함께 키워 보자. 처음이니까 화면부터 같이 볼까?` },
-    { target: '#hud-top', text: '왼쪽 위는 <b>창고</b>야. 돈과 물건 6가지가 몇 개 있는지 보여 줘. 빨간 숫자는 <b>정산 때 모자란</b> 물건이야.' },
-    { target: '#hud-menu', text: unlocked(S, 'trade') ? '왼쪽 메뉴로 창을 열 수 있어. 단계가 바뀌면 필요한 창이 저절로 열려.'
-      : '왼쪽 메뉴로 <b>시장</b>과 <b>목표</b> 창을 열 수 있어. 라운드가 지나면 <b>새 메뉴가 하나씩</b> 열리고, 그때마다 내가 알려 줄게.' },
-    { target: '#hud-menu [data-win=goals]', text: `목표는 다른 나라가 우리 물건을 <b>${p.export_target}G</b>어치 써 주는 거야. 그리고 대표 산업을 한 번 키우고, 먹을 것·쓸 것을 모자라지 않게 챙기면 돼.` },
-    { target: '#hud-turn', text: '한 라운드는 <b>판매 등록 → 거래 → 투자</b> 순서야. 할 일을 마치면 <b>준비 완료</b>를 눌러.' },
-    { target: '#advisor .advisor-face', text: '헷갈리면 언제든 나를 눌러! 지금 무엇을 하면 좋은지 알려 줄게.' },
+    { show: '', text: `안녕! 나는 <b>${NAME}</b>이야. ${esc(j(S.label, '을', '를'))} 함께 키워 보자. 처음이니까 화면부터 같이 볼까?` },
+    { show: '', target: '#hud-top .hud-stock', text: '위쪽은 <b>창고</b>야. 돈과 물건 6가지가 몇 개 있는지 보여 줘. 빨간 숫자는 <b>정산 때 모자란</b> 물건이야.' },
+    { show: 'calendar', target: '#window', text: '위쪽 <b>라운드 표시</b>나 <b>정산 준비</b>를 누르면 이 <b>정산 달력</b>이 열려. 라운드가 끝날 때 창고에서 쓰는 물건을 앞으로 3라운드까지 보여 줘.' },
+    { show: 'market', target: '#window', text: unlocked(S, 'trade') ? '여기는 <b>시장</b>이야. 판매 등록 단계에 남는 물건을 내놓고, 거래 단계에 다른 나라 물건을 사. 다른 창도 왼쪽 메뉴로 열 수 있어.'
+      : '여기는 <b>시장</b>이야. 판매 등록 단계에 남는 물건을 내놓고, 거래 단계에 다른 나라 물건을 사. 왼쪽 메뉴는 라운드가 지나면 <b>하나씩 늘어나고</b>, 그때마다 내가 알려 줄게.' },
+    { show: 'goals', target: '#window', text: `여기는 <b>목표</b> 창이야. 다른 나라가 우리 물건을 <b>${p.export_target}G</b>어치 써 주는 게 목표야. 그리고 대표 산업을 한 번 키우고, 먹을 것·쓸 것을 모자라지 않게 챙기면 돼.` },
+    { show: '', target: '#hud-turn', text: '한 라운드는 <b>판매 등록 → 거래 → 투자</b> 순서야. 할 일을 마치면 <b>준비 완료</b>를 눌러.' },
+    { show: '', target: '#advisor .advisor-face', text: '헷갈리면 언제든 나를 눌러! 지금 무엇을 하면 좋은지 알려 줄게.' },
   ];
 }
+const PHASE_WIN = { listing: 'market', trading: 'market', invest: 'invest', finished: 'result' };
 
 export function createAdvisor({ root, storageKey, onAction }) {
   const store = {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode: keep in memory only */ } },
   };
-  let S = null, tips = [], all = [], manual = false, idx = 0, open = false, seen = new Set(), steps = null, step = 0, lastPhase = null, lastRound = null, autoRound = null, waitCard = null, highlighted = null;
+  let S = null, tips = [], all = [], manual = false, idx = 0, open = false, seen = new Set(), steps = null, step = 0, shown = -1, lastPhase = null, lastRound = null, autoRound = null, waitCard = null, highlighted = null;
   const muted = () => store.get('trade-advisor-muted') === '1';
   root.className = 'advisor';
   root.addEventListener('click', (e) => {
@@ -198,7 +201,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
     else if (a === 'mute') { store.set('trade-advisor-muted', muted() ? '0' : '1'); open = false; }
     draw();
   });
-  function endTour() { steps = null; store.set(storageKey, 'done'); open = true; idx = 0; }
+  function endTour() { steps = null; shown = -1; store.set(storageKey, 'done'); open = true; idx = 0; if (S) onAction(PHASE_WIN[S.phase] || 'market'); }
   // 선장이 말할 때: 화면을 어둡게 하고 선장과 가리키는 곳만 밝게(스포트라이트)
   const LIFT = '.hud-menu, .hud-top, .hud-turn, .hud-globe, .hud-window, .advisor';
   let lifted = null;
@@ -236,6 +239,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
     let bubble = '';
     if (steps) {
       const st = steps[step];
+      if (st.show !== undefined && shown !== step) { shown = step; onAction(st.show); } // 설명하는 창을 먼저 연다
       highlight(st.target);
       bubble = `<div class="advisor-bubble" role="dialog" aria-label="${NAME}의 안내"><b class="advisor-name">${NAME}</b><p>${st.text}</p>
         <div class="advisor-actions"><button class="btn" data-adv="tour-next">${step === steps.length - 1 ? '시작하기' : '다음'} (${step + 1}/${steps.length})</button><button class="btn ghost" data-adv="tour-skip">건너뛰기</button></div></div>`;

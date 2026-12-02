@@ -35,6 +35,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   await fr.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 30000 });
   await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 }); // 처음 들어올 때 전체 화면 나라 소개(지도 준비되면 켜짐)
   frame().on?.('pageerror', (e) => errs.push('frame:' + e.message));
+  // 선장 첫 안내는 설명하는 창을 열었다 닫는다(2026-12-02). 건너뛰면 지금 단계 창(시장)으로 돌아간다
+  const tourSkip = fr.locator('[data-adv=tour-skip]'); await tourSkip.waitFor({ timeout: 20000 }).catch(() => {}); if (await tourSkip.count()) await tourSkip.click({ force: true });
   await p.waitForTimeout(9000);
   await p.screenshot({ path: `${OUT}/g1-listing-${W}.png` });
   console.log('window:', await fr.locator('#window .win-head h2').innerText());

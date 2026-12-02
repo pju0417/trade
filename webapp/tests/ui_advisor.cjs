@@ -2,7 +2,7 @@
 // Playwright serves the repository files itself (no web server needed) and blocks every outside host.
 // Needs the preinstalled Playwright + Chromium (require('playwright')).
 // Advisor '마루 선장' by help level (play.html, seed 7, Tropia):
-//   normal: tour 6 steps; R1 coach (example, no number filled in); R2 hint (question); R4 only rule warnings appear
+//   normal: tour 7 steps (each step opens the window it explains); R1 coach (example, no number filled in); R2 hint (question); R4 only rule warnings appear
 //           by themselves, strategy hint only after clicking the captain
 //   many:   R4 still coach   alerts: no strategy at all (click → rule or '스스로')   off: no captain
 // Prints PASS/FAIL per check and exits 1 on any failure.
@@ -41,8 +41,8 @@ async function game(b, level) {
   // ---- normal
   let g = await game(b, 'normal');
   const tour = [];
-  for (let i = 0; i < 6; i++) { tour.push(await g.bubble()); await g.fr.locator('[data-adv=tour-next]').click(); await g.p.waitForTimeout(200); }
-  check('normal: tour has 6 steps', tour.filter(Boolean).length === 6);
+  for (let i = 0; i < 7; i++) { tour.push(await g.bubble()); await g.fr.locator('[data-adv=tour-next]').click(); await g.p.waitForTimeout(200); }
+  check('normal: tour has 7 steps', tour.filter(Boolean).length === 7);
   let tips = await g.allTips();
   check('normal R1: coach example for selling', tips.some((t) => /예를 들어 절반쯤/.test(t)), tips.join(' | ').slice(0, 160));
   await g.fr.locator('[data-adv=close]').click();
