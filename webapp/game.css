@@ -770,3 +770,12 @@
   .game:has(.hud-window.win-market:not([hidden])) .hud-mission { display: none; }
   .game:has(.hud-window.win-market:not([hidden])) .hud-globe, .game:has(.advisor-bubble) .hud-globe { display: none; }
 }
+
+/* 글자 줄이기(2026-12-02): 규칙 설명은 '?'를 눌러야 펼친다, 목표 창 배지는 그림만 */
+.game .help-q { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%; vertical-align: 2px;
+  background: rgba(233, 196, 106, .18); color: var(--hud-gold); font: 700 .75rem/1 var(--game-font); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(233, 196, 106, .5); }
+.game .help-q[aria-expanded="true"] { background: var(--hud-gold); color: #2a1e08; }
+.game .help-text { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: rgba(233, 196, 106, .08); }
+.fun-badges.compact { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.fun-badges.compact .fun-badge { padding: 6px 4px; }
+.fun-badges.compact .fun-badge b { font-size: .72rem; line-height: 1.2; }

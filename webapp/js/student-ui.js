@@ -385,9 +385,9 @@ function marketWindow() {
   const st = stockOf(g), need = shortages().filter((r) => r.good === g).reduce((a, r) => a + r.short, 0);
   const head = `<header class="mk-head"><span class="mk-pic big">${goodIcon(g)}</span><div><h3>${esc(label(g))}</h3>
     <p>기준 ${S.quotes[g][1]}G${GEN_GOODS.includes(g) ? ' (1세대)' : ''} · 내 창고 ${st.free}개${st.listed ? ` · 판매 중 ${st.listed}개` : ''}${need ? ` · <b class="dear">정산 때 ${need}개 모자라요</b>` : ''}</p></div></header>`;
-  const buyCol = `<section class="mk-col buy"><h4>${uiIcon('market')} 사기 <small>${trading() ? '싼 것부터 · 초록은 기준보다 쌈, 빨강은 비쌈' : '가격만 보여요. 거래 단계에서 살 수 있어요'}</small></h4>
+  const buyCol = `<section class="mk-col buy"><h4>${uiIcon('market')} 사기 <small>${trading() ? '초록 = 기준보다 쌈' : '거래 단계에 살 수 있어요'}</small></h4>
     <ul class="rows">${buy || `<li class="row empty">지금 시장에 ${esc(label(g))}이(가) 없어요.${trading() ? ' 협상 테이블에서 직접 사 볼 수 있어요.' : ''}</li>`}</ul></section>`;
-  const sellCol = `<section class="mk-col sell"><h4>${uiIcon('listing')} 팔기 <small>판매 중인 물건은 정산에 못 써요. 안 팔리면 거래가 끝날 때 돌아와요</small></h4>
+  const sellCol = `<section class="mk-col sell"><h4>${uiIcon('listing')} 팔기 <small>판매 중엔 정산에 못 써요 · 안 팔리면 돌아와요</small></h4>
     ${selling() ? requestBoard(g) : ''}<ul class="rows">${selling() ? (sell || `<li class="row empty">창고에 내놓을 ${esc(label(g))}이(가) 없어요.</li>`) : '<li class="row empty">팔기는 판매 등록·거래 단계에 할 수 있어요.</li>'}</ul>
     ${mine ? `<h5>내 판매 목록</h5><ul class="rows">${mine}</ul>` : ''}</section>`;
   return [`시장 · ${S.phase_label}`, `<div class="mk">${marketShelf(g, offers)}<div class="mk-main">${head}<div class="mk-cols">${buyCol}${sellCol}</div></div></div>`];
@@ -437,28 +437,29 @@ function tradeWindow() {
       <div class="nego-hints"></div>
       ${reply}
       <p class="nego-go"><button class="btn" data-act="offer">${uiIcon('mail')} 제안서 내밀기</button></p></div>`
-    : '<p class="win-note">협상은 거래 단계에서 할 수 있어요. 지도에서 나라를 누르면 그 나라 정보를 볼 수 있어요.</p>';
+    : '<p class="win-note">협상은 거래 단계에 할 수 있어요.</p>';
   return ['협상 · 직접 거래', `${requestBoard()}${form}<h3>주고받은 제안</h3><ul class="rows">${offers || '<li class="row">아직 제안이 없어요.</li>'}</ul>`];
 }
 
+// 버튼마다 '투자 단계가 아니에요'를 붙이지 않는다(창 위에 한 줄로)
+const why = (o) => (o.reasons || []).filter((r) => r !== '투자 단계가 아니에요');
 function investWindow() {
   const buys = S.phase === 'invest' ? upcomingBuys() : [], need = buys.reduce((a, x) => a + x.qty * x.price, 0);
   const inv = S.invest_options.map((o) => {
     const mats = [o.ore && `광물 ${o.ore}개`, o.machine_gen && `기계 ${o.machine_gen}세대 이상`].filter(Boolean);
     return `<li class="row">${icon(o.good)}<div class="name"><b>${esc(o.label)} Lv.${o.level} → ${o.next_level}</b>
-      <small>${o.main ? '대표 산업 · ' : o.new_industry ? '새 산업 · ' : ''}재료: ${mats.join(', ') || '없음'}</small>
-      ${o.ok ? '' : `<small class="dear">${esc(o.reasons.join(' · '))}</small>`}
-      ${o.ok && S.phase === 'invest' && need && S.cash - o.cost < need ? `<small class="dear">투자하면 ${S.cash - o.cost}G 남아요. ${esc(buysText(buys.slice(0, 2)))}를 사기 어려울 수 있어요.</small>` : ''}</div>
+      ${o.main || o.new_industry || mats.length ? `<small>${[o.main && '대표 산업', o.new_industry && '새 산업', mats.length && `재료 ${mats.join(', ')}`].filter(Boolean).join(' · ')}</small>` : ''}
+      ${o.ok || !why(o).length ? '' : `<small class="dear">${esc(why(o).join(' · '))}</small>`}
+      ${o.ok && S.phase === 'invest' && need && S.cash - o.cost < need ? `<small class="dear">투자하면 ${S.cash - o.cost}G 남아요 · 살 물건 약 ${need}G</small>` : ''}</div>
       <div class="price">${o.cost}G</div>${o.ok ? `<button class="btn" data-act="invest" data-good="${o.good}">투자</button>` : ''}</li>`;
   }).join('');
   const focus = `<div class="form"><div class="line"><label>다음 라운드 주력 산업 <select data-k="focus">${Object.keys(S.levels).map((g) => `<option value="${g}" ${g === S.next_focus ? 'selected' : ''}>${esc(label(g))}</option>`).join('')}</select></label>
     <button class="btn" data-act="focus">정하기</button></div></div>`;
   const plan = buys.length ? `<div class="money-plan ${S.cash >= need ? 'ok' : 'short'}"><b>${uiIcon('coin', 'coin')} 앞으로 살 물건</b>
-    <ul>${buys.map((x) => `<li>${icon(x.good)} <span>${x.round}라운드(${whenText(x.round)}) 정산</span> ${esc(label(x.good))} ${x.qty}개 <em>${costText(x.good, x.qty)}</em></li>`).join('')}</ul>
-    <p>지금 ${S.cash}G · 모두 사려면 최대 약 ${need}G${S.cash >= need ? '' : ` → <b>${need - S.cash}G 모자라요</b>. 투자하기 전에 남는 물건을 팔 계획을 세워요.`}</p></div>` : '';
-  return ['나라 경영', `${dashboardHtml()}${policyHtml()}${S.phase === 'invest' ? plan : ''}<p>대표 산업 <b>${esc(label(S.main))}</b> · 이번 주력 <b>${esc(label(S.focus))}</b> · 다음 주력 <b>${esc(label(S.next_focus))}</b></p>
-    ${S.phase === 'invest' ? '' : '<p class="win-note">투자는 투자 단계에서 할 수 있어요(1~7라운드, 라운드당 1번).</p>'}
-    <h3>산업 키우기</h3><ul class="rows">${inv || '<li class="row">지금 투자할 수 있는 산업이 없어요.</li>'}</ul>
+    <ul>${buys.map((x) => `<li>${icon(x.good)} ${esc(label(x.good))} ${x.qty}개 <span>${x.round}R</span> <em>${costText(x.good, x.qty)}</em></li>`).join('')}</ul>
+    <p>지금 ${S.cash}G · 필요 약 ${need}G${S.cash >= need ? '' : ` · <b>${need - S.cash}G 모자라요</b>`}</p></div>` : '';
+  return ['나라 경영', `${dashboardHtml()}${S.phase === 'invest' ? '' : '<p class="win-note">투자는 투자 단계에 라운드당 1번(1~7라운드)</p>'}${policyHtml()}${S.phase === 'invest' ? plan : ''}
+    <h3>산업 키우기 <small class="win-note">주력 ${esc(label(S.focus))}${S.next_focus !== S.focus ? ` → 다음 ${esc(label(S.next_focus))}` : ''}</small></h3><ul class="rows">${inv || '<li class="row">지금 투자할 수 있는 산업이 없어요.</li>'}</ul>
     ${S.phase === 'invest' ? `<h3>주력 산업</h3>${focus}` : ''}
     ${bankHtml()}`];
 }
@@ -466,6 +467,7 @@ function investWindow() {
 // ---------------------------------------------------------------- 나라 경영: 상황판 + 정책 카드 슬롯 (2026-12-01)
 // 상황판: 나라 살림을 한눈에(누르면 그 창). 정책 카드: 1·3·5라운드에 슬롯이 하나씩 열리고, 슬롯마다 카드 1장을 장착(그 라운드 투자 1번, 떼어 낼 수 없음).
 const CARD_ICON = { port: 'ship', office: 'mail', park: 'happy', green: 'compass' };
+const CARD_SHORT = { port: '수출 관세 절반 · 계약 3개', office: '협정 3개 · 신뢰도 +20', park: '만족도 라운드마다 +5', green: '우리 오염 절반 · 기여 +60' };
 function dashboardHtml() {
   const hap = (S.happiness || []).slice(-1)[0], prev = (S.happiness || []).slice(-2)[0];
   const lv = S.levels[S.main] || 0, ups = Object.values(S.levels).reduce((a, x) => a + x, 0);
@@ -494,14 +496,15 @@ function policyHtml() {
   const byKind = Object.fromEntries(fs.map((f) => [f.kind, f]));
   const slot = (x, i) => {
     if (!x.open) return `<div class="p-slot locked"><span class="lock">${uiIcon('pause')}</span><small>슬롯 ${i + 1}</small><b>${x.round}라운드에 열려요</b></div>`;
-    if (!x.card) return `<div class="p-slot empty"><small>슬롯 ${i + 1}</small><b>빈 슬롯</b><i>${S.phase === 'invest' ? '아래 카드를 장착하세요' : '투자 단계에 장착해요'}</i></div>`;
+    if (!x.card) return `<div class="p-slot empty"><small>슬롯 ${i + 1}</small><b>빈 슬롯</b>${S.phase === 'invest' ? '<i>아래 카드를 장착</i>' : ''}</div>`;
     const f = byKind[x.card] || {};
     return `<div class="p-slot on k-${x.card}"><span class="p-ico">${uiIcon(CARD_ICON[x.card] || 'badge')}</span><small>슬롯 ${i + 1} · ${x.since}R부터</small><b>${esc(f.label || x.card)}</b><i>${policyEffect(x.card)}</i></div>`;
   };
   const hand = fs.filter((f) => !f.built).map((f) => `<div class="p-card k-${f.kind} ${f.ok ? 'ready' : ''}"><span class="p-ico">${uiIcon(CARD_ICON[f.kind] || 'badge')}</span>
-    <b>${esc(f.label)}</b><small>${esc(f.text)}</small><em>${f.cost}G</em>
+    <b>${esc(f.label)}</b><small title="${esc(f.text)}">${esc(CARD_SHORT[f.kind] || f.text)}</small><em>${f.cost}G</em>
     ${f.ok ? `<button class="btn" data-act="build" data-kind="${f.kind}">장착</button>` : S.phase === 'invest' ? `<small class="dear">${esc(f.reasons.filter((r) => r !== '투자 단계가 아니에요').join(' · '))}</small>` : ''}</div>`).join('');
-  return `<h3>${uiIcon('badge')} 정책 카드 <small class="win-note">1·3·5라운드에 슬롯이 하나씩 열려요 · 장착하면 그 라운드 투자 1번 · 떼어 낼 수 없어요</small></h3>
+  return `<h3>${uiIcon('badge')} 정책 카드 ${helpBtn('policy')}</h3>
+    ${helpText('policy', '슬롯은 1·3·5라운드에 하나씩 열려요. 장착하면 그 라운드 투자 1번을 써요. 한 번 장착하면 떼어 낼 수 없어요.')}
     <div class="p-slots">${P.slots.map(slot).join('')}</div>
     ${hand ? `<div class="p-hand">${hand}</div>` : ''}`;
 }
@@ -519,14 +522,14 @@ function facilitiesHtml() {
 function bankHtml() {
   const L = S.loan; if (!L || !unlocked(S, 'bank')) return '';
   const a = L.active;
-  const body = a ? `<p class="loan-now">${uiIcon('coin', 'coin')} <b>${a.amount}G</b>를 빌렸어요. <b>${a.due_round}라운드(${whenText(a.due_round)})</b> 거래가 끝날 때 <b>${a.due}G</b>를 갚아요
-      ${S.cash >= a.due ? '<em class="ok">지금 돈으로 갚을 수 있어요</em>' : `<em class="short">지금 ${S.cash}G · ${a.due - S.cash}G 더 모아야 해요</em>`}</p>`
+  const body = a ? `<p class="loan-now">${uiIcon('coin', 'coin')} 빌린 돈 <b>${a.amount}G</b> · <b>${a.due_round}R</b>에 <b>${a.due}G</b> 갚기
+      ${S.cash >= a.due ? '<em class="ok">갚을 수 있어요</em>' : `<em class="short">${a.due - S.cash}G 더 필요</em>`}</p>`
     : `<ul class="rows">${L.options.map((o) => `<li class="row"><div class="name"><b>${o.amount}G 빌리기</b>
-      <small>${o.due_round}라운드(${whenText(o.due_round)}) 거래가 끝날 때 ${o.repay}G 갚기</small></div>
+      <small>${o.due_round}R에 ${o.repay}G 갚기</small></div>
       ${L.ok ? `<button class="btn ghost" data-act="loan" data-amount="${o.amount}">빌리기</button>` : ''}</li>`).join('')}</ul>
       ${L.ok ? '' : `<p class="win-note">${esc(L.reason)}</p>`}${L.last && L.last.status === 'unpaid' ? `<p class="dear">갚지 못한 빚 ${L.last.due}G</p>` : ''}`;
-  return `<h3>은행 대출 <small class="win-note">이자 ${L.rate}% · ${L.term}라운드 뒤 갚기 · 한 번에 하나</small></h3>${body}
-    <p class="win-note">갚는 날 돈이 모자라면 있는 만큼 갚고, 남은 돈에 ${L.late}%가 붙어 다음 라운드로 넘어가요.</p>`;
+  return `<h3>은행 대출 <small class="win-note">이자 ${L.rate}%</small> ${helpBtn('bank')}</h3>
+    ${helpText('bank', `${L.term}라운드 뒤 거래가 끝날 때 갚아요. 한 번에 하나만. 돈이 모자라면 있는 만큼 갚고, 남은 돈에 ${L.late}%가 붙어 다음 라운드로 넘어가요.`)}${body}`;
 }
 
 // ---------------------------------------------------------------- 지구촌: 오염 게이지·구호·기여 점수 (RULES_v1 12절)
@@ -548,29 +551,30 @@ function drawGlobe() {
       <g clip-path="url(#gl-c)">${smoke}</g><circle cx="32" cy="32" r="27" fill="url(#gl-s)"/></svg>
     <span class="globe-num">${Math.round(lv)}</span><small>${t}</small></button>`, drafts);
 }
+const ORG_SHORT = { unhcr: '난민 돕기', wfp: '굶주린 사람에게 식량', msf: '아픈 사람 치료', wwf: '자연 지키기 · 보내면 오염 ↓' };
 function globeWindow() {
   const P = S.pollution, A = S.aid;
   if (!P || !A) return ['지구촌', '<p>학생이 있는 게임에서만 열려요.</p>'];
   const [t, cls] = STAGE[P.stage];
   const marks = P.stages.map((x) => `<i class="mark" style="left:${x}%"></i>`).join('');
-  const hist = P.history.length ? `<p class="win-note">지난 라운드: ${P.history.map((h) => `${h.round}R ${Math.round(h.after)}`).join(' → ')}</p>` : '';
-  const now = P.crisis_now ? '<p class="dear">위기 단계: 이번 라운드 모든 나라 식량 생산 −1, 정산 때 만족도 −5</p>'
-    : P.climate_now.length ? `<p class="dear">기후변화: 이번 라운드 ${P.climate_now.map((x) => `${esc(x.label)} ${esc(label(x.good))} ${x.delta}`).join(', ')}</p>` : '';
+  const hist = P.history.length ? ` · 지난 ${P.history.map((h) => `${h.round}R ${Math.round(h.after)}`).join(' → ')}` : '';
+  const now = P.crisis_now ? '<p class="dear">위기! 모든 나라 식량 −1 · 만족도 −5</p>'
+    : P.climate_now.length ? `<p class="dear">기후변화: ${P.climate_now.map((x) => `${esc(x.label)} ${esc(label(x.good))} ${x.delta}`).join(', ')}</p>` : '';
   const food = S.stock.filter((r) => ['wheat', 'banana'].includes(r.good) && r.free > 0);
-  const org = (o) => `<li class="row org ${o.urgent ? 'urgent' : ''}"><div class="name"><b>${esc(o.label)}${o.urgent ? ` <span class="tag">긴급 요청 · 기여 ${A.urgent_bonus}배</span>` : ''}</b><small>${esc(o.text)} (${esc(o.page)})</small></div>
+  const org = (o) => `<li class="row org ${o.urgent ? 'urgent' : ''}"><div class="name" title="${esc(o.text)}"><b>${esc(o.label)}${o.urgent ? ` <span class="tag">긴급 · 기여 ${A.urgent_bonus}배</span>` : ''}</b><small>${esc(ORG_SHORT[o.id] || o.text)}</small></div>
     <div class="controls">${stepper('dc-' + o.id, { max: Math.max(1, S.cash), value: 10, step: 10, label: '보낼 돈', unit: 'G' })}<button class="btn ghost" data-act="donate-cash" data-org="${o.id}">돈 보내기</button>
     ${o.goods.length && food.length ? `<select data-k="dg-${o.id}">${food.map((r) => `<option value="${r.good}">${esc(r.label)} (창고 ${r.free})</option>`).join('')}</select>${stepper('dgq-' + o.id, { max: Math.max(1, ...food.map((r) => r.free)), label: '보낼 수량', unit: '개' })}<button class="btn ghost" data-act="donate-good" data-org="${o.id}">식량 보내기</button>` : ''}</div></li>`;
   const pct = Math.min(100, Math.round(100 * A.contrib / A.goal));
   return ['지구촌', `
-    <h3>${uiIcon('compass')} 지구 오염 게이지 <small class="win-note">모든 나라가 함께 받는 결과</small></h3>
+    <h3>${uiIcon('compass')} 지구 오염 ${helpBtn('gauge')}</h3>
+    ${helpText('gauge', `연료·광물·기계·전자제품을 만들면 올라가고, 라운드마다 ${P.recover}씩 내려가요. <b>${P.stages[0]}</b> 넘으면 기후변화, <b>${P.stages[1]}</b> 넘으면 모든 나라 식량이 줄어요.`)}
     <div class="globe-gauge ${cls}"><span class="gauge-track">${marks}<i style="width:${Math.min(100, P.level)}%"></i></span><b>${P.level} / 100 · ${t}</b></div>
-    <p class="board-tip">모든 나라가 연료·광물·기계·전자제품을 만들 때마다 게이지가 올라요(라운드마다 자연이 ${P.recover}만큼 되살려요). <b>${P.stages[0]}</b>을 넘으면 기후변화로 한 나라의 식량이 줄고, <b>${P.stages[1]}</b>을 넘으면 모든 나라 식량이 줄고 만족도가 떨어져요. 지구촌 문제는 우리 모두의 문제예요(교과서 142~146쪽).</p>
-    ${now}${hist}
-    <p class="win-note">우리 나라가 지난 라운드에 낸 오염: <b>${P.mine_last ?? 0}</b>${P.green ? ' (재생 에너지 발전소로 절반)' : ' · 투자 창의 재생 에너지 발전소로 절반이 돼요'}</p>
-    <h3>${uiIcon('happy')} 지구촌 기여 <small class="win-note">점수 ${A.points}/${A.max_points}점</small></h3>
-    <div class="contrib"><span class="deal-bar"><i style="width:${pct}%"></i></span><small>기여 ${A.contrib} / ${A.goal} — 구호로 보낸 돈·식량(기준 가격), 산업 투자와 시설에 쓴 돈이 모두 쌓여요</small></div>
-    <h3>${uiIcon('mail')} 구호 보내기 <small class="win-note">국제기구 · 비정부 기구</small></h3>
-    <p class="board-tip">남는 식량이나 돈을 보내 지구촌 문제 해결을 도와요. 세계 자연 기금에 보내면 기여 ${A.wwf_per_point}마다 오염 게이지가 1 내려가요. 이번 라운드 사건과 맞는 단체는 긴급 요청이라 기여가 ${A.urgent_bonus}배예요.</p>
+    ${now}<p class="win-note">우리 배출 <b>${P.mine_last ?? 0}</b>${P.green ? ' (발전소로 절반)' : ''}${hist}</p>
+    <h3>${uiIcon('happy')} 지구촌 기여 <small class="win-note">${A.points}/${A.max_points}점</small> ${helpBtn('contrib')}</h3>
+    ${helpText('contrib', '구호로 보낸 돈·식량과 산업 투자·정책 카드에 쓴 돈이 쌓여요.')}
+    <div class="contrib"><span class="deal-bar"><i style="width:${pct}%"></i></span><small>${A.contrib} / ${A.goal}</small></div>
+    <h3>${uiIcon('mail')} 구호 보내기 ${helpBtn('aid')}</h3>
+    ${helpText('aid', `남는 돈이나 식량을 보내요. 세계 자연 기금은 기여 ${A.wwf_per_point}마다 오염 −1. '긴급' 단체는 기여 ${A.urgent_bonus}배.`)}
     <ul class="rows">${A.orgs.map(org).join('')}</ul>
     ${A.mine.length ? `<details class="deal-past"><summary>우리가 보낸 구호 ${A.mine.length}건</summary><ul class="rows">${A.mine.map((x) => `<li class="row"><div class="name"><b>${x.round}R · ${esc((A.orgs.find((o) => o.id === x.org) || {}).label || x.org)}</b><small>${x.good ? `${esc(label(x.good))} ${x.qty}개` : `${x.cash}G`} → 기여 +${x.points}${x.urgent ? ' (긴급)' : ''}</small></div></li>`).join('')}</ul></details>` : ''}`];
 }
@@ -585,17 +589,17 @@ function dealsHot() { return dealsOpen() && (S.contracts || []).some((k) => k.st
 function contractRow(k) {
   const left = k.qty - k.delivered, free = stockOf(k.good).free;
   const head = `${countryFlag(k.buyer)}<div class="name"><b>${esc(k.buyer_label)} · ${icon(k.good)} ${esc(k.label)} ${k.qty}개</b>
-    <small>개당 <b>${k.price}G</b>(기준 ${S.quotes[k.good][1]}G) · 다 보내면 보너스 <b>${k.bonus}G</b> · ${k.deadline}라운드(${whenText(k.deadline)}) 거래 끝까지</small>`;
+    <small>개당 <b>${k.price}G</b> (기준 ${S.quotes[k.good][1]}G) · 보너스 <b>${k.bonus}G</b> · ${k.deadline}R까지</small>`;
   if (k.status === 'offer') {
-    return `<li class="row deal offer">${head}<small>모두 ${k.qty * k.price + k.bonus}G · 지금 창고 ${free}개</small></div>
+    return `<li class="row deal offer">${head}<small>모두 ${k.qty * k.price + k.bonus}G · 창고 ${free}개</small></div>
       ${dealsOpen() ? `<button class="btn" data-act="take" data-id="${k.id}">계약하기</button>` : ''}</li>`;
   }
   if (k.status === 'active') {
     const can = Math.min(left, free);
     return `<li class="row deal active">${head}<span class="deal-bar"><i style="width:${Math.round(100 * k.delivered / k.qty)}%"></i></span>
-      <small>${k.delivered}/${k.qty}개 보냄 · ${left}개 남음 · 받은 돈 ${k.paid}G</small></div>
+      <small>${k.delivered}/${k.qty}개 보냄 · 받은 돈 ${k.paid}G</small></div>
       ${trading() && can > 0 ? `<div class="controls">${stepper('dq-' + k.id, { max: can, value: can, label: '보낼 수량', unit: '개' })}<button class="btn" data-act="deliver" data-id="${k.id}">보내기</button></div>`
-        : `<small class="win-note">${trading() ? `창고에 ${esc(k.label)}이(가) 없어요` : '거래 단계에 보낼 수 있어요'}</small>`}</li>`;
+        : `<small class="win-note">${trading() ? '창고에 없어요' : '거래 단계에 보내요'}</small>`}</li>`;
   }
   const st = { done: ['완료', 'ok'], failed: ['기한 지남 · 신뢰도 −10', 'dear'], expired: ['받지 않음', ''] }[k.status] || ['', ''];
   return `<li class="row deal past"><div class="name"><b>${esc(k.buyer_label)} · ${esc(k.label)} ${k.delivered}/${k.qty}개</b><small class="${st[1]}">${st[0]}</small></div></li>`;
@@ -615,18 +619,23 @@ function dealsWindow() {
       : inc ? `<button class="btn" data-act="fta-respond" data-id="${inc.id}" data-acc="1">수락</button><button class="btn ghost" data-act="fta-respond" data-id="${inc.id}" data-acc="0">거절</button>`
         : out ? '<em>답을 기다려요</em>'
           : partners.length >= S.fta_limit ? '' : `<button class="btn ghost" data-act="fta" data-to="${n}">협정 맺기</button>`;
-    return `<li class="row fta">${countryFlag(n)}<div class="name"><b>${esc(gname(n))}</b><small>${ai ? `AI 나라 · 신뢰도 ${t}${partners.includes(n) ? '' : t >= S.fta_ai_trust ? ' (협정 가능)' : ` (${S.fta_ai_trust} 이상이면 협정)`}` : '학생 나라 · 상대가 수락해야 해요'}</small></div><div class="controls">${ctl}</div></li>`;
+    return `<li class="row fta">${countryFlag(n)}<div class="name"><b>${esc(gname(n))}</b><small>${ai ? `신뢰도 ${t}` : '학생 나라'}</small></div><div class="controls">${ctl}</div></li>`;
   };
   return ['계약 · 무역 협정', `
-    <h3>${uiIcon('news')} 납품 계약 <small class="win-note">받은 계약 ${active.length}/${S.contract_limit}개</small></h3>
-    <p class="board-tip">AI 나라 정부가 시장보다 비싸게 사 줘요. 기한 안에 다 보내면 보너스! 못 지키면 그 나라 신뢰도가 떨어져요.</p>
+    <h3>${uiIcon('news')} 납품 계약 <small class="win-note">${active.length}/${S.contract_limit}개</small> ${helpBtn('contract')}</h3>
+    ${helpText('contract', '다른 나라 정부가 시장보다 비싸게 사 줘요. 기한 안에 다 보내면 보너스, 못 지키면 그 나라 신뢰도 −10.')}
     <ul class="rows">${[...active, ...offers].map(contractRow).join('') || '<li class="row">지금은 계약이 없어요.</li>'}</ul>
     ${past.length ? `<details class="deal-past"><summary>지난 계약 ${past.length}개</summary><ul class="rows">${past.map(contractRow).join('')}</ul></details>` : ''}
-    <h3>${uiIcon('mail')} 무역 협정 · 관세 <small class="win-note">협정 ${partners.length}/${S.fta_limit}개</small></h3>
-    <p class="board-tip">물건을 사는 나라 정부가 판 나라에게서 판매액의 <b>${T.rate}%</b>를 관세로 걷어요${T.export_rate !== T.rate ? `(우리는 항구 확장으로 ${T.export_rate}%)` : ''}. 협정을 맺은 나라끼리는 관세가 없어요.</p>
-    <p class="tariff-sum">이번 라운드 관세: 낸 돈 <b>${T.paid_round || 0}G</b> · 걷은 돈 <b>${T.collected_round || 0}G</b> <small>(지금까지 ${T.paid_total || 0}G 냄 · ${T.collected_total || 0}G 걷음)</small></p>
+    <h3>${uiIcon('mail')} 무역 협정 · 관세 <small class="win-note">협정 ${partners.length}/${S.fta_limit}개 · 관세 ${T.export_rate ?? T.rate}%</small> ${helpBtn('fta')}</h3>
+    ${helpText('fta', `물건을 판 나라는 판매액의 ${T.rate}%를 관세로 내요. 협정을 맺은 나라끼리는 관세가 없어요. AI 나라와는 신뢰도 ${S.fta_ai_trust} 이상이면 협정할 수 있어요.`)}
+    <p class="tariff-sum" title="지금까지 ${T.paid_total || 0}G 냄 · ${T.collected_total || 0}G 걷음">이번 라운드 관세 · 냄 <b>${T.paid_round || 0}G</b> · 걷음 <b>${T.collected_round || 0}G</b></p>
     <ul class="rows">${others.map(ftaRow).join('')}</ul>`];
 }
+
+// ---------------------------------------------------------------- 규칙 설명 '?' (사용자 2026-12-02: 설명 문장은 늘 펼치지 않는다)
+const helpOpen = new Set();
+const helpBtn = (id) => `<button class="help-q" data-act="help" data-help="${id}" aria-expanded="${helpOpen.has(id)}" aria-label="설명 보기" title="설명 보기">?</button>`;
+const helpText = (id, html) => (helpOpen.has(id) ? `<p class="board-tip help-text">${html}</p>` : '');
 
 // ---------------------------------------------------------------- 정산 달력·나라 소개
 // 정산 = 라운드가 끝날 때 창고에서 필요한 물건을 쓰는 것(state.settlement_plan: 1~9라운드에 필요한 개수)
@@ -660,12 +669,12 @@ function deadlines() {
 }
 // 몇 라운드 뒤인지: 이번 라운드 / 다음 라운드 / N라운드 뒤
 function whenText(r) { const k = r - S.round; return k <= 0 ? '이번 라운드' : k === 1 ? '다음 라운드' : `${k}라운드 뒤`; }
-function deadlineText(x) {
-  if (x.contract) return `${x.round}라운드(${whenText(x.round)}) 거래 끝까지 ${x.contract}에 ${label(x.good)} ${x.need}개 더 납품 (지금 창고 ${x.have}개)`;
-  if (x.loan) return `${x.round}라운드(${whenText(x.round)}) 거래가 끝날 때 대출 ${x.need}G 갚기 (지금 ${x.have}G)`;
-  return x.food ? `${x.round}라운드(${whenText(x.round)})부터 밀·바나나가 ${x.need}개씩 필요해요`
-    : x.keep ? `${x.round}라운드(${whenText(x.round)}) 정산 때 ${label(x.good)} ${x.need}개를 가지고 있어야 해요 (쓰지 않고 가지고만 있으면 돼요)`
-      : `${x.round}라운드(${whenText(x.round)}) 정산 전까지 ${label(x.good)} ${x.need}개가 필요해요`;
+// 짧게(사용자 2026-12-02): 무엇 몇 개 · 몇 라운드. 목록에서는 라운드를 제목에 한 번만 쓴다(withRound = false)
+function deadlineText(x, withRound = true) {
+  const r = withRound ? ` · ${x.round}R` : '';
+  if (x.contract) return `${x.contract} 납품 ${label(x.good)} ${x.need}개${r}`;
+  if (x.loan) return `대출 ${x.need}G 갚기${r}`;
+  return x.food ? `밀·바나나 ${x.need}개씩${withRound ? ` · ${x.round}R부터` : ' (이번부터)'}` : x.keep ? `${label(x.good)} ${x.need}개 갖고 있기${r}` : `${label(x.good)} ${x.need}개${r}`;
 }
 // 앞으로 사야 할 물건(우리가 만들지 않는 것만): 정산 달력을 따라 창고를 써 보며 처음 모자라는 라운드와 대략 값
 // 값 = 시장의 가장 싼 다른 나라 물건. 시장에 없으면 지금 시세로 어림한다. 기계·전자제품은 만드는 나라가 다음 라운드에
@@ -703,7 +712,7 @@ function nextDeadlines() {
 }
 function deadlineList() {
   const d = nextDeadlines();
-  return d.length ? `<ul class="deadlines">${d.map((x) => `<li class="${x.food ? '' : x.have >= x.need ? 'ok' : 'short'}">${x.food ? icon('wheat') + icon('banana') : x.loan ? uiIcon('coin', 'coin') : icon(x.good)}<span class="dl-text">${esc(deadlineText(x))}</span>${x.food ? '' : `<em>${x.have >= x.need ? '준비됨' : `${x.need - x.have}${x.loan ? 'G' : '개'} 더`}</em>`}</li>`).join('')}</ul>` : '';
+  return d.length ? `<ul class="deadlines">${d.map((x) => `<li class="${x.food ? '' : x.have >= x.need ? 'ok' : 'short'}" data-round="${x.round}">${x.food ? icon('wheat') + icon('banana') : x.loan ? uiIcon('coin', 'coin') : icon(x.good)}<span class="dl-text">${esc(deadlineText(x, false))}</span>${x.food ? '' : `<em>${x.have >= x.need ? '준비됨' : `${x.need - x.have}${x.loan ? 'G' : '개'} 더`}</em>`}</li>`).join('')}</ul>` : '';
 }
 function calendarHtml() {
   // 앞으로 3라운드만(사용자 2026-12-02: 9라운드 표·창고 열은 너무 복잡). 필요 없는 물건 줄은 뺀다
@@ -712,7 +721,7 @@ function calendarHtml() {
   const head = plan.map((p) => `<th class="${p.round === S.round ? 'now' : ''}">${p.round === S.round ? '이번' : `${p.round}R`}<small>${p.round === S.round ? `${p.round}R` : whenText(p.round)}</small></th>`).join('');
   const rows = CAL_GOODS.filter((g) => plan.some((p) => needIn(p.round, g))).map((g) => `<tr><th>${icon(g)}<span>${esc(label(g))}</span></th>${plan.map((p) => { const n = needIn(p.round, g); return `<td class="${p.round === S.round ? 'now' : ''}${n && (g === 'fuel' || g === 'ore') ? ' op' : ''}">${n ? `${n}개` : '-'}</td>`; }).join('')}</tr>`).join('');
   return `<div class="cal-wrap"><table class="settle-cal"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="win-note">라운드가 끝날 때 창고에서 쓰는 개수예요. 전자제품은 쓰지 않고 가지고만 있으면 돼요.</p>`;
+    <p class="win-note">라운드가 끝날 때 쓰는 개수 · 전자제품은 갖고만 있으면 돼요</p>`;
 }
 // HUD: 다음 정산 준비(연료·광물 마감)
 function settleChip() {
@@ -734,12 +743,11 @@ function introBody() {
   return `
     <p class="intro-lead">${esc(GOOD_STORY[S.main] || '')} 이제 여러분이 ${esc(S.label)}를 이끌어요.</p>
     <div class="intro-grid">
-      <div class="intro-box main"><small>대표 산업(처음 주력 산업)</small><b>${icon(S.main)} ${esc(label(S.main))} <span class="lv">Lv.${S.levels[S.main] || 0}</span></b>
-        <p>우리 나라가 가장 잘 만드는 물건이에요. 다른 나라에 팔아 수출 목표를 채워요. 이 산업을 한 번 이상 키우면 산업 점수 만점이에요.</p></div>
+      <div class="intro-box main"><small>대표 산업</small><b>${icon(S.main)} ${esc(label(S.main))} <span class="lv">Lv.${S.levels[S.main] || 0}</span></b>
+        <p>한 번 키우면 산업 점수 만점</p></div>
       <div class="intro-box"><small>우리가 만드는 물건</small><b>${made.map((g) => `${icon(g)} ${esc(label(g))} <span class="lv">Lv.${S.levels[g]}</span>`).join('<br>')}</b></div>
-      <div class="intro-box need"><small>다른 나라에서 구해야 하는 물건</small><b>${buy.map((g) => `${icon(g)} ${esc(label(g))}`).join('<br>') || '없어요'}</b>
-        <p>정산에 필요한데 우리가 만들지 않는 물건이에요.</p></div>
-      ${target ? `<div class="intro-box"><small>수출 목표</small><b>${target}G</b><p>다른 나라가 실제로 쓴 우리 물건의 값을 모아요.</p></div>` : ''}
+      <div class="intro-box need"><small>사 와야 하는 물건</small><b>${buy.map((g) => `${icon(g)} ${esc(label(g))}`).join('<br>') || '없어요'}</b></div>
+      ${target ? `<div class="intro-box"><small>수출 목표</small><b>${target}G</b><p>다른 나라가 쓴 우리 물건 값</p></div>` : ''}
     </div>
     ${loreHtml(S.country, esc)}`;
 }
@@ -789,16 +797,16 @@ function goalsWindow() {
     <div class="stat"><span>평균 만족도</span><b>${fmt(p.avg_happy)}</b></div>
     <div class="stat"><span>운영 자원 부족</span><b>${p.operating_short_days}일</b></div>
     <div class="stat"><span>급히 산 자원 비용</span><b>${p.emergency_paid}G</b></div>
-    <h3>배지</h3>${fun ? fun.badgesHtml() : ''}
+    <h3>배지 <small class="win-note">${fun ? `${fun.earnedCount()}/${fun.badgeTotal}` : ''}</small></h3>${fun ? fun.badgesHtml(true) : ''}
     <h3>이번 라운드 정산</h3><table><thead><tr><th>물건</th><th>쓰임</th><th>필요</th><th>창고</th><th>상태</th></tr></thead><tbody>${st}</tbody></table>
-    <h3>다음 정산</h3>${deadlineList()}
+    <h3>다음 정산${nextDeadlines().length ? ` · ${nextDeadlines()[0].round}R` : ''}</h3>${deadlineList()}
     <p><button class="btn ghost" data-act="win" data-win="calendar">정산 달력 보기</button> <button class="btn ghost" data-act="win" data-win="intro">우리 나라 소개 다시 보기</button></p>`];
 }
 // 정산 달력 창: 위쪽 라운드 표시·정산 준비 칩을 누르면 열린다
 function calendarWindow() {
   const d = nextDeadlines();
   return ['정산 달력', `
-    <h3>바로 다음 정산${d.length ? ` · ${d[0].round}라운드(${whenText(d[0].round)})` : ''}</h3>${deadlineList() || '<p class="win-note">남은 정산이 없어요.</p>'}
+    <h3>다음 정산${d.length ? ` · ${d[0].round}R (${whenText(d[0].round)})` : ''}</h3>${deadlineList() || '<p class="win-note">남은 정산이 없어요.</p>'}
     <h3>앞으로 3라운드</h3>${calendarHtml()}`];
 }
 
@@ -975,6 +983,7 @@ async function act(el) {
   if (!me) return;
   if (a === 'win') { win = win === el.dataset.win ? null : el.dataset.win; return draw(); }
   if (a === 'sound') { fun?.toggleSound(); return drawMenu(); }
+  if (a === 'help') { const k = el.dataset.help; if (helpOpen.has(k)) helpOpen.delete(k); else helpOpen.add(k); return drawWindow(); }
   if (a === 'step') {
     const box = el.closest('.stepper'), input = box.querySelector('input'), lo = Number(box.dataset.min), hi = Number(box.dataset.max), st = Number(box.dataset.step) || 1;
     let v = num(input.value); if (!Number.isFinite(v)) v = lo;

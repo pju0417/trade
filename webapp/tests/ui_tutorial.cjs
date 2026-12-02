@@ -62,7 +62,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await fr.locator('#hud-top button.res.turn').click({ force: true });
   await p.waitForTimeout(400);
   const cal = (await fr.locator('#window').innerText()).replace(/\s+/g, ' ');
-  const rounds = await fr.locator('#window .deadlines .dl-text').evaluateAll((xs) => [...new Set(xs.map((x) => (x.textContent.match(/^(\d+)라운드/) || [])[1]))]);
+  const rounds = await fr.locator('#window .deadlines .dl-text').evaluateAll((xs) => [...new Set(xs.map((x) => x.closest('li').dataset.round))]);
   check('T7 round label opens calendar', cal.includes('정산 달력') && (await fr.locator('#window .settle-cal').count()) === 1, cal.slice(0, 60));
   check('T7 only the next settlement', rounds.length === 1, JSON.stringify(rounds));
   await p.screenshot({ path: `${OUT}/t7-calendar.png` });

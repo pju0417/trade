@@ -148,9 +148,12 @@ export function createFun({ root, storageKey, toast, onAction }) {
     }
     if (fresh.length) store.set(storageKey + ':badges', JSON.stringify([...earned]));
   }
-  function badgesHtml() {
+  // compact(목표 창): 이름만, 못 받은 배지는 흐린 그림만(설명은 마우스를 올리면). 시상식은 설명까지
+  function badgesHtml(compact = false) {
+    if (compact) return `<div class="fun-badges compact">${BADGES.map(([id, title, text]) => `<div class="fun-badge ${earned.has(id) ? 'got' : ''}" title="${esc(title)}: ${esc(text)}"><span class="fb-ico">${badgeIcon(id)}</span>${earned.has(id) ? `<b>${esc(title)}</b>` : ''}</div>`).join('')}</div>`;
     return `<div class="fun-badges">${BADGES.map(([id, title, text]) => `<div class="fun-badge ${earned.has(id) ? 'got' : ''}" title="${esc(text)}"><span class="fb-ico">${badgeIcon(id)}</span><b>${esc(title)}</b><small>${earned.has(id) ? esc(text) : '아직'}</small></div>`).join('')}</div>`;
   }
+  const earnedCount = () => earned.size;
 
   // ---- round start card: summary of round r-1 + newspaper
   function mood(h) { return h == null ? 'neutral' : h >= 85 ? 'happy' : h >= 65 ? 'neutral' : 'sad'; }
@@ -239,6 +242,7 @@ export function createFun({ root, storageKey, toast, onAction }) {
 
   return {
     badgesHtml,
+    earnedCount, badgeTotal: BADGES.length,
     soundOn: () => sound,
     toggleSound() { sound = !sound; store.set('trade-sound', sound ? '1' : '0'); if (sound) play('coin'); return sound; },
     update(state) {
