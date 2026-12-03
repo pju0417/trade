@@ -388,6 +388,7 @@ function marketWindow() {
   const buyCol = `<section class="mk-col buy"><h4>${uiIcon('market')} 사기 <small>${trading() ? '초록 = 기준보다 쌈' : '거래 단계에 살 수 있어요'}</small></h4>
     <ul class="rows">${buy || `<li class="row empty">지금 시장에 ${esc(label(g))}이(가) 없어요.${trading() ? ' 협상 테이블에서 직접 사 볼 수 있어요.' : ''}</li>`}</ul></section>`;
   const sellCol = `<section class="mk-col sell"><h4>${uiIcon('listing')} 팔기 <small>판매 중엔 정산에 못 써요 · 안 팔리면 돌아와요</small></h4>
+    ${S.tariff ? `<p class="tariff-note">${uiIcon('coin', 'coin')} 팔리면 판매액의 <b>${S.tariff.export_rate}%</b>는 관세로 내요${(S.ftas || []).length ? ` · 협정국(${S.ftas.map((n) => esc(gname(n))).join('·')})은 0%` : ''}</p>` : ''}
     ${selling() ? requestBoard(g) : ''}<ul class="rows">${selling() ? (sell || `<li class="row empty">창고에 내놓을 ${esc(label(g))}이(가) 없어요.</li>`) : '<li class="row empty">팔기는 판매 등록·거래 단계에 할 수 있어요.</li>'}</ul>
     ${mine ? `<h5>내 판매 목록</h5><ul class="rows">${mine}</ul>` : ''}</section>`;
   return [`시장 · ${S.phase_label}`, `<div class="mk">${marketShelf(g, offers)}<div class="mk-main">${head}<div class="mk-cols">${buyCol}${sellCol}</div></div></div>`];
@@ -867,6 +868,19 @@ function drawWindow() {
   syncOfferForm();
 }
 
+// 관세 영수증: 판 나라가 판매액의 관세를 내고, 산 나라 정부가 걷는다(협정국은 0%). 학생이 낀 돈 거래만.
+function tariffReceipt(kind, to, cash) {
+  if (kind === 'barter') return '';
+  const fta = (S.ftas || []).includes(to);
+  if (kind === 'sell') {
+    const rate = fta ? 0 : S.tariff.export_rate, t = Math.round(cash * rate / 100), full = Math.round(cash * S.tariff.rate / 100);
+    return `<div class="tariff-receipt ${fta ? 'fta' : ''}"><span>받을 돈 <b>${cash}G</b></span><span>관세 ${rate}% <b class="down">−${t}G</b></span><span>실제로 받는 돈 <b>${cash - t}G</b></span>
+      ${fta ? `<em>협정국이라 관세 0G · ${full}G 아낌</em>` : `<em>협정을 맺으면 관세 0G(${t}G 아낌)</em>`}</div>`;
+  }
+  const rate = fta ? 0 : S.tariff.rate, t = Math.round(cash * rate / 100);
+  return `<div class="tariff-receipt buy ${fta ? 'fta' : ''}"><span>낼 돈 <b>${cash}G</b></span>${fta ? '<em>협정국이라 관세 없음</em>' : `<span>상대가 내는 관세 <b class="up">+${t}G</b> → 우리 정부</span>`}</div>`;
+}
+
 // 협상 테이블 도움말: 전체 값 ÷ 수량 = 개당 값, 의뢰 한도(개당 값 × 수량 = 전체 최대), 판매 중이라 못 쓰는 재고
 function syncNegoHints() {
   const form = $('.offer-form'); if (!form) return;
@@ -878,8 +892,7 @@ function syncNegoHints() {
     const per = Number.isFinite(cash) ? Math.round(cash / qty * 10) / 10 : null;
     const req = negoReq && kind === 'sell' && negoReq.to === to && negoReq.good === good ? negoReq : null;
     calc.innerHTML = kind === 'barter' ? '' : `${esc(label(good))} ${qty}개에 전체 <b>${Number.isFinite(cash) ? cash : '-'}G</b> = 개당 <b>${per === null ? '-' : per}G</b>`
-      + (kind === 'sell' && S.tariff && !(S.ftas || []).includes(to) && Number.isFinite(cash)
-        ? `<br><small>관세 ${S.tariff.export_rate}%를 내면 실제로 약 ${cash - Math.round(cash * S.tariff.export_rate / 100)}G를 받아요</small>` : '')
+      + (S.tariff && Number.isFinite(cash) && cash > 0 ? tariffReceipt(kind, to, cash) : '')
       + (req ? `<br><span class="${qty > req.qty || (per !== null && per > req.price) ? 'over' : 'fit'}">의뢰 한도: 개당 ${req.price}G 이하, ${req.qty}개까지 → ${Math.min(qty, req.qty)}개면 전체 <b>${Math.min(qty, req.qty) * req.price}G</b>까지 받아 줘요</span>` : '');
   }
   if (hints) {

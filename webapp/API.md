@@ -67,7 +67,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `settlement_plan` | 정산 달력(읽기만) `[{round, rows:[{good, label, need, kind}]}]` 1~9라운드. `kind` = `food`(밀·바나나, 1→5R 2→8R 3개) · `life`(전자제품, 없어지지 않음) · `operating`(연료·광물 1개). `settlement_preview`와 같은 계산 |
 | `invest_options` | `[{good, label, level, next_level, new_industry, main, cost, ore, machine_gen, ok, reasons:[...]}]` |
 | `offers` | 나와 관련된 제안 `[{id, round, from, to, kind, give, get, cash, status, note}]` |
-| `transactions_this_round` | `[{channel, legs:[{seller, buyer, good, label, gen, qty}], cash:{payer, payee, amount}}]` |
+| `transactions_this_round` | `[{channel, legs:[{seller, buyer, good, label, gen, qty}], cash:{payer, payee, amount}, tariff:{amount, payer, collector, saved, fta} 또는 null}]` (관세는 학생이 낀 돈 거래만) |
 | `progress` | `{export_value, export_target, main_levelled, avg_happy, operating_short_days, emergency_paid}` |
 | `happiness`, `cash_by_round`, `upgrades`, `trust` | 라운드별 만족도·현금, 투자 기록, 나라별 신뢰도 |
 | `quotes`, `prices`, `base_prices` | 기준 가격 `{good:{gen:G}}`, 시세, 기초 가격 |
@@ -78,7 +78,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `room` | 진행 정보 `{code, mode, paused, ready:[나라], need:[나라], countdown_ms, deadline_ms, phase_seconds, advisor, unlock, tutorial}`. `advisor` = 선장 도움 수준(`many`·`normal`·`alerts`·`off`, 교사가 정함). `unlock` = 학생 화면 기능 열기(`step` 라운드마다 하나씩, `all` 처음부터, `js/unlock.js`, 화면만 바뀜). `tutorial` = 연습 항해(`play.html?tutorial=1`, 3라운드 미션, `js/tutorial-ui.js`). 남은 시간은 상태를 받은 순간 기준(받은 뒤 흐른 시간을 빼서 표시; `paused`면 멈춤) |
 | `contracts`, `contract_limit` | 납품 계약 `[{id, round, buyer, buyer_label, good, label, gen, qty, price, bonus, deadline, delivered, paid, status: offer·active·done·failed·expired}]` (RULES_v1 11절) |
 | `ftas`, `fta_limit`, `fta_ai_trust`, `fta_offers` | 협정 상대 나라 목록, 한도, AI가 받아 주는 신뢰도, 학생끼리 제안 `[{id, from, to, status}]` |
-| `tariff` | `{rate, export_rate, paid_round, collected_round, paid_total, collected_total}` 관세(%·G) |
+| `tariff` | `{rate, export_rate, paid_round, collected_round, paid_total, collected_total, saved_round, saved_total, by_round: [{round, paid, collected, saved}]}` 관세(%·G). `saved` = 협정·항구 확장으로 아낀 관세(판 나라 기준) |
 | `facilities` | `[{kind, label, cost, text, built, ok, reasons}]` 정책 카드(시설) |
 | `policy` | `{slots: [{open, card, since, label}] ×3 (정책 칸), invest_slots: [{card:'invest'|null, good, level, since, label}] ×4 (산업 투자 칸), effects: {port: 아낀 관세 G, park: 올린 만족도, green: 줄인 오염, fairtrade: 더 받은 계약 보너스 G, aidhub: 더 쌓인 기여}, free, free_invest}` 경영 카드 칸(2026-12-03) |
 | `pollution` | `{level, stage: 0 깨끗·1 주의·2 위기, stages, recover, history: [{round, after, emitted}], climate_now: [{country, label, good, delta}], crisis_now, mine_last, green}` 학생이 없으면 null |

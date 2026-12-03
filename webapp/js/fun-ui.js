@@ -109,13 +109,19 @@ export function createFun({ root, storageKey, toast, onAction }) {
     const sum = (arr, who) => { const m = new Map(); for (const x of arr) { const k = x.l.good + '|' + who(x); m.set(k, (m.get(k) || 0) + x.l.qty); }
       return [...m].map(([k, q]) => { const [g, n] = k.split('|'); return [S.goods[g], q, name(n)]; }); };
     const parts = [];
+    // 관세: 거래(t)마다 한 번만 센다(다리 여러 개인 거래도 관세는 하나)
+    const txs = (arr) => [...new Set(arr.map((x) => x.t))];
     if (sold.length) {
       const cash = sold.reduce((a, x) => a + (x.t.cash && x.t.cash.payee === S.country ? x.t.cash.amount : 0), 0);
-      parts.push(sum(sold, (x) => x.l.buyer).map(([g, q, n]) => `${g} ${q}개 → ${n}`).join(', ') + (cash ? ` (+${cash}G)` : ''));
+      const tt = txs(sold).map((t) => t.tariff).filter((x) => x && x.payer === S.country);
+      const paid = tt.reduce((a, x) => a + x.amount, 0), saved = tt.filter((x) => x.fta).reduce((a, x) => a + x.saved, 0);
+      const tax = cash ? (paid ? ` · 관세 −${paid}G → 받은 돈 ${cash - paid}G` : saved ? ` · 협정 덕분에 관세 0G(${saved}G 아낌)` : '') : '';
+      parts.push(sum(sold, (x) => x.l.buyer).map(([g, q, n]) => `${g} ${q}개 → ${n}`).join(', ') + (cash ? ` (+${cash}G${tax})` : ''));
       coins(sold.reduce((a, x) => a + x.l.qty, 0)); play('coin'); setTimeout(() => play('ship'), 180);
     }
     if (bought.length) {
-      parts.push(sum(bought, (x) => x.l.seller).map(([g, q, n]) => `${g} ${q}개 ← ${n}`).join(', '));
+      const got = txs(bought).map((t) => t.tariff).filter((x) => x && x.collector === S.country).reduce((a, x) => a + x.amount, 0);
+      parts.push(sum(bought, (x) => x.l.seller).map(([g, q, n]) => `${g} ${q}개 ← ${n}`).join(', ') + (got ? ` (우리 정부가 관세 +${got}G 걷음)` : ''));
       if (!sold.length) play('ship');
     }
     toast({ kind: sold.length ? 'ok' : '', icon: sold.length ? 'ship' : 'trade', title: sold.length ? (bought.length ? '출항! · 입항!' : '출항!') : '입항!', text: parts.join(' / '), ms: 4500 });
@@ -194,6 +200,12 @@ export function createFun({ root, storageKey, toast, onAction }) {
       ${e.cause ? `<p class="ev-cause"><b>왜 그럴까요?</b> ${esc(e.cause)}</p>` : ''}
       ${e.think ? `<p class="ev-think"><b>생각해 봐요</b> ${esc(e.think)}${e.page ? ` <small>(${esc(e.page)})</small>` : ''}</p>` : ''}</div></section>`;
   }
+  // 라운드 결산의 관세 줄: 낸 관세(판 것), 걷은 관세(산 것), 협정·항구로 아낀 관세
+  function tariffLine(r) {
+    const x = (S.tariff?.by_round || []).find((y) => y.round === r);
+    if (!x || !(x.paid || x.collected || x.saved)) return '';
+    return `<div class="fun-stat tariff"><span>관세</span><b>${x.paid ? `<em class="down">낸 돈 −${x.paid}G</em>` : ''}${x.collected ? ` <em class="up">걷은 돈 +${x.collected}G</em>` : ''}${x.saved ? ` <em class="saved">아낀 돈 ${x.saved}G</em>` : ''}</b></div>`;
+  }
   function roundCard() {
     const r = S.round - 1, prev = lastOfRound[r], start = roundStart[r];
     if (!prev || !start) {
@@ -214,6 +226,7 @@ export function createFun({ root, storageKey, toast, onAction }) {
           <div class="fun-mood mood-${m}">${uiIcon(m)}<span>국민 만족도 <b>${h == null ? '-' : Math.round(h)}</b></span></div>
           <div class="fun-stat"><span>돈</span><b class="${cash >= 0 ? 'up' : 'down'}">${cash >= 0 ? '+' : ''}${cash}G</b></div>
           ${emer ? `<div class="fun-stat warn"><span>급히 산 연료·광물</span><b class="down">-${emer}G</b></div>` : ''}
+          ${tariffLine(r)}
           <div class="fun-export"><span>수출 목표 ${Math.round(p.export_value)} / ${p.export_target}G</span><div class="bar"><i class="was" style="width:${pct(before.export_value)}%"></i><i class="now" style="--to:${pct(p.export_value)}%"></i></div></div>
           <div class="fun-lists"><div><h4>판 것</h4><ul>${list(sold, '→')}</ul></div><div><h4>산 것</h4><ul>${list(bought, '←')}</ul></div></div>
         </section>

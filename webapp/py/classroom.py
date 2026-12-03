@@ -222,15 +222,20 @@ class ClassroomGame(L.Emergency):
             buyer, seller, amount = cash
             rate = self.tariff_rate(seller, buyer)
             t = int(amount * rate + .5) if rate else 0
+            full = int(amount * TARIFF + .5)   # 협정·항구 확장이 없을 때 냈을 관세(화면 표시용)
             if rate == PORT_TARIFF:   # 항구 확장 카드가 아낀 관세
-                self.policy_effects.setdefault(seller, Counter())['port'] += int(amount * TARIFF + .5) - t
+                self.policy_effects.setdefault(seller, Counter())['port'] += full - t
+            if t == 0 and seller != buyer and self.fta(seller, buyer) and (seller in self.students or buyer in self.students):
+                # 협정국끼리는 관세가 없다: 아낀 돈만 기록(돈은 움직이지 않음)
+                self.tariff_log.append({'round': self.r, 'collector': buyer, 'payer': seller, 'amount': 0,
+                                        'saved': full, 'gross': amount, 'action': action_id, 'fta': True})
             if t > 0:
                 # 산 나라 정부가 판 나라에게서 관세를 걷는다(돈은 두 나라 사이에서만 옮겨 간다)
                 S, B = self.cs[seller], self.cs[buyer]
                 t = min(t, S.cash)
                 S.cash -= t; S.tax -= t; B.cash += t; B.tax += t   # 정부 사이 돈(관세)이라 세금 장부로
                 self.tariff_log.append({'round': self.r, 'collector': buyer, 'payer': seller, 'amount': t,
-                                        'action': action_id})
+                                        'saved': full - t, 'gross': amount, 'action': action_id})
         return ok
 
     # --- world event cards: change this round's production only ---------------------------
@@ -1304,7 +1309,14 @@ class Session:
                 'paid_round': sum(t['amount'] for t in now if t['payer'] == n),
                 'collected_round': sum(t['amount'] for t in now if t['collector'] == n),
                 'paid_total': sum(t['amount'] for t in mine if t['payer'] == n),
-                'collected_total': sum(t['amount'] for t in mine if t['collector'] == n)}
+                'collected_total': sum(t['amount'] for t in mine if t['collector'] == n),
+                # 협정·항구 확장으로 아낀 관세(판 나라 기준)와 라운드별 기록(라운드 카드 결산용)
+                'saved_round': sum(t.get('saved', 0) for t in now if t['payer'] == n),
+                'saved_total': sum(t.get('saved', 0) for t in mine if t['payer'] == n),
+                'by_round': [{'round': r, 'paid': sum(t['amount'] for t in mine if t['round'] == r and t['payer'] == n),
+                              'collected': sum(t['amount'] for t in mine if t['round'] == r and t['collector'] == n),
+                              'saved': sum(t.get('saved', 0) for t in mine if t['round'] == r and t['payer'] == n)}
+                             for r in sorted({t['round'] for t in mine})]}
 
     # ------------------------------------------------------------------ views
     def _stock(self, c):
@@ -1335,7 +1347,10 @@ class Session:
         cash = None
         if t['cash']:
             cash = {'payer': t['cash'][0], 'payee': t['cash'][1], 'amount': t['cash'][2]}
-        return {'round': t['round'], 'channel': t['channel'], 'legs': legs, 'cash': cash}
+        tl = next((x for x in g.tariff_log if x.get('action') == t.get('action_id')), None)
+        tariff = {'amount': tl['amount'], 'payer': tl['payer'], 'collector': tl['collector'], 'saved': tl.get('saved', 0),
+                  'fta': bool(tl.get('fta'))} if tl else None
+        return {'round': t['round'], 'channel': t['channel'], 'legs': legs, 'cash': cash, 'tariff': tariff}
 
     def _operating_schedule(self):
         p = self.g.operating_policy

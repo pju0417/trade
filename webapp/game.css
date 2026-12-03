@@ -793,3 +793,17 @@
 .game .p-hand-t { margin: 6px 0; font-family: var(--game-font); font-weight: 400; color: var(--hud-gold); }
 .game .p-hand-t small { color: var(--hud-muted); font-family: inherit; font-size: .75rem; }
 @media (max-width: 700px) { .game .p-row { grid-template-columns: 1fr; } .game .p-slots.inv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------------- 관세 보이기 (2026-12-03) */
+.tariff-receipt { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 14px; align-items: baseline; margin-top: 6px; padding: 8px 10px; border-radius: 10px;
+  background: #fbf1d8; color: #3a2410; font-size: .88rem; box-shadow: inset 0 0 0 1px rgba(122, 90, 24, .35); }
+.tariff-receipt b { font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; }
+.tariff-receipt b.down { color: #b23a22; } .tariff-receipt b.up { color: #2f7d3b; }
+.tariff-receipt em { grid-column: 1 / -1; font-style: normal; font-size: .8rem; color: #7a5a24; }
+.tariff-receipt.fta { background: #e4f3df; } .tariff-receipt.fta em { color: #2f7d3b; font-weight: 700; }
+.tariff-receipt.buy { grid-template-columns: repeat(2, auto); }
+.tariff-note { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: .82rem; color: var(--hud-muted); }
+.tariff-note .ui-icon { width: 18px; height: 18px; }
+.fun-stat.tariff b { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; font-size: .9rem; }
+.fun-stat.tariff em { font-style: normal; } .fun-stat.tariff em.down { color: #e76f51; } .fun-stat.tariff em.up { color: #8fd694; } .fun-stat.tariff em.saved { color: #e9c46a; }
+@media (max-width: 700px) { .tariff-receipt { grid-template-columns: 1fr 1fr; } }
