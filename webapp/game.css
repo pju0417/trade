@@ -827,3 +827,4 @@
 .fun-stat.prod span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .fun-stat.prod .resource-icon { width: 18px; height: 18px; }
 .tag.fair { background: #2f7d3b; color: #fff; }
+.game .p-card .cost-plan { font-size: .74rem; color: #5a4a2a; } .game .p-card .cost-plan.dear { color: #b5452f; font-weight: 700; }

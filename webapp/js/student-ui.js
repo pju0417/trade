@@ -530,6 +530,19 @@ function policyEffect(kind) {
   if (kind === 'farmlab') return '우리 밀·바나나 라운드마다 +1';
   return '';
 }
+// 착한 정책 카드(생산비 +25%)의 돈 계획(사용자 2026-12-03, 화면만): 이번 라운드에 만든 양으로 어림한다
+const COST_UP_CARDS = ['green', 'fairtrade'];
+function prodCostAt(upPct) {
+  const made = S.production_cost?.round?.made || {}, base = S.base_prices || {};
+  return Object.entries(made).reduce((a, [g, q]) => a + Math.max(1, Math.round((base[g] || 0) * 0.4 * (1 + upPct / 100))) * q, 0);
+}
+function cardCostPlan(f) {
+  const P = S.production_cost; if (!P || !P.round) return '';
+  const up = Object.values(P.card_up || {}).reduce((a, x) => a + x, 0);
+  const now = prodCostAt(up), after = prodCostAt(up + 25), left = S.cash - f.cost;
+  const short = left < after;
+  return `<small class="cost-plan ${short ? 'dear' : ''}">생산비 라운드마다 약 <b>+${after - now}G</b> · 붙이면 남는 돈 ${left}G / 다음 생산비 약 ${after}G${short ? ' → 덜 만들 수 있어요' : ''}</small>`;
+}
 function policyHtml() {
   const P = S.policy, fs = S.facilities || []; if (!P) return '';
   const byKind = Object.fromEntries(fs.map((f) => [f.kind, f]));
@@ -551,6 +564,7 @@ function policyHtml() {
   }).join('');
   const pol = fs.filter((f) => !f.built).map((f) => `<div class="p-card k-${f.kind} ${f.ok ? 'ready' : ''}"><span class="p-ico">${uiIcon(CARD_ICON[f.kind] || 'badge')}</span>
     <b>${esc(f.label)}</b><small title="${esc(f.text)}">${esc(CARD_SHORT[f.kind] || f.text)}</small><em>${f.cost}G</em>
+    ${COST_UP_CARDS.includes(f.kind) ? cardCostPlan(f) : ''}
     ${f.ok ? `<button class="btn" data-act="build" data-kind="${f.kind}">장착</button>` : S.phase === 'invest' ? `<small class="dear" title="${esc(f.reasons.join(' · '))}">${esc(f.reasons.filter((r) => r !== '투자 단계가 아니에요')[0] || '')}</small>` : ''}</div>`).join('');
   const islots = P.invest_slots || [];
   return `<h3>${uiIcon('badge')} 경영 카드 ${helpBtn('policy')}</h3>
