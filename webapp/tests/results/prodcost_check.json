@@ -12,7 +12,8 @@
    "final_cash": 478.6,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Mechania": {
    "mean": 86.0,
@@ -26,7 +27,8 @@
    "final_cash": 377.0,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Mineria": {
    "mean": 83.9,
@@ -40,7 +42,8 @@
    "final_cash": 527.5,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   }
  },
  "trio_on": {
@@ -56,7 +59,8 @@
    "final_cash": 140.3,
    "cost_due": 341.1,
    "cost_paid": 341.1,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Mechania": {
    "mean": 85.9,
@@ -70,7 +74,8 @@
    "final_cash": 132.9,
    "cost_due": 246.8,
    "cost_paid": 246.8,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Mineria": {
    "mean": 83.9,
@@ -84,7 +89,8 @@
    "final_cash": 210.8,
    "cost_due": 316,
    "cost_paid": 316,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   }
  },
  "six_off": {
@@ -100,7 +106,8 @@
    "final_cash": 574.7,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Grainia": {
    "mean": 76.0,
@@ -114,7 +121,8 @@
    "final_cash": 371.6,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Oilia": {
    "mean": 65.8,
@@ -128,7 +136,8 @@
    "final_cash": 265.9,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Mechania": {
    "mean": 74.3,
@@ -142,7 +151,8 @@
    "final_cash": 228.9,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Mineria": {
    "mean": 82.0,
@@ -156,7 +166,8 @@
    "final_cash": 400.8,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Technia": {
    "mean": 73.2,
@@ -170,54 +181,58 @@
    "final_cash": 321.4,
    "cost_due": 0,
    "cost_paid": 0,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   }
  },
  "six_on": {
   "Tropia": {
-   "mean": 76.6,
-   "min": 71.4,
+   "mean": 77.8,
+   "min": 71.6,
    "grades": {
     "A": 0,
-    "B": 9,
-    "C": 11,
+    "B": 8,
+    "C": 12,
     "D": 0
    },
-   "final_cash": 102.4,
+   "final_cash": 114.2,
    "cost_due": 349.4,
    "cost_paid": 349.4,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Grainia": {
-   "mean": 64.2,
-   "min": 60.9,
+   "mean": 65.4,
+   "min": 60.7,
    "grades": {
     "A": 0,
     "B": 0,
     "C": 20,
     "D": 0
    },
-   "final_cash": 10,
-   "cost_due": 314,
-   "cost_paid": 288.9,
-   "unpaid_share": 0.0799
+   "final_cash": 14.8,
+   "cost_due": 290,
+   "cost_paid": 290,
+   "unpaid_share": 0.0,
+   "cut_units": 6
   },
   "Oilia": {
-   "mean": 60.0,
-   "min": 55.1,
+   "mean": 61.1,
+   "min": 57.4,
    "grades": {
     "A": 0,
     "B": 0,
-    "C": 14,
-    "D": 6
+    "C": 16,
+    "D": 4
    },
-   "final_cash": 16.2,
-   "cost_due": 420,
-   "cost_paid": 341.7,
-   "unpaid_share": 0.1864
+   "final_cash": 21.4,
+   "cost_due": 330.8,
+   "cost_paid": 330.8,
+   "unpaid_share": 0.0,
+   "cut_units": 10.4
   },
   "Mechania": {
-   "mean": 72.3,
+   "mean": 72.4,
    "min": 72.0,
    "grades": {
     "A": 0,
@@ -225,38 +240,41 @@
     "C": 20,
     "D": 0
    },
-   "final_cash": 0,
-   "cost_due": 251,
-   "cost_paid": 249.6,
-   "unpaid_share": 0.0056
+   "final_cash": 1.1,
+   "cost_due": 249.2,
+   "cost_paid": 249.2,
+   "unpaid_share": 0.0,
+   "cut_units": 0.45
   },
   "Mineria": {
-   "mean": 80.3,
-   "min": 76.8,
+   "mean": 80.5,
+   "min": 77.8,
    "grades": {
     "A": 0,
-    "B": 12,
-    "C": 8,
+    "B": 15,
+    "C": 5,
     "D": 0
    },
-   "final_cash": 105.3,
+   "final_cash": 88.4,
    "cost_due": 316,
    "cost_paid": 316,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   },
   "Technia": {
-   "mean": 64.7,
-   "min": 60.9,
+   "mean": 67.5,
+   "min": 62.8,
    "grades": {
     "A": 0,
     "B": 0,
     "C": 20,
     "D": 0
    },
-   "final_cash": 0,
-   "cost_due": 440,
-   "cost_paid": 373.8,
-   "unpaid_share": 0.1506
+   "final_cash": 17.6,
+   "cost_due": 359.2,
+   "cost_paid": 359.2,
+   "unpaid_share": 0.0,
+   "cut_units": 4.8
   }
  },
  "criteria": {

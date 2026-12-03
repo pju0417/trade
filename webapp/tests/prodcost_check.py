@@ -29,12 +29,14 @@ def run(policy, stu, cost, a0, k, passes=1):
         for n in stu:
             log = [x for x in s.prod_log if x['country'] == n]
             rows[n].append({'total': s.results[n]['total'], 'cash': s.results[n]['final_cash'],
-                            'due': sum(x['due'] for x in log), 'paid': sum(x['paid'] for x in log)})
+                            'due': sum(x['due'] for x in log), 'paid': sum(x['paid'] for x in log),
+                            'cut': sum(sum(x.get('cut', {}).values()) for x in log)})
     return {n: {'mean': round(st.mean(x['total'] for x in r), 1), 'min': round(min(x['total'] for x in r), 1),
                 'grades': {g: sum(C.grade(x['total']) == g for x in r) for g in 'ABCD'},
                 'final_cash': round(st.mean(x['cash'] for x in r), 1), 'cost_due': round(st.mean(x['due'] for x in r), 1),
                 'cost_paid': round(st.mean(x['paid'] for x in r), 1),
-                'unpaid_share': round(sum(x['due'] - x['paid'] for x in r) / max(1, sum(x['due'] for x in r)), 4)}
+                'unpaid_share': round(sum(x['due'] - x['paid'] for x in r) / max(1, sum(x['due'] for x in r)), 4),
+                'cut_units': round(st.mean(x['cut'] for x in r), 2)}
             for n, r in rows.items()}
 
 

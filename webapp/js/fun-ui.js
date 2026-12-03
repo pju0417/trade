@@ -210,7 +210,9 @@ export function createFun({ root, storageKey, toast, onAction }) {
   function prodLine() {
     const x = S.production_cost?.round; if (!x) return '';
     const made = Object.entries(x.made || {}).map(([g, q]) => `${goodIcon(g)}${q}`).join(' ');
-    return `<div class="fun-stat prod"><span>이번 라운드 생산 ${made}</span><b class="down">생산비 −${x.paid}G${x.paid < x.due ? ` (돈이 모자라 ${x.due - x.paid}G 못 냄)` : ''}</b></div>`;
+    const cut = Object.entries(x.cut || {}).map(([g, q]) => `${esc(S.goods[g])} ${q}개`).join('·');
+    return `<div class="fun-stat prod"><span>이번 라운드 생산 ${made}</span><b class="down">생산비 −${x.paid}G</b></div>
+      ${cut ? `<div class="fun-stat warn"><span>돈이 모자라 못 만듦</span><b class="down">${cut}</b></div>` : ''}`;
   }
   function roundCard() {
     const r = S.round - 1, prev = lastOfRound[r], start = roundStart[r];

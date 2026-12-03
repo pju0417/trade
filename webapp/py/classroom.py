@@ -542,21 +542,36 @@ class Session:
         return max(1, round(PRICE[good] * PROD_COST_RATE * (1 + up)))
 
     def _charge_production(self):
-        """생산비: 학생 나라가 이번 라운드에 만든 물건마다 PROD_COST를 낸다. 돈이 모자라면 있는 만큼만 낸다."""
+        """생산비: 학생 나라가 이번 라운드에 만든 물건마다 생산비를 낸다.
+        돈이 모자라면 낼 수 있는 만큼만 만든다(사용자 결정 2026-12-03): 대표 산업이 아닌 물건부터, 비싼 것부터
+        이번 라운드에 만든 물건을 '못 만든 것'으로 되돌린다(엔진 장부 created·produced도 함께 되돌림)."""
         g = self.g
         if not self.prod_cost_on or not g.students:
             return
         for n in sorted(g.students):
-            made = self.made_round.get(n, {})
-            by = {k: self.prod_unit_cost(n, k) * q for k, q in made.items() if q > 0}
-            due = sum(by.values())
-            if not due:
-                continue
             c = g.cs[n]
-            paid = min(due, max(0, c.cash))
+            made = Counter(self.made_round.get(n, {}))
+            if not made:
+                continue
+            unit = {k: self.prod_unit_cost(n, k) for k in made}
+            due = sum(unit[k] * q for k, q in made.items())
+            cut = Counter()
+            if due > c.cash:
+                fresh = sorted((u for u in g.units.values() if u.owner == n and u.born == g.r and u.order is None and not u.used
+                                and u.uid in c.stock and made.get(u.good, 0) > 0),
+                               key=lambda u: (u.good == c.main, -unit[u.good], -u.uid))
+                for u in fresh:
+                    if due <= c.cash:
+                        break
+                    c.stock.discard(u.uid); u.owner = None   # 만들지 못한 물건: 누구 것도 아니게(번호는 엔진 기록에 남겨 둠)
+                    g.created[u.good] -= 1; c.produced[u.good] -= 1
+                    made[u.good] -= 1; cut[u.good] += 1; due -= unit[u.good]
+                made = +made
+                self.made_round[n] = Counter(made)
+            paid = min(due, c.cash)
             c.cash -= paid; c.tax -= paid; g.minted -= paid   # 나라 돈이 생산비로 나간다(시설 짓기와 같은 장부 처리)
-            self.prod_log.append({'round': g.r, 'country': n, 'due': due, 'paid': paid, 'by_good': by,
-                                  'made': dict(made)})
+            self.prod_log.append({'round': g.r, 'country': n, 'due': due, 'paid': paid,
+                                  'by_good': {k: unit[k] * q for k, q in made.items()}, 'made': dict(made), 'cut': dict(+cut)})
 
     def production_view(self, n):
         if not self.prod_cost_on:

@@ -47,9 +47,9 @@
    }
   },
   "Mechania": {
-   "mean": 86.0,
-   "min": 82.6,
-   "export": 188.7,
+   "mean": 85.9,
+   "min": 81.4,
+   "export": 187.0,
    "grades": {
     "A": 0,
     "B": 30,
@@ -59,27 +59,28 @@
   },
   "Mineria": {
    "mean": 83.9,
-   "min": 78.9,
+   "min": 80.1,
    "export": 298.8,
    "grades": {
     "A": 0,
-    "B": 27,
-    "C": 3,
+    "B": 30,
+    "C": 0,
     "D": 0
    }
   }
  },
  "trade_counts_trio": {
-  "ai_offers_seen": 1163,
+  "ai_offers_seen": 1164,
   "sold_by_counter": 1163,
-  "bought_by_bid": 1806,
-  "sold_by_request": 50
+  "bought_by_bid": 1808,
+  "sold_by_request": 50,
+  "sold_at_offer": 0
  },
  "HN_six": {
   "Tropia": {
-   "mean": 69.7,
-   "min": 69.2,
-   "export": 113.6,
+   "mean": 71.3,
+   "min": 70.7,
+   "export": 129.9,
    "grades": {
     "A": 0,
     "B": 0,
@@ -88,30 +89,30 @@
    }
   },
   "Grainia": {
-   "mean": 62.8,
-   "min": 62.5,
-   "export": 54.0,
+   "mean": 59.1,
+   "min": 57.8,
+   "export": 52.1,
    "grades": {
     "A": 0,
     "B": 0,
-    "C": 20,
-    "D": 0
+    "C": 4,
+    "D": 16
    }
   },
   "Oilia": {
-   "mean": 59.3,
-   "min": 58.0,
-   "export": 32.7,
+   "mean": 53.6,
+   "min": 53.4,
+   "export": 31.0,
    "grades": {
     "A": 0,
     "B": 0,
-    "C": 7,
-    "D": 13
+    "C": 0,
+    "D": 20
    }
   },
   "Mechania": {
-   "mean": 69.7,
-   "min": 69.3,
+   "mean": 70.2,
+   "min": 68.6,
    "export": 100.0,
    "grades": {
     "A": 0,
@@ -121,9 +122,9 @@
    }
   },
   "Mineria": {
-   "mean": 76.0,
-   "min": 75.0,
-   "export": 246.3,
+   "mean": 76.4,
+   "min": 74.4,
+   "export": 228.2,
    "grades": {
     "A": 0,
     "B": 0,
@@ -132,14 +133,14 @@
    }
   },
   "Technia": {
-   "mean": 62.8,
-   "min": 62.0,
+   "mean": 62.7,
+   "min": 57.8,
    "export": 88.0,
    "grades": {
     "A": 0,
     "B": 0,
-    "C": 20,
-    "D": 0
+    "C": 18,
+    "D": 2
    }
   }
  },
@@ -180,31 +181,20 @@
  },
  "HN_six_peer": {
   "Tropia": {
-   "mean": 83.9,
-   "min": 81.0,
-   "export": 324.1,
+   "mean": 77.8,
+   "min": 71.6,
+   "export": 189.9,
    "grades": {
     "A": 0,
-    "B": 20,
-    "C": 0,
+    "B": 8,
+    "C": 12,
     "D": 0
    }
   },
   "Grainia": {
-   "mean": 76.0,
-   "min": 69.8,
-   "export": 146.1,
-   "grades": {
-    "A": 0,
-    "B": 7,
-    "C": 13,
-    "D": 0
-   }
-  },
-  "Oilia": {
-   "mean": 65.8,
-   "min": 63.6,
-   "export": 104.3,
+   "mean": 65.4,
+   "min": 60.7,
+   "export": 73.7,
    "grades": {
     "A": 0,
     "B": 0,
@@ -212,9 +202,20 @@
     "D": 0
    }
   },
+  "Oilia": {
+   "mean": 61.1,
+   "min": 57.4,
+   "export": 95.3,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 16,
+    "D": 4
+   }
+  },
   "Mechania": {
-   "mean": 74.3,
-   "min": 74.1,
+   "mean": 72.4,
+   "min": 72.0,
    "export": 100.0,
    "grades": {
     "A": 0,
@@ -224,20 +225,20 @@
    }
   },
   "Mineria": {
-   "mean": 82.0,
-   "min": 77.6,
-   "export": 281.2,
+   "mean": 80.5,
+   "min": 77.8,
+   "export": 265.8,
    "grades": {
     "A": 0,
-    "B": 16,
-    "C": 4,
+    "B": 15,
+    "C": 5,
     "D": 0
    }
   },
   "Technia": {
-   "mean": 73.2,
-   "min": 70.7,
-   "export": 139.0,
+   "mean": 67.5,
+   "min": 62.8,
+   "export": 127.2,
    "grades": {
     "A": 0,
     "B": 0,
@@ -247,13 +248,13 @@
   }
  },
  "trade_counts_six_peer": {
-  "ai_offers_seen": 511,
-  "sold_by_counter": 485,
-  "sold_at_offer": 3,
-  "bought_by_bid": 1398,
-  "peer_offers": 1851,
+  "ai_offers_seen": 516,
+  "sold_by_counter": 496,
+  "sold_at_offer": 0,
+  "bought_by_bid": 1389,
+  "peer_offers": 1535,
   "sold_by_request": 60,
-  "peer_bought": 414
+  "peer_bought": 189
  },
  "H_six_market": {
   "Tropia": {
@@ -324,8 +325,8 @@
   }
  },
  "fuzz": {
-  "actions": 4393,
-  "ok": 757,
+  "actions": 4295,
+  "ok": 751,
   "games": 10
  },
  "criteria": {

@@ -15,17 +15,18 @@
  },
  "off": {
   "Tropia": {
-   "mean": 87.7,
+   "mean": 87.5,
    "grades": {
     "A": 0,
     "B": 30,
     "C": 0,
     "D": 0
    },
-   "final_cash": 60.3,
-   "export": 246.0,
-   "cost_paid": 331.4,
-   "unpaid_share": 0.007
+   "final_cash": 58.6,
+   "export": 243.3,
+   "cost_paid": 329.2,
+   "unpaid_share": 0.0,
+   "cut_units": 1.13
   },
   "Mechania": {
    "mean": 89.1,
@@ -38,61 +39,66 @@
    "final_cash": 13.8,
    "export": 186.4,
    "cost_paid": 250.1,
-   "unpaid_share": 0.0037
+   "unpaid_share": 0.0,
+   "cut_units": 0.1
   },
   "Mineria": {
-   "mean": 86.2,
+   "mean": 86.3,
    "grades": {
-    "A": 1,
-    "B": 29,
+    "A": 2,
+    "B": 28,
     "C": 0,
     "D": 0
    },
    "final_cash": 102.6,
-   "export": 269.1,
+   "export": 269.8,
    "cost_paid": 300,
-   "unpaid_share": 0.0
+   "unpaid_share": 0.0,
+   "cut_units": 0
   }
  },
  "on": {
   "Tropia": {
-   "mean": 84.7,
+   "mean": 82.7,
    "grades": {
     "A": 0,
     "B": 30,
     "C": 0,
     "D": 0
    },
-   "final_cash": 48.7,
-   "export": 238.9,
-   "cost_paid": 321.3,
-   "unpaid_share": 0.3265
+   "final_cash": 37.1,
+   "export": 203.6,
+   "cost_paid": 311.2,
+   "unpaid_share": 0.0,
+   "cut_units": 27.63
   },
   "Mechania": {
-   "mean": 84.8,
+   "mean": 83.6,
    "grades": {
     "A": 0,
-    "B": 28,
-    "C": 2,
+    "B": 26,
+    "C": 4,
     "D": 0
    },
    "final_cash": 0,
-   "export": 186.4,
-   "cost_paid": 278.6,
-   "unpaid_share": 0.2164
+   "export": 182.4,
+   "cost_paid": 268.6,
+   "unpaid_share": 0.0,
+   "cut_units": 6.63
   },
   "Mineria": {
-   "mean": 85.5,
+   "mean": 82.9,
    "grades": {
-    "A": 1,
-    "B": 29,
-    "C": 0,
+    "A": 0,
+    "B": 27,
+    "C": 3,
     "D": 0
    },
-   "final_cash": 20.6,
-   "export": 265.4,
-   "cost_paid": 378.6,
-   "unpaid_share": 0.1174
+   "final_cash": 5.5,
+   "export": 246.4,
+   "cost_paid": 352.6,
+   "unpaid_share": 0.0,
+   "cut_units": 5.1
   }
  },
  "criteria": {
@@ -100,13 +106,13 @@
   "C2_fair_price": true,
   "C3_drop_le_5": {
    "Tropia": true,
-   "Mechania": true,
+   "Mechania": false,
    "Mineria": true
   },
   "C3_unpaid_le_2pct": {
-   "Tropia": false,
-   "Mechania": false,
-   "Mineria": false
+   "Tropia": true,
+   "Mechania": true,
+   "Mineria": true
   },
   "all_pass": false
  }
