@@ -85,6 +85,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `aid` | `{orgs: [{id, label, text, goods, urgent, page}], contrib, goal, points, max_points, urgent_bonus, wwf_per_point, mine: [...], class_total}` |
 | `loan` | `{active: {amount, due, due_round, paid, taken, status} \| null, last, options: [{amount, repay, due_round}], ok, reason, rate, late, term}` |
 | `market_open` | `false`면 협상만 하는 거래(시장은 시세판, RULES_v1 13절). 학생 행동 `list`·`buy` 대신 `bid {oids, qty, price(개당)}` → `{accepted, counter(전체), counter_unit, last}`, AI 사기 제안에 `counter {offer, cash(전체)}`, 물물교환 `offer`에 `cash`·`cash_from('from'|'to')` |
+| `production_cost` | 생산비(RULES_v1 14절) `{rate: 40, per_unit: {물건: G}, round: {round, due, paid, by_good, made} 또는 null, total_paid, by_round}`. 생산비가 없는 수업이면 `null` |
 | `peer_requests` | 학생 나라의 이번 정산에 모자란 물건 `[{country, good, label, qty, price(기준), student:true}]`(협상만 하는 거래) |
 | `requests` | 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건 `[{country, good, label, qty, price}]`(판매 등록·거래 단계만). qty개까지, 개당 price G 이하로 '팔기' 제안하면 그 나라가 받아들인다(`requests_check.py`). 거래가 시작되면 AI가 시장에서 먼저 사므로 거래 단계에는 남은 것만 보인다 |
 | `event`, `events_on` | 이번 라운드 세계 사건 `{round, kind, title, country(없으면 모든 해당 나라), good, delta, text}` 또는 `null`, 사건 카드를 켰는지(RULES_v1 §10). 교사 상태에도 있음 |

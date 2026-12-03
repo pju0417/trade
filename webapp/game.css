@@ -821,3 +821,8 @@
 .tray.offer-mix[hidden] { display: none; }
 .nego-reply .btn { flex: none; }
 .board-note.peer { background: #e8f1f8; }
+/* 생산비 보이기 (2026-12-03 ③단계) */
+.tariff-note.prod .ui-icon { color: var(--hud-gold); }
+.tariff-mini b.up { color: var(--hud-good); }
+.fun-stat.prod span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.fun-stat.prod .resource-icon { width: 18px; height: 18px; }

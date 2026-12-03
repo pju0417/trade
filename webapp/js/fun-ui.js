@@ -206,6 +206,12 @@ export function createFun({ root, storageKey, toast, onAction }) {
     if (!x || !(x.paid || x.collected || x.saved)) return '';
     return `<div class="fun-stat tariff"><span>관세</span><b>${x.paid ? `<em class="down">낸 돈 −${x.paid}G</em>` : ''}${x.collected ? ` <em class="up">걷은 돈 +${x.collected}G</em>` : ''}${x.saved ? ` <em class="saved">아낀 돈 ${x.saved}G</em>` : ''}</b></div>`;
   }
+  // 이번 라운드 생산비(라운드 시작에 만든 물건만큼 나라 돈에서 냄, RULES_v1 14절)
+  function prodLine() {
+    const x = S.production_cost?.round; if (!x) return '';
+    const made = Object.entries(x.made || {}).map(([g, q]) => `${goodIcon(g)}${q}`).join(' ');
+    return `<div class="fun-stat prod"><span>이번 라운드 생산 ${made}</span><b class="down">생산비 −${x.paid}G${x.paid < x.due ? ` (돈이 모자라 ${x.due - x.paid}G 못 냄)` : ''}</b></div>`;
+  }
   function roundCard() {
     const r = S.round - 1, prev = lastOfRound[r], start = roundStart[r];
     if (!prev || !start) {
@@ -227,6 +233,7 @@ export function createFun({ root, storageKey, toast, onAction }) {
           <div class="fun-stat"><span>돈</span><b class="${cash >= 0 ? 'up' : 'down'}">${cash >= 0 ? '+' : ''}${cash}G</b></div>
           ${emer ? `<div class="fun-stat warn"><span>급히 산 연료·광물</span><b class="down">-${emer}G</b></div>` : ''}
           ${tariffLine(r)}
+          ${prodLine()}
           <div class="fun-export"><span>수출 목표 ${Math.round(p.export_value)} / ${p.export_target}G</span><div class="bar"><i class="was" style="width:${pct(before.export_value)}%"></i><i class="now" style="--to:${pct(p.export_value)}%"></i></div></div>
           <div class="fun-lists"><div><h4>판 것</h4><ul>${list(sold, '→')}</ul></div><div><h4>산 것</h4><ul>${list(bought, '←')}</ul></div></div>
         </section>

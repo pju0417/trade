@@ -1,0 +1,280 @@
+{
+ "trio_off": {
+  "Tropia": {
+   "mean": 84.8,
+   "min": 83.3,
+   "grades": {
+    "A": 0,
+    "B": 30,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 478.6,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  },
+  "Mechania": {
+   "mean": 86.0,
+   "min": 82.6,
+   "grades": {
+    "A": 0,
+    "B": 30,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 377.0,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  },
+  "Mineria": {
+   "mean": 83.9,
+   "min": 78.9,
+   "grades": {
+    "A": 0,
+    "B": 27,
+    "C": 3,
+    "D": 0
+   },
+   "final_cash": 527.5,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  }
+ },
+ "trio_on": {
+  "Tropia": {
+   "mean": 84.8,
+   "min": 83.3,
+   "grades": {
+    "A": 0,
+    "B": 30,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 140.3,
+   "cost_due": 341.1,
+   "cost_paid": 341.1,
+   "unpaid_share": 0.0
+  },
+  "Mechania": {
+   "mean": 85.9,
+   "min": 81.4,
+   "grades": {
+    "A": 0,
+    "B": 30,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 132.9,
+   "cost_due": 246.8,
+   "cost_paid": 246.8,
+   "unpaid_share": 0.0
+  },
+  "Mineria": {
+   "mean": 83.9,
+   "min": 80.1,
+   "grades": {
+    "A": 0,
+    "B": 30,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 210.8,
+   "cost_due": 316,
+   "cost_paid": 316,
+   "unpaid_share": 0.0
+  }
+ },
+ "six_off": {
+  "Tropia": {
+   "mean": 83.9,
+   "min": 81.0,
+   "grades": {
+    "A": 0,
+    "B": 20,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 574.7,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  },
+  "Grainia": {
+   "mean": 76.0,
+   "min": 69.8,
+   "grades": {
+    "A": 0,
+    "B": 7,
+    "C": 13,
+    "D": 0
+   },
+   "final_cash": 371.6,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  },
+  "Oilia": {
+   "mean": 65.8,
+   "min": 63.6,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 20,
+    "D": 0
+   },
+   "final_cash": 265.9,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  },
+  "Mechania": {
+   "mean": 74.3,
+   "min": 74.1,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 20,
+    "D": 0
+   },
+   "final_cash": 228.9,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  },
+  "Mineria": {
+   "mean": 82.0,
+   "min": 77.6,
+   "grades": {
+    "A": 0,
+    "B": 16,
+    "C": 4,
+    "D": 0
+   },
+   "final_cash": 400.8,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  },
+  "Technia": {
+   "mean": 73.2,
+   "min": 70.7,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 20,
+    "D": 0
+   },
+   "final_cash": 321.4,
+   "cost_due": 0,
+   "cost_paid": 0,
+   "unpaid_share": 0.0
+  }
+ },
+ "six_on": {
+  "Tropia": {
+   "mean": 76.6,
+   "min": 71.4,
+   "grades": {
+    "A": 0,
+    "B": 9,
+    "C": 11,
+    "D": 0
+   },
+   "final_cash": 102.4,
+   "cost_due": 349.4,
+   "cost_paid": 349.4,
+   "unpaid_share": 0.0
+  },
+  "Grainia": {
+   "mean": 64.2,
+   "min": 60.9,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 20,
+    "D": 0
+   },
+   "final_cash": 10,
+   "cost_due": 314,
+   "cost_paid": 288.9,
+   "unpaid_share": 0.0799
+  },
+  "Oilia": {
+   "mean": 60.0,
+   "min": 55.1,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 14,
+    "D": 6
+   },
+   "final_cash": 16.2,
+   "cost_due": 420,
+   "cost_paid": 341.7,
+   "unpaid_share": 0.1864
+  },
+  "Mechania": {
+   "mean": 72.3,
+   "min": 72.0,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 20,
+    "D": 0
+   },
+   "final_cash": 0,
+   "cost_due": 251,
+   "cost_paid": 249.6,
+   "unpaid_share": 0.0056
+  },
+  "Mineria": {
+   "mean": 80.3,
+   "min": 76.8,
+   "grades": {
+    "A": 0,
+    "B": 12,
+    "C": 8,
+    "D": 0
+   },
+   "final_cash": 105.3,
+   "cost_due": 316,
+   "cost_paid": 316,
+   "unpaid_share": 0.0
+  },
+  "Technia": {
+   "mean": 64.7,
+   "min": 60.9,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 20,
+    "D": 0
+   },
+   "final_cash": 0,
+   "cost_due": 440,
+   "cost_paid": 373.8,
+   "unpaid_share": 0.1506
+  }
+ },
+ "criteria": {
+  "P2_drop_le_5": {
+   "Tropia": true,
+   "Mechania": true,
+   "Mineria": true
+  },
+  "P3_unpaid_le_2pct": {
+   "Tropia": true,
+   "Mechania": true,
+   "Mineria": true
+  },
+  "P4_cost_ge_100": {
+   "Tropia": true,
+   "Mechania": true,
+   "Mineria": true
+  },
+  "all_pass": true
+ }
+}

@@ -145,6 +145,9 @@ FACILITIES = {
 PARK_LIFT = 5
 # 경영 카드 칸(사용자 결정 2026-12-03): 정책 카드 3칸 + 산업 투자 4칸 = 7칸. 투자 단계(1~7라운드)마다 카드 1장, 정책은 아무 라운드에나.
 POLICY_SLOTS, INVEST_SLOTS = 3, 4
+# 생산비(사용자 결정 2026-12-03 ③단계): 학생 나라는 물건 1개를 만들 때마다 기준 가격의 40%를 나라 돈으로 낸다.
+PROD_COST_RATE = 0.4
+PROD_COST = {k: max(1, round(v * PROD_COST_RATE)) for k, v in PRICE.items()}   # 밀·바나나 4, 광물 8, 연료 12, 기계 20, 전자제품 32
 FAIRTRADE_MULT, AIDHUB_MULT, FARMLAB_PLUS = 2, 1.5, 1
 # 지구 오염 게이지·구호·지구촌 기여 점수(사용자 결정 2026-12-01, RULES_v1 12절, 사회 3단원 연결). 학생이 있을 때만.
 POLLUTION_WEIGHT = {'fuel': 1.0, 'ore': 1.0, 'machine': 1.0, 'electronics': 1.0}   # 그 라운드에 만든 1개당
@@ -457,7 +460,7 @@ class ActionError(Exception):
 class Session:
     """One classroom game. All state changes go through apply(); the log replays exactly."""
 
-    def __init__(self, seed, students, events=False, market=True):
+    def __init__(self, seed, students, events=False, market=True, prod_cost=None):
         students = list(students)
         if len(set(students)) != len(students) or any(s not in ORIGINAL for s in students):
             raise ValueError('students must be distinct original countries')
@@ -473,6 +476,9 @@ class Session:
         # 거래 방식(사용자 2026-12-03 2단계): market=False면 학생은 시장에 내놓거나 바로 사지 못하고 나라와 협상만 한다.
         # 시장은 AI 나라끼리 거래(엔진 그대로)와 학생이 보는 시세판으로만 남는다. 기본 True는 예전 방식(옛 검증 스크립트용).
         self.market_on = bool(market)
+        # 생산비: 따로 정하지 않으면 협상만 하는 새 수업(market=False)에서 켜진다(예전 저장 수업은 그대로)
+        self.prod_cost_on = (not self.market_on) if prod_cost is None else bool(prod_cost)
+        self.prod_log = []                             # {round, country, due, paid, by_good}
         self.bids = {}                                 # (라운드, 산 나라, 판 나라, 물건) -> 흥정 횟수
         self.invest_seq = 0
         self.contracts = {}; self.contract_seq = 0     # 납품 계약
@@ -493,8 +499,8 @@ class Session:
         self._begin_round(1)
 
     @classmethod
-    def replay(cls, seed, students, log, events=False, market=True):
-        s = cls(seed, students, events, market)
+    def replay(cls, seed, students, log, events=False, market=True, prod_cost=None):
+        s = cls(seed, students, events, market, prod_cost)
         for a in log:
             s.apply(a)
         return s
@@ -507,6 +513,7 @@ class Session:
         g.production(); g.verify()
         self.made_round = {n: Counter({k: v - before[n].get(k, 0) for k, v in c.produced.items() if v - before[n].get(k, 0)})
                            for n, c in g.cs.items()}
+        self._charge_production()
         if g.flag('budget_plans'):
             for c in g.cs.values():
                 g.plan(c)
@@ -523,6 +530,32 @@ class Session:
                 o['status'] = 'expired'
         self._make_contracts()
         self.phase = 'listing'
+
+    def _charge_production(self):
+        """생산비: 학생 나라가 이번 라운드에 만든 물건마다 PROD_COST를 낸다. 돈이 모자라면 있는 만큼만 낸다."""
+        g = self.g
+        if not self.prod_cost_on or not g.students:
+            return
+        for n in sorted(g.students):
+            made = self.made_round.get(n, {})
+            by = {k: PROD_COST[k] * q for k, q in made.items() if q > 0}
+            due = sum(by.values())
+            if not due:
+                continue
+            c = g.cs[n]
+            paid = min(due, max(0, c.cash))
+            c.cash -= paid; c.tax -= paid; g.minted -= paid   # 나라 돈이 생산비로 나간다(시설 짓기와 같은 장부 처리)
+            self.prod_log.append({'round': g.r, 'country': n, 'due': due, 'paid': paid, 'by_good': by,
+                                  'made': dict(made)})
+
+    def production_view(self, n):
+        if not self.prod_cost_on:
+            return None
+        mine = [x for x in self.prod_log if x['country'] == n]
+        now = next((x for x in mine if x['round'] == self.g.r), None)
+        return {'rate': int(PROD_COST_RATE * 100), 'per_unit': dict(PROD_COST),
+                'round': now, 'total_paid': sum(x['paid'] for x in mine),
+                'by_round': [{'round': x['round'], 'paid': x['paid'], 'due': x['due']} for x in mine]}
 
     def _end_listing(self):
         g = self.g
@@ -588,7 +621,7 @@ class Session:
             return {'ok': False, 'msg': str(e)}
         except Exception as e:  # engine invariant broken: roll back by exact replay without it
             bad = self.log.pop()
-            fresh = Session.replay(self.seed, self.initial_students, self.log, self.events_on, self.market_on)  # 사건 카드·거래 방식도 그대로
+            fresh = Session.replay(self.seed, self.initial_students, self.log, self.events_on, self.market_on, self.prod_cost_on)  # 사건 카드·거래 방식·생산비도 그대로
             self.__dict__.update(fresh.__dict__)
             return {'ok': False, 'msg': '처리 중 문제가 생겨 이 행동을 취소했어요.', 'error': repr(e)[:300],
                     'rejected_action': bad}
@@ -1681,6 +1714,7 @@ class Session:
             'ftas': self.fta_partners(n), 'fta_limit': self.fta_limit(n), 'fta_ai_trust': FTA_AI_TRUST,
             'fta_offers': [dict(o) for o in self.fta_offers.values() if n in (o['from'], o['to']) and o['round'] >= g.r - 1],
             'tariff': self.tariff_view(n),
+            'production_cost': self.production_view(n),
             'facilities': self.facility_options(c),
             'policy': self.policy_view(n),
             'loan': self.loan_view(c),

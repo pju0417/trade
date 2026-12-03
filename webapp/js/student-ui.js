@@ -420,7 +420,8 @@ function negoMarket(g, offers, items) {
       <div class="controls"><button class="btn" data-act="respond" data-id="${o.id}" data-acc="1">팔기</button>
       <label class="inline">전체${stepper('co-' + o.id, { max: 9999, value: o.cash, step: 1, label: '다시 부를 전체 값', unit: 'G' })}</label><button class="btn ghost" data-act="counter" data-id="${o.id}">값 부르기</button>
       <button class="btn ghost" data-act="respond" data-id="${o.id}" data-acc="0">거절</button></div>
-      ${S.tariff ? `<small class="tariff-mini">관세 ${S.tariff.export_rate}% −${Math.round(o.cash * S.tariff.export_rate / 100)}G → 받는 돈 ${o.cash - Math.round(o.cash * S.tariff.export_rate / 100)}G</small>` : ''}</li>`).join('');
+      ${S.tariff ? (() => { const tx = Math.round(o.cash * S.tariff.export_rate / 100), pc = prodCostOf(g, o.get.qty), net = o.cash - tx - pc;
+        return `<small class="tariff-mini">관세 −${tx}G${pc ? ` · 만든 비용 −${pc}G` : ''} → 남는 돈 <b class="${net >= 0 ? 'up' : 'dear'}">${net >= 0 ? '+' : ''}${net}G</b></small>`; })() : ''}</li>`).join('');
   const st = stockOf(g), need = shortages().filter((r) => r.good === g).reduce((a, r) => a + r.short, 0);
   const head = `<header class="mk-head"><span class="mk-pic big">${goodIcon(g)}</span><div><h3>${esc(label(g))}</h3>
     <p>기준 ${S.quotes[g][1]}G${GEN_GOODS.includes(g) ? ' (1세대)' : ''} · 내 창고 ${st.free}개${need ? ` · <b class="dear">정산 때 ${need}개 모자라요</b>` : ''}</p></div></header>`;
@@ -428,6 +429,7 @@ function negoMarket(g, offers, items) {
     <ul class="rows">${buy || `<li class="row empty">지금 ${esc(label(g))}을(를) 내놓은 나라가 없어요.${trading() ? ' 협상 테이블에서 사기 제안을 보내 보세요.' : ''}</li>`}</ul></section>`;
   const sellCol = `<section class="mk-col sell"><h4>${uiIcon('listing')} 팔기 · 협상 <small>시장에는 내놓지 않아요. 사고 싶다는 나라와 협상해요</small></h4>
     ${S.tariff ? `<p class="tariff-note">${uiIcon('coin', 'coin')} 팔면 판매액의 <b>${S.tariff.export_rate}%</b>는 관세로 내요${(S.ftas || []).length ? ` · 협정국(${S.ftas.map((n) => esc(gname(n))).join('·')})은 0%` : ''}</p>` : ''}
+    ${prodCostOf(g) ? `<p class="tariff-note prod">${uiIcon('invest')} 만드는 데 개당 <b>${prodCostOf(g)}G</b> 들었어요 · 관세까지 빼고 이보다 싸게 팔면 손해</p>` : ''}
     ${mine ? `<h5>사고 싶다는 제안</h5><ul class="rows">${mine}</ul>` : ''}
     ${selling() ? requestBoard(g) : ''}
     ${trading() && st.free ? `<p class="nego-go"><button class="btn ghost" data-act="propose-sell" data-good="${g}">${uiIcon('mail')} 협상 테이블에서 팔기 제안</button></p>` : ''}
@@ -910,13 +912,18 @@ function drawWindow() {
   syncOfferForm();
 }
 
+// 생산비(RULES_v1 14절): 물건 qty개를 만든 비용. 생산비가 없는 수업이면 0
+function prodCostOf(good, qty = 1) { const u = S.production_cost?.per_unit?.[good]; return u ? u * qty : 0; }
+
 // 관세 영수증: 판 나라가 판매액의 관세를 내고, 산 나라 정부가 걷는다(협정국은 0%). 학생이 낀 돈 거래만.
 function tariffReceipt(kind, to, cash) {
   if (kind === 'barter') return '';
   const fta = (S.ftas || []).includes(to);
   if (kind === 'sell') {
     const rate = fta ? 0 : S.tariff.export_rate, t = Math.round(cash * rate / 100), full = Math.round(cash * S.tariff.rate / 100);
+    const pc = prodCostOf($('.offer-form select[data-k="of-give-good"]')?.value, num($('.offer-form input[data-k="of-give-qty"]')?.value || 1));   // 팔 물건을 만든 비용
     return `<div class="tariff-receipt ${fta ? 'fta' : ''}"><span>받을 돈 <b>${cash}G</b></span><span>관세 ${rate}% <b class="down">−${t}G</b></span><span>실제로 받는 돈 <b>${cash - t}G</b></span>
+      ${pc ? `<span>만든 비용 <b class="down">−${pc}G</b></span><span>남는 돈 <b class="${cash - t - pc >= 0 ? 'up' : 'down'}">${cash - t - pc >= 0 ? '+' : ''}${cash - t - pc}G</b></span><span></span>` : ''}
       ${fta ? `<em>협정국이라 관세 0G · ${full}G 아낌</em>` : `<em>협정을 맺으면 관세 0G(${t}G 아낌)</em>`}</div>`;
   }
   const rate = fta ? 0 : S.tariff.rate, t = Math.round(cash * rate / 100);
