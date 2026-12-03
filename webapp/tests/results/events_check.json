@@ -1,8 +1,8 @@
 {
  "E1_fuzz": {
   "games": 20,
-  "actions": 6846,
-  "accepted": 1592
+  "actions": 6831,
+  "accepted": 1596
  },
  "E2_effect": {
   "games": 60,
