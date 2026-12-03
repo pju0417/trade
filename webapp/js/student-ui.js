@@ -445,22 +445,13 @@ function tradeWindow() {
 const why = (o) => (o.reasons || []).filter((r) => r !== '투자 단계가 아니에요');
 function investWindow() {
   const buys = S.phase === 'invest' ? upcomingBuys() : [], need = buys.reduce((a, x) => a + x.qty * x.price, 0);
-  const inv = S.invest_options.map((o) => {
-    const mats = [o.ore && `광물 ${o.ore}개`, o.machine_gen && `기계 ${o.machine_gen}세대 이상`].filter(Boolean);
-    return `<li class="row">${icon(o.good)}<div class="name"><b>${esc(o.label)} Lv.${o.level} → ${o.next_level}</b>
-      ${o.main || o.new_industry || mats.length ? `<small>${[o.main && '대표 산업', o.new_industry && '새 산업', mats.length && `재료 ${mats.join(', ')}`].filter(Boolean).join(' · ')}</small>` : ''}
-      ${o.ok || !why(o).length ? '' : `<small class="dear">${esc(why(o).join(' · '))}</small>`}
-      ${o.ok && S.phase === 'invest' && need && S.cash - o.cost < need ? `<small class="dear">투자하면 ${S.cash - o.cost}G 남아요 · 살 물건 약 ${need}G</small>` : ''}</div>
-      <div class="price">${o.cost}G</div>${o.ok ? `<button class="btn" data-act="invest" data-good="${o.good}">투자</button>` : ''}</li>`;
-  }).join('');
   const focus = `<div class="form"><div class="line"><label>다음 라운드 주력 산업 <select data-k="focus">${Object.keys(S.levels).map((g) => `<option value="${g}" ${g === S.next_focus ? 'selected' : ''}>${esc(label(g))}</option>`).join('')}</select></label>
     <button class="btn" data-act="focus">정하기</button></div></div>`;
   const plan = buys.length ? `<div class="money-plan ${S.cash >= need ? 'ok' : 'short'}"><b>${uiIcon('coin', 'coin')} 앞으로 살 물건</b>
     <ul>${buys.map((x) => `<li>${icon(x.good)} ${esc(label(x.good))} ${x.qty}개 <span>${x.round}R</span> <em>${costText(x.good, x.qty)}</em></li>`).join('')}</ul>
     <p>지금 ${S.cash}G · 필요 약 ${need}G${S.cash >= need ? '' : ` · <b>${need - S.cash}G 모자라요</b>`}</p></div>` : '';
   return ['나라 경영', `${dashboardHtml()}${S.phase === 'invest' ? '' : '<p class="win-note">투자는 투자 단계에 라운드당 1번(1~7라운드)</p>'}${policyHtml()}${S.phase === 'invest' ? plan : ''}
-    <h3>산업 키우기 <small class="win-note">주력 ${esc(label(S.focus))}${S.next_focus !== S.focus ? ` → 다음 ${esc(label(S.next_focus))}` : ''}</small></h3><ul class="rows">${inv || '<li class="row">지금 투자할 수 있는 산업이 없어요.</li>'}</ul>
-    ${S.phase === 'invest' ? `<h3>주력 산업</h3>${focus}` : ''}
+    ${S.phase === 'invest' ? `<h3>주력 산업 <small class="win-note">지금 ${esc(label(S.focus))}${S.next_focus !== S.focus ? ` → 다음 ${esc(label(S.next_focus))}` : ''}</small></h3>${focus}` : ''}
     ${bankHtml()}`];
 }
 
@@ -497,14 +488,25 @@ function policyHtml() {
   const slot = (x, i) => {
     if (!x.open) return `<div class="p-slot locked"><span class="lock">${uiIcon('pause')}</span><small>슬롯 ${i + 1}</small><b>${x.round}라운드에 열려요</b></div>`;
     if (!x.card) return `<div class="p-slot empty"><small>슬롯 ${i + 1}</small><b>빈 슬롯</b>${S.phase === 'invest' ? '<i>아래 카드를 장착</i>' : ''}</div>`;
+    if (x.card === 'invest') return `<div class="p-slot on k-invest"><span class="p-ico">${icon(x.good)}</span><small>슬롯 ${i + 1} · ${x.since}R 산업 투자</small><b>${esc(x.label)}</b><i>${esc(label(x.good))} 생산이 늘어요</i></div>`;
     const f = byKind[x.card] || {};
-    return `<div class="p-slot on k-${x.card}"><span class="p-ico">${uiIcon(CARD_ICON[x.card] || 'badge')}</span><small>슬롯 ${i + 1} · ${x.since}R부터</small><b>${esc(f.label || x.card)}</b><i>${policyEffect(x.card)}</i></div>`;
+    return `<div class="p-slot on k-${x.card}"><span class="p-ico">${uiIcon(CARD_ICON[x.card] || 'badge')}</span><small>슬롯 ${i + 1} · ${x.since}R부터</small><b>${esc(f.label || x.label || x.card)}</b><i>${policyEffect(x.card)}</i></div>`;
   };
-  const hand = fs.filter((f) => !f.built).map((f) => `<div class="p-card k-${f.kind} ${f.ok ? 'ready' : ''}"><span class="p-ico">${uiIcon(CARD_ICON[f.kind] || 'badge')}</span>
+  // 산업 투자 카드(대표 산업 먼저): 정책 카드처럼 빈 슬롯에 장착된다(사용자 2026-12-03)
+  const buys = S.phase === 'invest' ? upcomingBuys() : [], need = buys.reduce((a, x) => a + x.qty * x.price, 0);
+  const inv = (S.invest_options || []).slice().sort((a, b) => Number(b.main) - Number(a.main)).map((o) => {
+    const mats = [o.ore && `광물 ${o.ore}`, o.machine_gen && `기계 ${o.machine_gen}세대+`].filter(Boolean);
+    const no = why(o).filter((t) => t !== '투자 단계가 아니에요');
+    return `<div class="p-card k-invest ${o.ok ? 'ready' : ''}"><span class="p-ico">${icon(o.good)}</span>
+    <b>${esc(o.label)} Lv.${o.level}→${o.next_level}</b><small>${[o.main && '대표 산업', o.new_industry && '새 산업', mats.length && mats.join(' · ')].filter(Boolean).join(' · ') || '생산 늘리기'}</small><em>${o.cost}G</em>
+    ${o.ok ? `<button class="btn" data-act="invest" data-good="${o.good}">장착</button>` : S.phase === 'invest' && no.length ? `<small class="dear" title="${esc(no.join(' · '))}">${esc(no[0])}</small>` : ''}
+    ${o.ok && need && S.cash - o.cost < need ? `<small class="dear">투자하면 ${S.cash - o.cost}G 남아요 · 살 물건 약 ${need}G</small>` : ''}</div>`;
+  }).join('');
+  const hand = inv + fs.filter((f) => !f.built).map((f) => `<div class="p-card k-${f.kind} ${f.ok ? 'ready' : ''}"><span class="p-ico">${uiIcon(CARD_ICON[f.kind] || 'badge')}</span>
     <b>${esc(f.label)}</b><small title="${esc(f.text)}">${esc(CARD_SHORT[f.kind] || f.text)}</small><em>${f.cost}G</em>
-    ${f.ok ? `<button class="btn" data-act="build" data-kind="${f.kind}">장착</button>` : S.phase === 'invest' ? `<small class="dear">${esc(f.reasons.filter((r) => r !== '투자 단계가 아니에요').join(' · '))}</small>` : ''}</div>`).join('');
+    ${f.ok ? `<button class="btn" data-act="build" data-kind="${f.kind}">장착</button>` : S.phase === 'invest' ? `<small class="dear" title="${esc(f.reasons.join(' · '))}">${esc(f.reasons.filter((r) => r !== '투자 단계가 아니에요')[0] || '')}</small>` : ''}</div>`).join('');
   return `<h3>${uiIcon('badge')} 정책 카드 ${helpBtn('policy')}</h3>
-    ${helpText('policy', '슬롯은 1·3·5라운드에 하나씩 열려요. 장착하면 그 라운드 투자 1번을 써요. 한 번 장착하면 떼어 낼 수 없어요.')}
+    ${helpText('policy', '슬롯은 1·3·5라운드에 하나씩 열려요. 산업 투자도 카드예요. 장착하면 그 라운드 투자 1번을 쓰고, 떼어 낼 수 없어요.')}
     <div class="p-slots">${P.slots.map(slot).join('')}</div>
     ${hand ? `<div class="p-hand">${hand}</div>` : ''}`;
 }

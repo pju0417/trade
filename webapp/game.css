@@ -779,3 +779,8 @@
 .fun-badges.compact { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
 .fun-badges.compact .fun-badge { padding: 6px 4px; }
 .fun-badges.compact .fun-badge b { font-size: .72rem; line-height: 1.2; }
+/* 산업 투자 카드(정책 슬롯에 장착, 2026-12-03) */
+.game .p-card.k-invest { background: linear-gradient(180deg, #eef7e4, #d6e8c2); box-shadow: 0 0 0 2px #6e9a45, 0 4px 10px rgba(0, 0, 0, .35); }
+.game .p-card.k-invest.ready { box-shadow: 0 0 0 2px #6e9a45, 0 0 0 4px rgba(143, 214, 148, .5), 0 6px 14px rgba(0, 0, 0, .4); }
+.game .p-card .p-ico .resource-icon, .game .p-slot .p-ico .resource-icon { width: 30px; height: 30px; }
+.game .p-slot.k-invest { border-color: var(--hud-good); }

@@ -865,6 +865,8 @@ class Session:
                 reasons.append('투자는 7라운드까지만 할 수 있어요')
             if (g.r, c.name) in g.invested_rounds or (g.r, c.name) in self.built_rounds:
                 reasons.append('이번 라운드에 이미 투자했어요')
+            if c.name in g.students and self.free_slots(c.name) <= 0:   # 산업 투자도 정책 카드(사용자 2026-12-03)
+                reasons.append(self._no_slot_text())
             if x not in c.levels and g.r < 3:
                 reasons.append('새 산업은 3라운드부터 시작할 수 있어요')
             if c.cash < cost:
@@ -902,6 +904,8 @@ class Session:
         if not ok:
             raise ActionError('투자가 처리되지 않았어요.')
         lv = c.levels[good]
+        if c.name in g.students:   # 산업 투자도 정책 슬롯에 카드로 장착된다(사용자 2026-12-03)
+            self.policy_cards.setdefault(c.name, []).append((f'invest:{good}:{lv}', g.r))
         if CONTRIB_INVEST and g.students:
             self.contrib[c.name] = self.contrib.get(c.name, 0) + opt['cost']
         return {'msg': f'{GOOD_KO[good]} 산업을 레벨 {lv}(으)로 올렸어요({opt["cost"]}G).'}
@@ -1069,8 +1073,7 @@ class Session:
             if c.cash < f['cost']:
                 reasons.append(f'돈이 {f["cost"] - c.cash}G 모자라요')
             if not built and self.free_slots(c.name) <= 0:
-                nxt = next((r for r in POLICY_SLOT_ROUNDS if r > g.r), None)
-                reasons.append(f'빈 정책 슬롯이 없어요{f"({nxt}라운드에 새 슬롯이 열려요)" if nxt else "(슬롯이 모두 찼어요)"}')
+                reasons.append(self._no_slot_text())
             out.append({'kind': kind, 'label': f['label'], 'cost': f['cost'], 'text': f['text'], 'built': built,
                         'ok': not reasons, 'reasons': reasons})
         return out
@@ -1097,6 +1100,10 @@ class Session:
                     g.trust[pair] = min(100, g.trust.get(pair, 0) + 20)
         return {'msg': f'정책 카드 「{opt["label"]}」을(를) 장착했어요({cost}G). {opt["text"]}'}
 
+    def _no_slot_text(self):
+        nxt = next((r for r in POLICY_SLOT_ROUNDS if r > self.g.r), None)
+        return f'빈 정책 슬롯이 없어요{f"({nxt}라운드에 새 슬롯이 열려요)" if nxt else "(슬롯이 모두 찼어요)"}'
+
     def free_slots(self, n):
         return sum(1 for r in POLICY_SLOT_ROUNDS if self.g.r >= r) - len(self.policy_cards.get(n, []))
 
@@ -1108,7 +1115,13 @@ class Session:
         slots = []
         for i, r in enumerate(POLICY_SLOT_ROUNDS):
             card = cards[i] if i < len(cards) else None
-            slots.append({'round': r, 'open': g.r >= r, 'card': card[0] if card else None, 'since': card[1] if card else None})
+            slot = {'round': r, 'open': g.r >= r, 'card': card[0] if card else None, 'since': card[1] if card else None}
+            if card and card[0].startswith('invest:'):   # 산업 투자 카드: 'invest:물건:레벨'
+                _, good, lv = card[0].split(':')
+                slot.update({'card': 'invest', 'good': good, 'level': int(lv), 'label': f'{GOOD_KO[good]} 산업 Lv.{lv}'})
+            elif card:
+                slot['label'] = FACILITIES[card[0]]['label']
+            slots.append(slot)
         return {'slots': slots, 'effects': {'port': eff.get('port', 0), 'park': eff.get('park', 0),
                                             'green': round(eff.get('green', 0), 1)},
                 'free': max(0, self.free_slots(n))}
