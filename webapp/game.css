@@ -826,3 +826,4 @@
 .tariff-mini b.up { color: var(--hud-good); }
 .fun-stat.prod span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .fun-stat.prod .resource-icon { width: 18px; height: 18px; }
+.tag.fair { background: #2f7d3b; color: #fff; }

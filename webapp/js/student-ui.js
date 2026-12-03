@@ -416,7 +416,7 @@ function negoMarket(g, offers, items) {
       ${rep ? `<div class="bid-reply ${rep.last ? 'last' : ''}">${countryFlag(o.seller)}<span>${esc(rep.text)}</span><button class="btn" data-act="bid" data-oid="${o.oid}" data-oids="${o.oids.join(',')}" data-price="${rep.unit}">개당 ${rep.unit}G에 사기</button></div>` : ''}</li>`;
   }).join('');
   const mine = S.offers.filter((o) => incoming(o) && o.ai && o.get.good === g).map((o) => `<li class="row ai-offer">${countryFlag(o.from)}<div class="name"><b>${esc(gname(o.from))}</b>
-      <small>${esc(label(g))}${genTxt(g, o.get.gen)} ${o.get.qty}개를 <b>${o.cash}G</b>에 사고 싶어요 (개당 ${Math.round(o.cash / o.get.qty * 10) / 10}G)${o.note ? ' · ' + esc(o.note) : ''}</small></div>
+      <small>${o.fair ? '<span class="tag fair">공정 무역 제품</span> ' : ''}${esc(label(g))}${genTxt(g, o.get.gen)} ${o.get.qty}개를 <b>${o.cash}G</b>에 사고 싶어요 (개당 ${Math.round(o.cash / o.get.qty * 10) / 10}G)${o.note ? ' · ' + esc(o.note) : ''}</small></div>
       <div class="controls"><button class="btn" data-act="respond" data-id="${o.id}" data-acc="1">팔기</button>
       <label class="inline">전체${stepper('co-' + o.id, { max: 9999, value: o.cash, step: 1, label: '다시 부를 전체 값', unit: 'G' })}</label><button class="btn ghost" data-act="counter" data-id="${o.id}">값 부르기</button>
       <button class="btn ghost" data-act="respond" data-id="${o.id}" data-acc="0">거절</button></div>
@@ -429,7 +429,7 @@ function negoMarket(g, offers, items) {
     <ul class="rows">${buy || `<li class="row empty">지금 ${esc(label(g))}을(를) 내놓은 나라가 없어요.${trading() ? ' 협상 테이블에서 사기 제안을 보내 보세요.' : ''}</li>`}</ul></section>`;
   const sellCol = `<section class="mk-col sell"><h4>${uiIcon('listing')} 팔기 · 협상 <small>시장에는 내놓지 않아요. 사고 싶다는 나라와 협상해요</small></h4>
     ${S.tariff ? `<p class="tariff-note">${uiIcon('coin', 'coin')} 팔면 판매액의 <b>${S.tariff.export_rate}%</b>는 관세로 내요${(S.ftas || []).length ? ` · 협정국(${S.ftas.map((n) => esc(gname(n))).join('·')})은 0%` : ''}</p>` : ''}
-    ${prodCostOf(g) ? `<p class="tariff-note prod">${uiIcon('invest')} 만드는 데 개당 <b>${prodCostOf(g)}G</b> 들었어요 · 관세까지 빼고 이보다 싸게 팔면 손해</p>` : ''}
+    ${prodCostOf(g) ? `<p class="tariff-note prod">${uiIcon('invest')} 만드는 데 개당 <b>${prodCostOf(g)}G</b> 들었어요${Object.keys(S.production_cost?.card_up || {}).length ? ` (정책 카드로 생산비 ${S.production_cost.rate}%)` : ''} · 관세까지 빼고 이보다 싸게 팔면 손해</p>` : ''}
     ${mine ? `<h5>사고 싶다는 제안</h5><ul class="rows">${mine}</ul>` : ''}
     ${selling() ? requestBoard(g) : ''}
     ${trading() && st.free ? `<p class="nego-go"><button class="btn ghost" data-act="propose-sell" data-good="${g}">${uiIcon('mail')} 협상 테이블에서 팔기 제안</button></p>` : ''}
@@ -503,7 +503,7 @@ function investWindow() {
 // ---------------------------------------------------------------- 나라 경영: 상황판 + 정책 카드 슬롯 (2026-12-01)
 // 상황판: 나라 살림을 한눈에(누르면 그 창). 경영 카드: 정책 3칸 + 산업 투자 4칸, 투자 단계(1~7라운드)마다 카드 1장(떼어 낼 수 없음, 2026-12-03).
 const CARD_ICON = { port: 'ship', office: 'mail', park: 'happy', green: 'compass', fairtrade: 'check', aidhub: 'badge', farmlab: 'invest' };
-const CARD_SHORT = { port: '수출 관세 절반 · 계약 3개', office: '협정 3개 · 신뢰도 +20', park: '만족도 라운드마다 +5', green: '우리 오염 절반 · 기여 +60', fairtrade: '계약 보너스 2배', aidhub: '구호 기여 1.5배', farmlab: '밀·바나나 라운드마다 +1' };
+const CARD_SHORT = { port: '수출 관세 절반 · 계약 3개', office: '협정 3개 · 신뢰도 +20', park: '만족도 라운드마다 +5', green: '우리 오염 절반 · 기여 +60 · 생산비 +25%', fairtrade: '제값에 팔기 · 계약 보너스 2배 · 생산비 +25%', aidhub: '구호 기여 1.5배', farmlab: '밀·바나나 라운드마다 +1' };
 function dashboardHtml() {
   const hap = (S.happiness || []).slice(-1)[0], prev = (S.happiness || []).slice(-2)[0];
   const lv = S.levels[S.main] || 0, ups = Object.values(S.levels).reduce((a, x) => a + x, 0);
@@ -524,8 +524,8 @@ function policyEffect(kind) {
   if (kind === 'port') return `수출 관세 ${T.export_rate ?? 5}% · 계약 ${S.contract_limit}개까지 · 지금까지 아낀 관세 <b>${E.port || 0}G</b>`;
   if (kind === 'office') return `협정 ${(S.ftas || []).length}/${S.fta_limit}개 · 모든 나라 신뢰도 +20`;
   if (kind === 'park') return `라운드마다 만족도 +5 · 지금까지 <b>+${E.park || 0}</b>`;
-  if (kind === 'green') return `우리 오염 배출 절반 · 지금까지 줄인 오염 <b>${E.green || 0}</b>`;
-  if (kind === 'fairtrade') return `계약 보너스 2배 · 지금까지 더 받은 <b>${E.fairtrade || 0}G</b>`;
+  if (kind === 'green') return `우리 오염 배출 절반 · 지금까지 줄인 오염 <b>${E.green || 0}</b> · 생산비 +25%`;
+  if (kind === 'fairtrade') return `제값에 팔기 · 계약 보너스 2배 · 더 받은 보너스 <b>${E.fairtrade || 0}G</b> · 생산비 +25%`;
   if (kind === 'aidhub') return `구호 기여 1.5배 · 지금까지 더 쌓인 기여 <b>${E.aidhub || 0}</b>`;
   if (kind === 'farmlab') return '우리 밀·바나나 라운드마다 +1';
   return '';

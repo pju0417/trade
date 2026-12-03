@@ -1,0 +1,113 @@
+{
+ "C1": {
+  "ok": true,
+  "cases": {
+   "none": true,
+   "green": true,
+   "fairtrade": true,
+   "green+fairtrade": true
+  }
+ },
+ "C2": {
+  "ok": true,
+  "offers": 490,
+  "mismatch": []
+ },
+ "off": {
+  "Tropia": {
+   "mean": 87.7,
+   "grades": {
+    "A": 0,
+    "B": 30,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 60.3,
+   "export": 246.0,
+   "cost_paid": 331.4,
+   "unpaid_share": 0.007
+  },
+  "Mechania": {
+   "mean": 89.1,
+   "grades": {
+    "A": 12,
+    "B": 18,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 13.8,
+   "export": 186.4,
+   "cost_paid": 250.1,
+   "unpaid_share": 0.0037
+  },
+  "Mineria": {
+   "mean": 86.2,
+   "grades": {
+    "A": 1,
+    "B": 29,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 102.6,
+   "export": 269.1,
+   "cost_paid": 300,
+   "unpaid_share": 0.0
+  }
+ },
+ "on": {
+  "Tropia": {
+   "mean": 84.7,
+   "grades": {
+    "A": 0,
+    "B": 30,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 48.7,
+   "export": 238.9,
+   "cost_paid": 321.3,
+   "unpaid_share": 0.3265
+  },
+  "Mechania": {
+   "mean": 84.8,
+   "grades": {
+    "A": 0,
+    "B": 28,
+    "C": 2,
+    "D": 0
+   },
+   "final_cash": 0,
+   "export": 186.4,
+   "cost_paid": 278.6,
+   "unpaid_share": 0.2164
+  },
+  "Mineria": {
+   "mean": 85.5,
+   "grades": {
+    "A": 1,
+    "B": 29,
+    "C": 0,
+    "D": 0
+   },
+   "final_cash": 20.6,
+   "export": 265.4,
+   "cost_paid": 378.6,
+   "unpaid_share": 0.1174
+  }
+ },
+ "criteria": {
+  "C1_cost_math": true,
+  "C2_fair_price": true,
+  "C3_drop_le_5": {
+   "Tropia": true,
+   "Mechania": true,
+   "Mineria": true
+  },
+  "C3_unpaid_le_2pct": {
+   "Tropia": false,
+   "Mechania": false,
+   "Mineria": false
+  },
+  "all_pass": false
+ }
+}

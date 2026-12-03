@@ -136,9 +136,9 @@ FACILITIES = {
     'port': {'label': '항구 확장', 'cost': 70, 'text': '우리 수출에 붙는 관세가 절반(5%)이 되고, 계약을 3개까지 받아요.'},
     'office': {'label': '무역 사무소', 'cost': 50, 'text': '협정을 3개까지 맺고, 모든 나라와 신뢰도가 20 올라요.'},
     'park': {'label': '공원·병원', 'cost': 60, 'text': '다음 정산부터 라운드마다 만족도가 5 올라요(최대 100).'},
-    'green': {'label': '재생 에너지 발전소', 'cost': 60, 'text': '우리 나라가 내는 오염이 절반이 되고, 지구촌 기여 60이 쌓여요.'},
+    'green': {'label': '재생 에너지 발전소', 'cost': 60, 'text': '우리 나라가 내는 오염이 절반이 되고, 지구촌 기여 60이 쌓여요. 대신 생산비가 25% 올라요.'},
     # 2026-12-03 정책 선택지 넓힘(사용자): 7장 중 3장
-    'fairtrade': {'label': '공정 무역 인증', 'cost': 50, 'text': '납품 계약을 다 보내면 받는 보너스가 2배가 돼요.'},
+    'fairtrade': {'label': '공정 무역 인증', 'cost': 50, 'text': '일하는 사람에게 제값을 줘요. 생산비가 25% 오르지만, 다른 나라가 제값(기준 가격, 최고 1.1배)에 사 주고 계약 보너스가 2배가 돼요.'},
     'aidhub': {'label': '국제 협력 센터', 'cost': 50, 'text': '구호로 보낸 돈·식량이 지구촌 기여로 1.5배 쌓여요.'},
     'farmlab': {'label': '농업 연구소', 'cost': 70, 'text': '우리 나라가 만드는 밀·바나나가 라운드마다 1개씩 늘어요.'},
 }
@@ -148,6 +148,9 @@ POLICY_SLOTS, INVEST_SLOTS = 3, 4
 # 생산비(사용자 결정 2026-12-03 ③단계): 학생 나라는 물건 1개를 만들 때마다 기준 가격의 40%를 나라 돈으로 낸다.
 PROD_COST_RATE = 0.4
 PROD_COST = {k: max(1, round(v * PROD_COST_RATE)) for k, v in PRICE.items()}   # 밀·바나나 4, 광물 8, 연료 12, 기계 20, 전자제품 32
+# 착한 정책의 대가(사용자 결정 2026-12-03 ④단계): 재생 에너지·공정 무역 카드를 붙인 나라는 생산비가 카드마다 25% 오른다.
+CARD_COST_UP = {'green': 0.25, 'fairtrade': 0.25}
+FAIRTRADE_OPEN, FAIRTRADE_MAX = 1.0, 1.1   # 공정 무역 제품: AI 사기 제안 처음 값(보통 0.9), AI가 받아 주는 최고 값(보통 1.0) × 기준 가격
 FAIRTRADE_MULT, AIDHUB_MULT, FARMLAB_PLUS = 2, 1.5, 1
 # 지구 오염 게이지·구호·지구촌 기여 점수(사용자 결정 2026-12-01, RULES_v1 12절, 사회 3단원 연결). 학생이 있을 때만.
 POLLUTION_WEIGHT = {'fuel': 1.0, 'ore': 1.0, 'machine': 1.0, 'electronics': 1.0}   # 그 라운드에 만든 1개당
@@ -531,6 +534,13 @@ class Session:
         self._make_contracts()
         self.phase = 'listing'
 
+    card_cost_on = True   # 실험용: False면 ④단계 카드 생산비 상승을 끈다
+
+    def prod_unit_cost(self, n, good):
+        """학생 나라 n이 물건 good 1개를 만드는 비용: 기준가 40% × (1 + 붙인 착한 정책 카드마다 25%)."""
+        up = sum(v for k, v in CARD_COST_UP.items() if self.card_cost_on and self.g.has(n, k))
+        return max(1, round(PRICE[good] * PROD_COST_RATE * (1 + up)))
+
     def _charge_production(self):
         """생산비: 학생 나라가 이번 라운드에 만든 물건마다 PROD_COST를 낸다. 돈이 모자라면 있는 만큼만 낸다."""
         g = self.g
@@ -538,7 +548,7 @@ class Session:
             return
         for n in sorted(g.students):
             made = self.made_round.get(n, {})
-            by = {k: PROD_COST[k] * q for k, q in made.items() if q > 0}
+            by = {k: self.prod_unit_cost(n, k) * q for k, q in made.items() if q > 0}
             due = sum(by.values())
             if not due:
                 continue
@@ -553,7 +563,9 @@ class Session:
             return None
         mine = [x for x in self.prod_log if x['country'] == n]
         now = next((x for x in mine if x['round'] == self.g.r), None)
-        return {'rate': int(PROD_COST_RATE * 100), 'per_unit': dict(PROD_COST),
+        up = sum(v for k, v in CARD_COST_UP.items() if self.card_cost_on and self.g.has(n, k))
+        return {'rate': int(round(PROD_COST_RATE * (1 + up) * 100)), 'per_unit': {k: self.prod_unit_cost(n, k) for k in PRICE},
+                'card_up': {k: int(v * 100) for k, v in CARD_COST_UP.items() if self.card_cost_on and self.g.has(n, k)},
                 'round': now, 'total_paid': sum(x['paid'] for x in mine),
                 'by_round': [{'round': x['round'], 'paid': x['paid'], 'due': x['due']} for x in mine]}
 
@@ -893,6 +905,8 @@ class Session:
                 return False, (f'{GOOD_KO[give["good"]]}이(가) 지금은 필요 없어요.' if need <= 0
                                else f'{GOOD_KO[give["good"]]}은(는) {need}개만 필요해요.')
             ref = g.quote(give['good'], give['gen'])
+            if self.card_cost_on and c.name in g.students and g.has(c.name, 'fairtrade'):
+                ref = g.round_price(ref * FAIRTRADE_MAX)   # 공정 무역 제품은 조금 더 주고 산다
             if o['cash'] > ref * give['qty']:
                 self._counter_cash = ref * give['qty']
                 return False, f'개당 {ref}G 이하면 살게요(모두 {ref * give["qty"]}G).'
@@ -1035,12 +1049,14 @@ class Session:
                     qty = min(want, by_gen[gen], max(0, budget // unit_ref) if unit_ref else want)
                     if qty <= 0:
                         continue
-                    unit = max(1, g.round_price(unit_ref * .9))
+                    fair = self.card_cost_on and g.has(st, 'fairtrade')   # 공정 무역 제품은 제값부터
+                    unit = max(1, g.round_price(unit_ref * (FAIRTRADE_OPEN if fair else .9)))
                     self.offer_seq += 1
                     self.offers[self.offer_seq] = {'id': self.offer_seq, 'round': g.r, 'from': n, 'to': st, 'kind': 'buy',
                                                    'give': None, 'get': {'good': good, 'gen': gen, 'qty': qty},
                                                    'cash': unit * qty, 'status': 'pending', 'note': '', 'ai': True,
-                                                   'max_unit': unit_ref, 'counters': 0, 'reserved': qty}
+                                                   'max_unit': g.round_price(unit_ref * FAIRTRADE_MAX) if fair else unit_ref,
+                                                   'counters': 0, 'reserved': qty, 'fair': fair}
                     if g.reserved is None:
                         g.reserved = Counter()
                     g.reserved[(n, good)] += qty
