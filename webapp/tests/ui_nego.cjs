@@ -57,7 +57,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} $
   await p.screenshot({ path: `${OUT}/nego-market.png` });
   // negotiation table
   await fr.locator('#hud-menu button[data-win=trade]').click(); await p.waitForTimeout(400);
-  check('negotiation table with seats and trays', (await fr.locator('.nego-table .tray').count()) === 3 && (await fr.locator('.nego-seats .seat').count()) === 2);
+  check('negotiation table with seats and trays', (await fr.locator('.nego-table .tray').count()) >= 3 && (await fr.locator('.nego-seats .seat').count()) === 2);
   await fr.locator('.nego-pick button[data-to=Grainia]').click(); await p.waitForTimeout(200);
   await fr.locator('.nego-kind button[data-kind=buy]').click(); await p.waitForTimeout(200);
   const hidden = await fr.locator('.tray.offer-give').evaluate((e) => e.hidden);
@@ -72,14 +72,19 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} $
   for (let k = 0; k < 3; k++) { const t = await p.textContent('#bar b'); await p.click('#bar button[data-act=adv]'); await p.waitForFunction((t) => document.querySelector('#bar b').textContent !== t, t, { timeout: 30000 }); await p.waitForTimeout(600); await closeCards(); }
   await p.waitForTimeout(800); await closeCards();
   if (await fr.locator('[data-adv=close]').count()) await fr.locator('[data-adv=close]').click().catch(() => {});
-  if (!(await fr.locator('#window.win-market, #window .subtabs').count())) await fr.locator('#hud-menu button[data-win=market]').click();
-  // a merged row (several orders) buys across its orders
-  const merged = fr.locator('button[data-act=buy][data-oids*=","]').first();
+  if (!(await fr.locator('#window.win-market:not([hidden])').count())) await fr.locator('#hud-menu button[data-win=market]').click();
+  // 시세판 흥정(협상만 하는 거래): 합쳐진 줄에 1G를 부르면 AI가 반대 가격, 그 값에 2개 사기
+  await fr.locator('[data-act=mgood][data-good=banana]').click(); await p.waitForTimeout(300);
+  const merged = fr.locator('button[data-act=bid][data-oids*=","]').first();
   if (await merged.count()) {
     const oid = await merged.getAttribute('data-oid'), cash0 = await fr.locator('#hud-top .money b').innerText();
-    await fr.locator(`input[data-k="bq-${oid}"]`).fill('2'); await merged.click(); await p.waitForTimeout(800);
+    await fr.locator(`input[data-k="bq-${oid}"]`).fill('2'); await fr.locator(`input[data-k="bp-${oid}"]`).fill('1'); await merged.click(); await p.waitForTimeout(800);
+    const rep = (await fr.locator('.bid-reply').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+    check('bid below the price gets a counter offer', /팔게요|못 깎아요/.test(rep), rep);
+    await p.screenshot({ path: `${OUT}/nego-bid.png` });
+    await fr.locator('.bid-reply button').first().click(); await p.waitForTimeout(800);
     const toast = await fr.locator('#toasts').innerText();
-    check('merged row buys 2 across its orders', (await fr.locator('#hud-top .money b').innerText()) !== cash0 && !/안 됐어요/.test(toast), toast.replace(/\s+/g, ' ').slice(0, 100));
+    check('buying at the counter price buys 2 across the merged orders', (await fr.locator('#hud-top .money b').innerText()) !== cash0 && !/안 됐어요/.test(toast), toast.replace(/\s+/g, ' ').slice(0, 100));
   } else check('round 2 market has a merged row (seed 7: Agrea bananas at 7G)', false);
   // round 3 listing (seed 7): AI countries ask for bananas and wheat → request board in the sell tab
   for (let k = 0; k < 2; k++) { const t = await p.textContent('#bar b'); await p.click('#bar button[data-act=adv]'); await p.waitForFunction((t) => document.querySelector('#bar b').textContent !== t, t, { timeout: 30000 }); await p.waitForTimeout(600); await closeCards(); }

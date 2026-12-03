@@ -74,7 +74,11 @@ export function adviceFor(S, stage = 'coach') {
     const surplus = S.stock.filter((r) => r.free > 0).map((r) => ({ ...r, extra: r.free - (r.gen === 1 || !GEN_GOODS.includes(r.good) ? needOf(S, r.good) : 0) })).filter((r) => r.extra > 0).sort((a, b) => (b.good === S.main) - (a.good === S.main) || b.extra - a.extra);
     if (surplus.length) {
       const g = surplus[0], q = S.quotes[g.good][g.gen], rival = cheapest(S, g.good), name = esc(j(g.label + genTxt(g.good, g.gen), '이', '가'));
-      T('sell-' + g.good, '', coach
+      if (S.market_open === false) T('sell-' + g.good, '', coach   // 협상만 하는 거래: 시장에 내놓지 않고 제안을 기다린다
+        ? `${icon(g.good)} <b>${name}</b> <b>${g.extra}개</b> 남아요. 거래가 시작되면 사겠다는 제안이 와요(기준 <b>${q}G</b>).`
+        : `${icon(g.good)} <b>${name}</b> <b>${g.extra}개</b> 남아요. 누가 사 줄지 의뢰 게시판을 볼까요?`,
+        ['의뢰 보기', `market:sell:${g.good}-${g.gen}`]);
+      else T('sell-' + g.good, '', coach
         ? `${icon(g.good)} <b>${name}</b> <b>${g.extra}개</b> 남아요. 절반쯤 팔아 봐요(기준 <b>${q}G</b>${rival ? ` · 최저 ${rival.price}G` : ''}).`
         : `${icon(g.good)} <b>${name}</b> <b>${g.extra}개</b> 남아요. 몇 개를 얼마에 팔까요?`,
         ['팔기 창 열기', 'market:sell']);
@@ -84,7 +88,7 @@ export function adviceFor(S, stage = 'coach') {
     for (const r of short) {
       const c = cheapest(S, r.good), makers = makersOf(r.good), names = makers.map((k) => S.names[k] || k), what = `${icon(r.good)} <b>${esc(j(r.label, '이', '가'))}</b> <b>${r.short}개</b> 모자라요.`;
       if (!coach) R('short-' + r.good, 'warn', `${what} 시장과 협상 중 어디서 살까요?`, ['시장 열기', 'market:buy']);
-      else if (c) R('short-' + r.good, 'warn', `${what} ${esc(c.seller_label)} <b>${c.price}G</b>가 가장 싸요.`, ['시장 열기', 'market:buy']);
+      else if (c) R('short-' + r.good, 'warn', `${what} ${esc(c.seller_label)} <b>${c.price}G</b>가 가장 싸요.${S.market_open === false ? ' 값을 불러 흥정해 봐요.' : ''}`, ['시장 열기', `market:buy:${r.good}-1`]);
       else R('short-' + r.good, 'warn', `${what} 시장에 없으니 ${names.length ? `<b>${esc(names[0])}</b>에 ` : ''}<b>직접 사자고 제안</b>해 봐요(기준 ${S.quotes[r.good][1]}G).`, ['제안서 쓰기', `trade:${makers[0] || ''}:${r.good}:${r.short}:`]);
     }
     const inc = S.offers.filter((o) => o.status === 'pending' && o.to === S.country);

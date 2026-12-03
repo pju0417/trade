@@ -44,10 +44,16 @@ async function context(b) {
   if (!(await fr.locator('#window.win-market:not([hidden])').count())) { await fr.locator('#hud-menu button[data-win=market]').click(); }
   await fr.locator('[data-act=mgood][data-good=banana]').click().catch(() => {}); await p.waitForTimeout(200);
   const free = Number((await fr.locator('#hud-top .res').nth(2).innerText()).trim().split(/\s+/)[0]) || 20;
-  await fr.locator('input[data-k="lq-banana-1"]').fill(String(free));
-  await fr.locator('input[data-k="lp-banana-1"]').fill('5');
-  await fr.locator('button[data-act=list][data-good=banana]').click(); await p.waitForTimeout(500);
-  await fr.locator('.turn-dial').click(); // → trading (AI first purchase happens now)
+  // 협상만 하는 거래(2026-12-03): 거래 단계에 AI가 보낸 사기 제안에 판다
+  await fr.locator('.turn-dial').click(); // → trading (AI 나라가 사기 제안을 보낸다)
+  await p.waitForTimeout(2500);
+  await closeCards();
+  if (!(await fr.locator('#window.win-market:not([hidden])').count())) await fr.locator('#hud-menu button[data-win=market]').click();
+  for (const g of ['banana', 'wheat']) {
+    await fr.locator(`[data-act=mgood][data-good=${g}]`).click(); await p.waitForTimeout(300);
+    const btn = fr.locator('.ai-offer button[data-act=respond][data-acc="1"]').first();
+    if (await btn.count()) { await btn.click(); break; }
+  }
   await p.waitForTimeout(2500);
   const toasts = await fr.locator('#toasts').innerText();
   check('sale shows "출항!" notice', /출항!/.test(toasts), toasts.replace(/\s+/g, ' ').slice(0, 160));

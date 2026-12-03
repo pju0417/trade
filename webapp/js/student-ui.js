@@ -30,7 +30,8 @@ let world = null;          // 3D world (world-engine.js) or null
 let worldFallback = false; // 2D atlas when WebGL is not available
 let win = null;            // open window: market | trade | invest | goals | log | result | nation
 let marketTab = 'buy';
-let marketGood = null;      // 시장에서 고른 물건(물건 진열대에서 누름). null이면 단계에 맞게 저절로 고른다
+let marketGood = null;
+const bidReply = {};        // 시세판 흥정: 줄(첫 oid)마다 AI의 반대 가격 {unit, last, text}      // 시장에서 고른 물건(물건 진열대에서 누름). null이면 단계에 맞게 저절로 고른다
 let nationKey = null;
 let phaseKey = null;
 let advisor = null;
@@ -271,7 +272,14 @@ function persistentToasts() {
     out.push({ sig: 'fta:' + o.id, kind: 'envoy', icon: 'mail', title: `${gname(o.from)}가 무역 협정을 제안했어요`,
       text: '협정을 맺으면 두 나라 사이 거래에 관세가 없어져요.', actions: [['수락', `fta:${o.id}:1`], ['거절', `fta:${o.id}:0`]] });
   }
-  for (const o of S.offers.filter(incoming)) {
+  const aiOffers = S.offers.filter((o) => incoming(o) && o.ai);
+  if (aiOffers.length) { // AI 나라의 사기 제안은 카드 하나로 모아 시장(팔기 쪽)으로 안내
+    const goods = [...new Set(aiOffers.map((o) => o.get.good))];
+    out.push({ sig: 'aioffers:' + aiOffers.map((o) => o.id).join(','), kind: 'envoy', icon: 'mail', title: `사고 싶다는 제안 ${aiOffers.length}건`,
+      text: goods.map((g) => label(g)).join(', '), html: `<div class="envoy-deal">${goods.map((g) => icon(g)).join('')}<span class="deal-side"><small>${goods.map((g) => esc(label(g))).join(' · ')}</small>${aiOffers.slice(0, 3).map((o) => countryFlag(o.from)).join('')}</span></div>`,
+      actions: [['제안 보기', `mgood:${goods[0]}`]] });
+  }
+  for (const o of S.offers.filter((x) => incoming(x) && !x.ai)) {
     out.push({ sig: 'offer:' + o.id, kind: 'envoy', icon: 'mail', title: `${gname(o.from)} 사절단이 왔어요`, text: offerText(o), html: envoyHtml(o),
       actions: [['수락', `respond:${o.id}:1`], ['거절', `respond:${o.id}:0`]] });
   }
@@ -313,13 +321,13 @@ function envoyHtml(o) {
 
 // 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건. 내 창고에 있는 물건만 보여 준다(qty·price는 그 나라가 받아들이는 한도)
 function requestBoard(good = null) {
-  const mine = (S.requests || []).filter((q) => q.country !== S.country && (!good || q.good === good) && stockOf(q.good).free + stockOf(q.good).listed > 0);
+  const mine = [...(S.requests || []), ...(S.peer_requests || [])].filter((q) => q.country !== S.country && (!good || q.good === good) && stockOf(q.good).free + stockOf(q.good).listed > 0);
   if (!mine.length) return '';
   const note = trading() ? '시장에서 못 구한 물건이에요. 직접 협상해서 팔아 보세요.'
     : '거래가 시작되면 이 나라들이 시장에서 싼 물건부터 사 가요. 남는 물건은 거래 단계에 직접 팔 수 있어요.';
   return `<div class="board"><h3>${uiIcon('news')} 의뢰 게시판 <small>다른 나라가 사고 싶어해요</small></h3><p class="board-tip">${note}</p>
-    <ul class="board-list">${mine.map((q) => `<li class="board-note">${countryFlag(q.country)}<div><b>${esc(gname(q.country))}</b>
-      <span>${icon(q.good)} ${esc(q.label)} <b>${q.qty}개</b>까지 · 개당 <b>${q.price}G</b> 이하</span></div>
+    <ul class="board-list">${mine.map((q) => `<li class="board-note${q.student ? ' peer' : ''}">${countryFlag(q.country)}<div><b>${esc(gname(q.country))}${q.student ? ' <small>학생 나라 · 모자라요</small>' : ''}</b>
+      <span>${icon(q.good)} ${esc(q.label)} <b>${q.qty}개</b>${q.student ? ` · 기준 ${q.price}G` : `까지 · 개당 <b>${q.price}G</b> 이하`}</span></div>
       ${trading() ? `<button class="btn" data-act="request" data-to="${q.country}" data-good="${q.good}">협상하기</button>` : ''}</li>`).join('')}</ul></div>`;
 }
 
@@ -365,6 +373,7 @@ function marketWindow() {
   const offers = mergeOrders(S.market.filter((x) => x.seller !== S.country));
   const g = pickMarketGood();
   const items = offers.filter((o) => o.good === g).sort((a, b) => a.price - b.price);
+  if (!S.market_open) return negoMarket(g, offers, items);
   const buy = items.map((o) => {
     const cls = o.price < o.reference ? 'cheap' : o.price > o.reference ? 'dear' : '';
     return `<li class="row"><div class="name"><b class="country-label">${countryFlag(o.seller)}${esc(o.seller_label)}</b><small>${o.seller_is_student ? '학생 · ' : ''}${genTxt(o.good, o.gen).trim() ? genTxt(o.good, o.gen).trim() + ' · ' : ''}${o.qty}개 판매 중</small></div>
@@ -394,6 +403,38 @@ function marketWindow() {
   return [`시장 · ${S.phase_label}`, `<div class="mk">${marketShelf(g, offers)}<div class="mk-main">${head}<div class="mk-cols">${buyCol}${sellCol}</div></div></div>`];
 }
 
+// 협상만 하는 거래(2026-12-03): 시장은 시세판. 사기 = 줄마다 개당 값을 불러 흥정, 팔기 = AI의 사기 제안·의뢰·협상 테이블
+function negoMarket(g, offers, items) {
+  const buy = items.map((o) => {
+    const cls = o.price < o.reference ? 'cheap' : o.price > o.reference ? 'dear' : '';
+    const rep = bidReply[o.oid];
+    return `<li class="row bid-row"><div class="name"><b class="country-label">${countryFlag(o.seller)}${esc(o.seller_label)}</b><small>${genTxt(o.good, o.gen).trim() ? genTxt(o.good, o.gen).trim() + ' · ' : ''}${o.qty}개 내놓음</small></div>
+      <div class="price ${cls}">${o.price}G<small>기준 ${o.reference}G</small></div>
+      ${trading() ? `<div class="controls"><label class="inline">수량${stepper('bq-' + o.oid, { max: o.qty, label: '살 수량', unit: '개' })}</label>
+        <label class="inline">개당${stepper('bp-' + o.oid, { max: 999, value: o.price, label: '부를 값', unit: 'G' })}</label>
+        <button class="btn" data-act="bid" data-oid="${o.oid}" data-oids="${o.oids.join(',')}">값 부르기</button></div>` : ''}
+      ${rep ? `<div class="bid-reply ${rep.last ? 'last' : ''}">${countryFlag(o.seller)}<span>${esc(rep.text)}</span><button class="btn" data-act="bid" data-oid="${o.oid}" data-oids="${o.oids.join(',')}" data-price="${rep.unit}">개당 ${rep.unit}G에 사기</button></div>` : ''}</li>`;
+  }).join('');
+  const mine = S.offers.filter((o) => incoming(o) && o.ai && o.get.good === g).map((o) => `<li class="row ai-offer">${countryFlag(o.from)}<div class="name"><b>${esc(gname(o.from))}</b>
+      <small>${esc(label(g))}${genTxt(g, o.get.gen)} ${o.get.qty}개를 <b>${o.cash}G</b>에 사고 싶어요 (개당 ${Math.round(o.cash / o.get.qty * 10) / 10}G)${o.note ? ' · ' + esc(o.note) : ''}</small></div>
+      <div class="controls"><button class="btn" data-act="respond" data-id="${o.id}" data-acc="1">팔기</button>
+      <label class="inline">전체${stepper('co-' + o.id, { max: 9999, value: o.cash, step: 1, label: '다시 부를 전체 값', unit: 'G' })}</label><button class="btn ghost" data-act="counter" data-id="${o.id}">값 부르기</button>
+      <button class="btn ghost" data-act="respond" data-id="${o.id}" data-acc="0">거절</button></div>
+      ${S.tariff ? `<small class="tariff-mini">관세 ${S.tariff.export_rate}% −${Math.round(o.cash * S.tariff.export_rate / 100)}G → 받는 돈 ${o.cash - Math.round(o.cash * S.tariff.export_rate / 100)}G</small>` : ''}</li>`).join('');
+  const st = stockOf(g), need = shortages().filter((r) => r.good === g).reduce((a, r) => a + r.short, 0);
+  const head = `<header class="mk-head"><span class="mk-pic big">${goodIcon(g)}</span><div><h3>${esc(label(g))}</h3>
+    <p>기준 ${S.quotes[g][1]}G${GEN_GOODS.includes(g) ? ' (1세대)' : ''} · 내 창고 ${st.free}개${need ? ` · <b class="dear">정산 때 ${need}개 모자라요</b>` : ''}</p></div></header>`;
+  const buyCol = `<section class="mk-col buy"><h4>${uiIcon('market')} 시세판 · 사기 <small>${trading() ? '값을 불러 흥정해요. 내놓은 값이면 바로 사요' : '가격만 보여요. 거래 단계에서 흥정해요'}</small></h4>
+    <ul class="rows">${buy || `<li class="row empty">지금 ${esc(label(g))}을(를) 내놓은 나라가 없어요.${trading() ? ' 협상 테이블에서 사기 제안을 보내 보세요.' : ''}</li>`}</ul></section>`;
+  const sellCol = `<section class="mk-col sell"><h4>${uiIcon('listing')} 팔기 · 협상 <small>시장에는 내놓지 않아요. 사고 싶다는 나라와 협상해요</small></h4>
+    ${S.tariff ? `<p class="tariff-note">${uiIcon('coin', 'coin')} 팔면 판매액의 <b>${S.tariff.export_rate}%</b>는 관세로 내요${(S.ftas || []).length ? ` · 협정국(${S.ftas.map((n) => esc(gname(n))).join('·')})은 0%` : ''}</p>` : ''}
+    ${mine ? `<h5>사고 싶다는 제안</h5><ul class="rows">${mine}</ul>` : ''}
+    ${selling() ? requestBoard(g) : ''}
+    ${trading() && st.free ? `<p class="nego-go"><button class="btn ghost" data-act="propose-sell" data-good="${g}">${uiIcon('mail')} 협상 테이블에서 팔기 제안</button></p>` : ''}
+    ${!mine && !requestBoard(g) ? `<p class="win-note">${trading() ? '아직 이 물건을 사겠다는 나라가 없어요.' : '거래가 시작되면 사고 싶은 나라가 제안을 보내요.'}</p>` : ''}</section>`;
+  return [`시장 · ${S.phase_label}`, `<div class="mk">${marketShelf(g, offers)}<div class="mk-main">${head}<div class="mk-cols">${buyCol}${sellCol}</div></div></div>`];
+}
+
 // [−] 값 [+] : 숫자 칸을 직접 치지 않고 눌러서 정한다(칸에 직접 쳐도 된다)
 function stepper(key, { min = 1, max = 999, value = 1, step = 1, unit = '', label = '' } = {}) {
   return `<span class="stepper" data-min="${min}" data-max="${max}" data-step="${step}"${label ? ` aria-label="${esc(label)}"` : ''}>
@@ -410,7 +451,7 @@ function tradeWindow() {
   const offers = S.offers.slice().reverse().sort((a, b) => Number(incoming(b)) - Number(incoming(a))).map((o) => {
     const status = { pending: '기다리는 중', accepted: '성사', rejected: '거절', cancelled: '취소', expired: '만료' }[o.status];
     const btn = o.status === 'pending' && trading()
-      ? (o.to === S.country ? `<button class="btn" data-act="respond" data-id="${o.id}" data-acc="1">수락</button><button class="btn ghost" data-act="respond" data-id="${o.id}" data-acc="0">거절</button>`
+      ? (o.to === S.country ? `<button class="btn" data-act="respond" data-id="${o.id}" data-acc="1">수락</button>${o.ai ? `${stepper('co-' + o.id, { max: 9999, value: o.cash, label: '다시 부를 전체 값', unit: 'G' })}<button class="btn ghost" data-act="counter" data-id="${o.id}">값 부르기</button>` : ''}<button class="btn ghost" data-act="respond" data-id="${o.id}" data-acc="0">거절</button>`
         : `<button class="btn ghost" data-act="withdraw" data-id="${o.id}">취소</button>`) : '';
     return `<li class="row ${incoming(o) ? 'incoming' : ''}"><div class="name">${incoming(o) ? '<span class="tag">나에게 온 제안</span> ' : ''}${esc(offerText(o))}
       <small>${o.round}라운드 · ${status}${o.note ? ' · ' + esc(o.note) : ''}</small></div><div class="controls">${btn}</div></li>`;
@@ -418,7 +459,7 @@ function tradeWindow() {
   const to = drafts['of-to'] && others.includes(drafts['of-to']) ? drafts['of-to'] : others[0];
   const kind = drafts['of-kind'] || 'sell';
   const KINDS = [['sell', '팔기', '물건을 주고 돈을 받아요'], ['buy', '사기', '돈을 주고 물건을 받아요'], ['barter', '물물교환', '물건끼리 바꿔요']];
-  const reply = negoReply && negoReply.to === to ? `<div class="nego-reply ${negoReply.tone}" role="status">${countryFlag(to)}<p>${esc(negoReply.text)}</p>${negoReply.tone === 'yes' ? `<span class="stamp">성사</span>` : negoReply.tone === 'no' ? `<span class="stamp no">거절</span>` : ''}</div>` : '';
+  const reply = negoReply && negoReply.to === to ? `<div class="nego-reply ${negoReply.tone}" role="status">${countryFlag(to)}<p>${esc(negoReply.text)}</p>${negoReply.tone === 'yes' ? `<span class="stamp">성사</span>` : negoReply.tone === 'no' && negoReply.counter ? `<button class="btn" data-act="offer" data-cash="${negoReply.counter}">그 값(모두 ${negoReply.counter}G)에 하기</button>` : negoReply.tone === 'no' ? `<span class="stamp no">거절</span>` : ''}</div>` : '';
   const form = trading() ? `<div class="nego offer-form">
       <div class="nego-seats">
         <div class="seat me">${countryFlag(S.country)}<b>${esc(S.label)}</b><small>우리 나라</small></div>
@@ -432,6 +473,7 @@ function tradeWindow() {
       <div class="nego-table">
         <div class="tray offer-give"><h4>우리가 내놓을 것</h4>${offerSide('give', '', 'banana')}</div>
         <div class="tray offer-get"><h4>${esc(gname(to))}에게 받을 것</h4>${offerSide('get', '', 'wheat')}</div>
+        <div class="tray offer-mix"><h4>돈도 얹기 (물건+돈)</h4><label>누가 <select data-k="of-cashfrom"><option value="none">안 얹음</option><option value="from">우리가 더 줌</option><option value="to">상대가 더 줌</option></select></label> ${uiIcon('coin', 'coin')} ${stepper('of-mixcash', { min: 0, max: 9999, value: 0, step: 5, label: '얹는 돈', unit: 'G' })}</div>
         <div class="tray offer-cash"><h4>${kind === 'buy' ? '우리가 낼 돈' : '받을 돈'} (전체)</h4>${uiIcon('coin', 'coin')} ${stepper('of-cash', { max: 9999, value: 10, step: 5, label: '물건값 전체', unit: 'G' })}
           <p class="nego-calc" aria-live="polite"></p></div>
       </div>
@@ -911,6 +953,7 @@ function syncOfferForm() {
   $('.offer-give', form).hidden = kind === 'buy';
   $('.offer-get', form).hidden = kind === 'sell';
   $('.offer-cash', form).hidden = kind === 'barter';
+  const mix = $('.offer-mix', form); if (mix) mix.hidden = kind !== 'barter';
   for (const side of ['give', 'get']) {
     const good = form.querySelector(`[data-k="of-${side}-good"]`).value;
     form.querySelector(`[data-k="of-${side}-gen"]`).closest('label').hidden = !GEN_GOODS.includes(good);
@@ -1016,6 +1059,7 @@ async function act(el) {
   if (a === 'mtab') { marketTab = el.dataset.tab; return drawWindow(); }
   if (a === 'mgood') { marketGood = el.dataset.good; return drawWindow(); }
   if (a === 'propose') { openTrade(el.dataset.to); return; }
+  if (a === 'propose-sell') { drafts['of-kind'] = 'sell'; drafts['of-give-good'] = el.dataset.good; negoReply = null; return openWin('trade'); }
   if (a === 'request') { // 의뢰 → 협상 테이블에 그 나라·팔기·물건을 놓는다(수량·값은 학생이 정한다)
     drafts['of-to'] = el.dataset.to; drafts['of-kind'] = 'sell'; drafts['of-give-good'] = el.dataset.good; negoReply = null;
     const q = (S.requests || []).find((x) => x.country === el.dataset.to && x.good === el.dataset.good);
@@ -1032,6 +1076,7 @@ async function act(el) {
   if (a === 'toast') {
     const d = el.dataset.do;
     if (d.startsWith('respond:')) { const [, id, acc] = d.split(':'); return result(await me.respond(num(id), acc === '1')); }
+    if (d.startsWith('mgood:')) { marketGood = d.split(':')[1]; return openWin('market'); }
     if (d.startsWith('fta:')) { const [, id, acc] = d.split(':'); return result(await me.ftaRespond(num(id), acc === '1')); }
     if (d === 'market') { marketTab = 'buy'; marketGood = null; }
     return openWin(d);
@@ -1067,17 +1112,27 @@ async function act(el) {
       return { good, gen, qty: num(d(`of-${p}-qty`) || 1) };
     };
     const to = d('of-to') || S.countries.find((n) => n !== S.country);
-    const cash = num(d('of-cash'));
+    const cash = el.dataset.cash ? num(el.dataset.cash) : num(d('of-cash'));   // data-cash = AI가 부른 반대 가격에 하기
+    if (el.dataset.cash) setDraft('of-cash', el.dataset.cash);
+    const mixFrom = d('of-cashfrom') || 'none', mixCash = num(d('of-mixcash') || 0);
     r = kind === 'sell' ? await me.offerSell(to, side('give', 'banana'), cash)
       : kind === 'buy' ? await me.offerBuy(to, side('get', 'wheat'), cash)
-        : await me.offerBarter(to, side('give', 'banana'), side('get', 'wheat'));
+        : await me.offerBarter(to, side('give', 'banana'), side('get', 'wheat'), mixFrom !== 'none' && mixCash > 0 ? mixCash : 0, mixFrom === 'to' ? 'to' : 'from');
     if (r?.ok) {
       const name = gname(to);
       negoReply = r.accepted === true ? { to, tone: 'yes', text: `${name}: 좋아요, 거래합시다! 배가 곧 떠나요.` }
-        : r.accepted === false ? { to, tone: 'no', text: (r.msg || '').replace(/^[^:]*:\s*/, `${name}: `) || `${name}: 이번엔 어렵겠어요.` }
+        : r.accepted === false ? { to, tone: 'no', text: (r.msg || '').replace(/^[^:]*:\s*/, `${name}: `) || `${name}: 이번엔 어렵겠어요.`, counter: r.counter, last: r.last }
           : { to, tone: 'wait', text: `${name}에 제안서를 보냈어요. 답을 기다려요.` };
       if (win === 'trade') { drawWindow(); r = null; } // 대답은 협상 테이블 위에 보인다(알림을 겹쳐 띄우지 않음)
     }
+  } else if (a === 'bid') { // 시세판 흥정: 개당 값 부르기(data-price = AI 반대 가격에 사기)
+    const oid = el.dataset.oid, oids = (el.dataset.oids || oid).split(',').map(Number);
+    const price = el.dataset.price ? num(el.dataset.price) : num(d('bp-' + oid) || 0) || (S.market.find((x) => x.oid === Number(oid))?.price ?? 1);
+    r = await me.bid(oids, num(d('bq-' + oid) || 1), price);
+    if (r?.ok && r.accepted === false) { bidReply[oid] = { unit: r.counter_unit, last: r.last, text: r.msg }; drawWindow(); r = null; }
+    else if (r?.ok) delete bidReply[oid];
+  } else if (a === 'counter') {
+    r = await me.counter(num(el.dataset.id), num(d('co-' + el.dataset.id)));
   } else if (a === 'respond') r = await me.respond(num(el.dataset.id), el.dataset.acc === '1');
   else if (a === 'withdraw') r = await me.withdraw(num(el.dataset.id));
   else if (a === 'ready') { r = await me.ready(el.dataset.on === '1'); if (r?.ok) { draw(); r = null; } } // 준비 표시는 다이얼이 보여 준다(알림 없음)
@@ -1091,6 +1146,8 @@ async function act(el) {
   else if (a === 'donate-cash') { r = await me.donateCash(el.dataset.org, num(d('dc-' + el.dataset.org))); if (r.ok) delete drafts['dc-' + el.dataset.org]; }
   else if (a === 'donate-good') { const o = el.dataset.org; r = await me.donateGoods(o, d('dg-' + o) || 'banana', num(d('dgq-' + o))); if (r.ok) delete drafts['dgq-' + o]; }
   else if (a === 'focus') r = await me.focus(d('focus') || S.next_focus);
+  // 거래가 성사되면 거래 연출(출항!·입항!)이 알려 주므로 '완료' 알림은 띄우지 않는다(잠깐 알림은 2개까지라 밀려나지 않게)
+  if (r?.ok && r.accepted !== false && ['respond', 'bid', 'counter'].includes(a) && el.dataset.acc !== '0') { draw(); r = null; }
   if (r) result(r);
 }
 function result(r) {

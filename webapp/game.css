@@ -807,3 +807,17 @@
 .fun-stat.tariff b { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; font-size: .9rem; }
 .fun-stat.tariff em { font-style: normal; } .fun-stat.tariff em.down { color: #e76f51; } .fun-stat.tariff em.up { color: #8fd694; } .fun-stat.tariff em.saved { color: #e9c46a; }
 @media (max-width: 700px) { .tariff-receipt { grid-template-columns: 1fr 1fr; } }
+
+/* ---------------- 협상만 하는 거래(2026-12-03): 시세판 흥정·AI 사기 제안·물건+돈 */
+.bid-row { flex-wrap: wrap; }
+.bid-reply { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px 10px; border-radius: 12px; background: #fff7e3; color: #3a2410; animation: reply-pop .3s cubic-bezier(.2, 1.4, .4, 1); }
+.bid-reply span { flex: 1; font-family: var(--game-font); }
+.bid-reply.last { background: #f6e0d8; }
+.bid-reply .country-flag { width: 28px; height: 19px; }
+.ai-offer { flex-wrap: wrap; }
+.ai-offer .tariff-mini { flex-basis: 100%; font-size: .75rem; color: var(--hud-muted); }
+.tray.offer-mix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tray.offer-mix h4 { margin: 0; flex-basis: 100%; }
+.tray.offer-mix[hidden] { display: none; }
+.nego-reply .btn { flex: none; }
+.board-note.peer { background: #e8f1f8; }

@@ -11,10 +11,9 @@ const levelSum = (S) => Object.values(S.levels || {}).reduce((a, x) => a + x, 0)
 
 // done(S, ctx): ctx = {base: 처음 산업 레벨 합, seen: 열어 본 창 Set, bank: 3라운드 투자 단계에 경영 창을 열었는지}
 const MISSIONS = {
+  // 협상만 하는 거래(2026-12-03): 1라운드엔 사겠다는 제안이 거의 없어서 팔기 미션은 3라운드에
   1: [
-    { id: 'sell', phase: '판매 등록', text: '남는 물건을 시장에 내놓기', go: 'market:sell',
-      done: (S) => (S.my_orders || []).length > 0 || legs(S).some((l) => l.seller === S.country) },
-    { id: 'buy', phase: '거래', text: '시장에서 다른 나라 물건 1번 사기', hint: '3라운드 정산에 쓸 연료를 미리 사 둬도 좋아요', go: 'market:buy',
+    { id: 'buy', phase: '거래', text: '시세판에서 값을 불러 1번 사기', hint: '내놓은 값보다 싸게 불러 흥정해 봐요', go: 'market:buy',
       done: (S) => legs(S).some((l) => l.buyer === S.country) },
     { id: 'invest', phase: '투자', text: '산업을 키우거나 정책 카드 장착하기', go: 'invest',
       done: (S, c) => levelSum(S) > c.base || (S.policy?.slots || []).some((x) => x.card) },
@@ -26,12 +25,13 @@ const MISSIONS = {
       done: (S) => (S.offers || []).some((o) => o.from === S.country) },
   ],
   3: [
-    { id: 'globe', phase: '언제든', text: '오른쪽 위 지구를 눌러 오염 보기', go: 'globe', done: (S, c) => c.seen.has('globe') },
-    { id: 'aid', phase: '언제든', text: '구호 단체에 돈이나 식량 보내기', go: 'globe', done: (S) => (S.aid?.mine || []).length > 0 },
+    { id: 'sell', phase: '거래', text: '사고 싶다는 제안에 남는 물건 팔기', hint: '시장의 팔기 쪽에 제안이 와요', go: 'market:sell',
+      done: (S) => legs(S).some((l) => l.seller === S.country) },
+    { id: 'aid', phase: '언제든', text: '오른쪽 위 지구를 눌러 구호 단체에 보내기', go: 'globe', done: (S) => (S.aid?.mine || []).length > 0 },
     { id: 'bank', phase: '투자', text: '경영 창에서 은행 대출 조건 읽어 보기', go: 'invest', done: (S, c) => c.bank },
   ],
 };
-const LEARNED = ['시장에서 팔고 사기', '정산(라운드 끝에 쓰는 물건)', '나라 경영(산업·정책 카드)', '협상(직접 거래)', '납품 계약', '지구촌(오염·구호)', '은행 대출'];
+const LEARNED = ['시세판 흥정·제안에 팔기', '정산(라운드 끝에 쓰는 물건)', '나라 경영(산업·정책 카드)', '협상(직접 거래)', '납품 계약', '지구촌(오염·구호)', '은행 대출'];
 
 export function createTutorial({ root, end, storageKey, onAction }) {
   const store = {

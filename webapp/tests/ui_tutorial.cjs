@@ -72,19 +72,14 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     await p.waitForTimeout(300);
     check('T7 settle chip opens calendar', (await fr.locator('#window .settle-cal').count()) === 1);
   }
-  await fr.locator('#hud-menu button[data-win=market]').click();
-  await p.waitForTimeout(300);
-  await fr.locator('[data-act=step][data-k="lq-banana-1"][data-d="1"]').click();
-  await fr.locator('button[data-act=list][data-good=banana]').click();
-  await p.waitForTimeout(800);
-  check('T4 sell done', (await done()) === 1);
   await p.screenshot({ path: `${OUT}/t1-r1-listing.png` });
   await ready('거래');
-  // R1 거래: 연료 사기
+  // R1 거래: 시세판에서 연료를 내놓은 값으로 부르면 바로 산다(협상만 하는 거래)
+  if (!(await fr.locator('#window.win-market:not([hidden])').count())) await fr.locator('#hud-menu button[data-win=market]').click();
   await fr.locator('[data-act=mgood][data-good=fuel]').click();
-  await fr.locator('#window button[data-act=buy]').first().click();
+  await fr.locator('#window button[data-act=bid]').first().click();
   await p.waitForTimeout(800);
-  check('T4 buy done', (await done()) === 2);
+  check('T4 buy done', (await done()) === 1);
   await ready('투자');
   // R1 투자: 경영 열림 + 선장 소개
   const m2 = await menu();
@@ -96,7 +91,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await closeAdvisor();
   await fr.locator('#window button[data-act=invest]').first().click();
   await p.waitForTimeout(800);
-  check('T4 invest done', (await done()) === 3);
+  check('T4 invest done', (await done()) === 2);
   await ready('2라운드');
   // R2 판매 등록: 협상·계약 열림
   const m3 = await menu();
@@ -111,6 +106,15 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await ready('거래');
   await ready('투자');
   await ready('3라운드');
+  const r3sell = async () => { // R3 거래: AI가 보낸 사기 제안에 판다
+    if (!(await fr.locator('#window.win-market:not([hidden])').count())) await fr.locator('#hud-menu button[data-win=market]').click();
+    for (const g of ['banana', 'wheat']) {
+      await fr.locator(`[data-act=mgood][data-good=${g}]`).click(); await p.waitForTimeout(300);
+      const btn = fr.locator('.ai-offer button[data-act=respond][data-acc="1"]').first();
+      if (await btn.count()) { await btn.click(); await p.waitForTimeout(800); return true; }
+    }
+    return false;
+  };
   // R3: 지구촌
   const m4 = await menu();
   check('T3 r3 globe', m4.includes('globe'), m4);
@@ -120,9 +124,10 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await p.waitForTimeout(500);
   await fr.locator('#window button[data-act=donate-cash]').first().click();
   await p.waitForTimeout(800);
-  check('T4 globe+aid done', (await done()) === 2, String(await done()));
+  check('T4 globe+aid done', (await done()) === 1, String(await done()));
   await p.screenshot({ path: `${OUT}/t4-r3-globe.png` });
   await ready('거래');
+  check('T4 sold to an AI offer', (await r3sell()) && (await done()) === 2, String(await done()));
   await ready('투자');
   await p.waitForTimeout(500);
   check('T3 bank shown', (await fr.locator('#window').innerText()).includes('은행 대출'));
@@ -131,7 +136,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await fr.locator('.turn-dial').click({ force: true });
   await fr.locator('#tut-end:not([hidden]) .tut-card').waitFor({ timeout: 30000 });
   const endText = (await fr.locator('#tut-end').innerText()).replace(/\s+/g, ' ');
-  check('T5 end screen', endText.includes('연습 항해 끝') && endText.includes('7/8') && endText.includes('제안서'), endText.slice(0, 80));
+  check('T5 end screen', endText.includes('연습 항해 끝') && endText.includes('6/7') && endText.includes('제안서'), endText.slice(0, 80));
   await p.screenshot({ path: `${OUT}/t5-end.png` });
   check('T6 no errors', errs.length === 0, JSON.stringify(errs.slice(0, 3)));
   await b.close();

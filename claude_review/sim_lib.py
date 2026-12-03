@@ -213,7 +213,9 @@ def export_measures(game):
     for t in game.transactions:
         for leg in t['legs']:
             s = leg['seller']
-            per = (t['cash'][2] / len(leg['ids'])) if t['cash'] else None
+            # 물건이 양쪽으로 오간 거래(물물교환, 2026-12-03부터 물건+돈 맞거래 포함)는 돈이 있어도 기준 가치로 센다.
+            # 원래 엔진의 돈 거래는 언제나 다리가 하나라 결과는 그대로다.
+            per = (t['cash'][2] / len(leg['ids'])) if t['cash'] and len(t['legs']) == 1 else None
             for uid in leg['ids']:
                 u = game.units[uid]
                 ref = game.unit_ref(u)

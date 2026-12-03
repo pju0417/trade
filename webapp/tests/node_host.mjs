@@ -20,7 +20,7 @@ const hub = new MemoryHub();
 const hostServer = hub.server(); hostServer.info = { id: 'L' };
 const cls = new ClassHost({ engine, server: hostServer, storage, onChange: () => {} });
 const STU = ['Tropia', 'Mechania', 'Mineria'];
-await cls.create({ students: STU, rooms: 1, seeds: [777], settings: { mode: 'teacher' }, cls: 'TEST1' });
+await cls.create({ students: STU, rooms: 1, seeds: [777], settings: { mode: 'teacher', trade: 'market' }, cls: 'TEST1' });   // 시장에 내놓기·사기를 시험(예전 방식)
 const host = [...cls.rooms.values()][0];
 const CODE = host.code;
 const room = () => hub.server().room(CODE);

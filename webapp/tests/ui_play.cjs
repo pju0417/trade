@@ -43,17 +43,13 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
   console.log('toasts:', (await fr.locator('#toasts').innerText()).replace(/\s+/g, ' '));
   if (process.argv[5] === 'quick') { console.log('errors:', errs); await b.close(); return; }
-  // sell 3 bananas at quote price
-  for (let i = 0; i < 2; i++) await fr.locator('[data-act=step][data-k="lq-banana-1"][data-d="1"]').click();
-  console.log('stepper qty:', await fr.locator('input[data-k="lq-banana-1"]').inputValue(), 'price:', await fr.locator('input[data-k="lp-banana-1"]').inputValue());
-  await fr.locator('button[data-act=list][data-good=banana]').click();
-  await p.waitForTimeout(800);
-  console.log('after list toasts:', (await fr.locator('#toasts').innerText()).replace(/\s+/g, ' '));
+  // 협상만 하는 거래(2026-12-03): 판매 등록 단계에는 시장에 내놓지 않는다(팔기 쪽은 의뢰·제안 안내)
+  console.log('sell column:', (await fr.locator('#window .mk-col.sell').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120));
   await fr.locator('.turn-dial').click();
   await fr.locator('#window .win-head h2', { hasText: '거래' }).waitFor({ timeout: 15000 });
   await p.waitForTimeout(1500);
   await p.screenshot({ path: `${OUT}/g2-trading-${W}.png` });
-  const buy = fr.locator('#window button[data-act=buy]').first();
+  const buy = fr.locator('#window button[data-act=bid]').first();   // 시세판: 내놓은 값으로 부르면 바로 산다
   if (await buy.count()) { await buy.click(); await p.waitForTimeout(800); }
   console.log('after buy toasts:', (await fr.locator('#toasts').innerText()).replace(/\s+/g, ' '));
   await fr.locator('#hud-menu button[data-win=goals]').click();

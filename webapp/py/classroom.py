@@ -207,6 +207,14 @@ class ClassroomGame(L.Emergency):
     def fta(self, a, b):
         return frozenset((a, b)) in self.ftas
 
+    reserved = None   # Counter((나라, 물건)) AI가 학생에게 보낸 사기 제안만큼 '필요'를 잡아 둠(협상만 하는 거래, 학생 있을 때만)
+
+    def need(self, c, g):
+        n = super().need(c, g)
+        if self.reserved:
+            n = max(0, n - self.reserved.get((c.name, g), 0))
+        return n
+
     def has(self, n, kind):
         return kind in self.facilities.get(n, ())
 
@@ -449,7 +457,7 @@ class ActionError(Exception):
 class Session:
     """One classroom game. All state changes go through apply(); the log replays exactly."""
 
-    def __init__(self, seed, students, events=False):
+    def __init__(self, seed, students, events=False, market=True):
         students = list(students)
         if len(set(students)) != len(students) or any(s not in ORIGINAL for s in students):
             raise ValueError('students must be distinct original countries')
@@ -462,6 +470,10 @@ class Session:
         self.log = []
         self.offers = {}
         self.offer_seq = 0
+        # 거래 방식(사용자 2026-12-03 2단계): market=False면 학생은 시장에 내놓거나 바로 사지 못하고 나라와 협상만 한다.
+        # 시장은 AI 나라끼리 거래(엔진 그대로)와 학생이 보는 시세판으로만 남는다. 기본 True는 예전 방식(옛 검증 스크립트용).
+        self.market_on = bool(market)
+        self.bids = {}                                 # (라운드, 산 나라, 판 나라, 물건) -> 흥정 횟수
         self.invest_seq = 0
         self.contracts = {}; self.contract_seq = 0     # 납품 계약
         self.fta_offers = {}; self.fta_seq = 0         # 학생끼리 협정 제안
@@ -481,8 +493,8 @@ class Session:
         self._begin_round(1)
 
     @classmethod
-    def replay(cls, seed, students, log, events=False):
-        s = cls(seed, students, events)
+    def replay(cls, seed, students, log, events=False, market=True):
+        s = cls(seed, students, events, market)
         for a in log:
             s.apply(a)
         return s
@@ -518,12 +530,16 @@ class Session:
             if c.name not in g.students and c.name not in self.ai_listed:
                 g.prepare_orders(c)
         g.demand_snapshot()
+        self._ai_offers()   # 협상만 하는 거래: AI가 시장에서 사기 전에 학생 나라에 먼저 사기 제안(그만큼 필요를 잡아 둠)
         for c in g.order_actors('buy0'):
             g.buy_phase(c, 0)
         self.phase = 'trading'
 
     def _end_trading(self):
         g = self.g
+        for o in self.offers.values():   # 학생이 답하지 않은 AI 사기 제안은 끝내고, 잡아 둔 필요를 풀어 AI가 시장에서 산다
+            if o['status'] == 'pending' and o.get('ai'):
+                o['status'] = 'expired'; self._release(o)
         for sweep in range(1, g.opt.round_sweeps):
             for c in g.order_actors(f'buy{sweep}'):
                 g.buy_phase(c, sweep)
@@ -572,7 +588,7 @@ class Session:
             return {'ok': False, 'msg': str(e)}
         except Exception as e:  # engine invariant broken: roll back by exact replay without it
             bad = self.log.pop()
-            fresh = Session.replay(self.seed, self.initial_students, self.log, self.events_on)  # 사건 카드 설정도 그대로
+            fresh = Session.replay(self.seed, self.initial_students, self.log, self.events_on, self.market_on)  # 사건 카드·거래 방식도 그대로
             self.__dict__.update(fresh.__dict__)
             return {'ok': False, 'msg': '처리 중 문제가 생겨 이 행동을 취소했어요.', 'error': repr(e)[:300],
                     'rejected_action': bad}
@@ -594,7 +610,8 @@ class Session:
                    'invest': self._invest, 'focus': self._focus,
                    'contract_take': self._contract_take, 'contract_deliver': self._contract_deliver,
                    'fta_propose': self._fta_propose, 'fta_respond': self._fta_respond,
-                   'build': self._build, 'loan': self._loan, 'donate': self._donate}.get(t)
+                   'build': self._build, 'loan': self._loan, 'donate': self._donate,
+                   'bid': self._bid, 'counter': self._counter}.get(t)
         if handler is None:
             raise ActionError('알 수 없는 행동이에요.')
         return handler(c, a)
@@ -651,6 +668,8 @@ class Session:
     # market
     def _list(self, c, a):
         self._need_phase('listing', 'trading')
+        if not self.market_on:
+            raise ActionError('시장에는 내놓을 수 없어요. 의뢰 게시판을 보고 그 나라와 협상해서 팔아요.')
         good = self._good(a.get('good')); gen = self._gen(good, a.get('gen'))
         qty = self._int(a.get('qty'), 1, MAX_QTY, '수량')
         price = self._int(a.get('price'), 1, MAX_PRICE, '가격')
@@ -681,6 +700,8 @@ class Session:
 
     def _buy(self, c, a):
         self._need_phase('trading')
+        if not self.market_on:
+            raise ActionError('시장은 시세판이에요. 그 나라와 협상해서 사요.')
         o = self.g.orders.get(a.get('oid'))
         if o is None:
             raise ActionError('이미 팔렸거나 없는 물건이에요.')
@@ -731,22 +752,36 @@ class Session:
                 raise ActionError('주고받을 물건을 모두 정해 주세요.')
             if give['good'] == get['good']:
                 raise ActionError('같은 물건끼리는 바꿀 수 없어요.')
-            cash = 0
+            # 물건+돈 맞거래(2026-12-03): cash_from = 'from'(제안한 나라가 돈을 더 얹음) | 'to'(상대가 돈을 더 얹음)
+            cash = self._int(cash, 0, MAX_PRICE * MAX_QTY, '금액') if cash not in (None, '', 0) else 0
         else:
             raise ActionError('거래 종류가 올바르지 않아요.')
         self.offer_seq += 1
         oid = self.offer_seq
         offer = {'id': oid, 'round': self.g.r, 'from': c.name, 'to': to, 'kind': kind,
                  'give': give, 'get': get, 'cash': cash, 'status': 'pending', 'note': ''}
+        if kind == 'barter' and cash:
+            offer['cash_from'] = 'to' if a.get('cash_from') == 'to' else 'from'
+        if not self.market_on and kind == 'buy' and to not in self.g.students:
+            # AI가 시장(시세판)에 내놓은 물건이면 그 물건을 두고 흥정한다
+            listed = [o for o in sorted(self.g.orders.values(), key=lambda o: (o.price, o.oid))
+                      if o.seller == to and o.good == get['good'] and self.g.units[o.units[0]].gen == get['gen']]
+            if sum(len(o.units) for o in listed) >= get['qty']:
+                self.offer_seq -= 1
+                return self._bid(c, {'oids': [o.oid for o in listed], 'qty': get['qty'], 'price': max(1, cash // get['qty'])})
         self._check_offer(offer, before=True)
         self.offers[oid] = offer
         if to in self.g.students:
             return {'msg': f'{NAME_KO[to]}에 제안을 보냈어요.', 'offer': oid}
+        self._counter_cash = None
         ok, note = self._ai_answer(offer)
         offer['note'] = note
         if not ok:
             offer['status'] = 'rejected'
-            return {'msg': f'{NAME_KO[to]}: {note}', 'offer': oid, 'accepted': False}
+            out = {'msg': f'{NAME_KO[to]}: {note}', 'offer': oid, 'accepted': False}
+            if self._counter_cash:   # AI의 반대 가격(전체 금액): 화면에서 '그 값에 하기'
+                offer['counter'] = self._counter_cash; out['counter'] = self._counter_cash
+            return out
         self._execute(offer)
         return {'msg': f'{NAME_KO[to]}이(가) 제안을 받아들였어요.', 'offer': oid, 'accepted': True}
 
@@ -776,6 +811,8 @@ class Session:
             if have < o['get']['qty']:
                 raise ActionError(f'{NAME_KO[b.name]} 창고에 {GOOD_KO[o["get"]["good"]]}이(가) {have}개뿐이에요.')
         payer = a if o['kind'] == 'buy' else b if o['kind'] == 'sell' else None
+        if o['kind'] == 'barter' and o.get('cash'):
+            payer = a if o.get('cash_from') == 'from' else b
         if payer is not None and payer.name in g.students and payer.cash < o['cash']:
             raise ActionError(f'{NAME_KO[payer.name]}의 돈이 모자라요({o["cash"]}G 필요).')
 
@@ -783,7 +820,13 @@ class Session:
         g = self.g
         legs = self._legs(o)
         if o['kind'] == 'barter':
-            cash, channel = None, 'barter'
+            channel = 'barter'
+            cash = None
+            if o.get('cash'):   # 물건+돈: 돈은 얹는 나라가 상대에게(엔진 점수는 다리가 둘이면 기준 가치로 센다)
+                payer, payee = (o['from'], o['to']) if o.get('cash_from') == 'from' else (o['to'], o['from'])
+                if g.cs[payer].cash < o['cash']:
+                    raise ActionError(f'{NAME_KO[payer]}의 돈이 모자라요({o["cash"]}G 필요).')
+                cash = (payer, payee, o['cash'])
         else:
             leg = legs[0]
             cash, channel = (leg['buyer'], leg['seller'], o['cash']), 'direct'
@@ -807,6 +850,7 @@ class Session:
             concession = .05 * min(1, g.trust.get(pair, 0) / 60)
             ask = g.round_price(ref * (.95 - concession))
             if o['cash'] < ask * want['qty']:
+                self._counter_cash = ask * want['qty']
                 return False, f'개당 {ask}G 이상이면 팔게요(모두 {ask * want["qty"]}G).'
             return True, ''
         if o['kind'] == 'sell':
@@ -817,6 +861,7 @@ class Session:
                                else f'{GOOD_KO[give["good"]]}은(는) {need}개만 필요해요.')
             ref = g.quote(give['good'], give['gen'])
             if o['cash'] > ref * give['qty']:
+                self._counter_cash = ref * give['qty']
                 return False, f'개당 {ref}G 이하면 살게요(모두 {ref * give["qty"]}G).'
             essentials = sum(max(0, g.food_need() - g.count(s, f)) * g.quote(f) for f in FOOD if f != give['good'])
             keep = essentials + (0 if give['good'] in FOOD else 15)
@@ -830,7 +875,14 @@ class Session:
             return False, (f'{GOOD_KO[give["good"]]}이(가) 지금은 필요 없어요.' if need <= 0
                            else f'{GOOD_KO[give["good"]]}은(는) {need}개만 필요해요.')
         hv = g.quote(give['good'], give['gen']); ref = g.quote(want['good'], want['gen'])
-        ratio = give['qty'] * hv / (want['qty'] * ref)
+        extra = o.get('cash') or 0   # 물건+돈: 얹은 돈을 그쪽 가치에 더한다
+        mine = give['qty'] * hv + (extra if o.get('cash_from') == 'from' else 0)
+        theirs = want['qty'] * ref + (extra if o.get('cash_from') == 'to' else 0)
+        if extra and o.get('cash_from') == 'to':
+            essentials = sum(max(0, g.food_need() - g.count(s, f)) * g.quote(f) for f in FOOD)
+            if extra > max(0, s.cash - essentials - 15):
+                return False, '지금은 돈을 더 얹을 여유가 없어요.'
+        ratio = mine / theirs
         if ratio < .75:
             return False, '내가 주는 물건의 가치가 너무 적어요.'
         if ratio > 1.33:
@@ -849,11 +901,146 @@ class Session:
         self._need_phase('trading')
         o = self._pending(a, c, 'to')
         if not a.get('accept'):
-            o['status'] = 'rejected'
+            o['status'] = 'rejected'; self._release(o)
             return {'msg': '제안을 거절했어요.'}
+        if o.get('ai') and self.g.cs[o['from']].cash < o['cash']:
+            # 돈이 없어 거래 못 함: 제안을 닫고 잡아 둔 필요를 푼다(ActionError면 되돌려지므로 결과로 알린다)
+            o['status'] = 'expired'; self._release(o)
+            return {'msg': f'{NAME_KO[o["from"]]} 정부가 지금 {o["cash"]}G가 없어 제안이 없어졌어요.', 'accepted': False}
         self._check_offer(o)
         self._execute(o)
+        self._release(o)
         return {'msg': f'{NAME_KO[o["from"]]}의 제안을 받아들였어요.'}
+
+    # ---- 협상만 하는 거래(2026-12-03): 시세판 물건 흥정, AI가 먼저 보내는 사기 제안, 학생의 반대 가격
+    BID_STEPS = 3   # AI가 시세판 물건 값을 깎아 주는 횟수(그 라운드, 그 나라·물건마다)
+
+    def bid_floor(self, buyer, seller, listed):
+        """AI가 시세판 물건을 더는 깎아 주지 않는 개당 값: 내놓은 값의 85%(신뢰도 60이면 80%)."""
+        trust = self.g.trust.get(tuple(sorted((buyer, seller))), 0)
+        return max(1, min(listed, int(listed * (.85 - .05 * min(1, trust / 60)))))
+
+    def bid_price(self, listed, floor, k):
+        """k번 흥정한 뒤 AI가 받아 주는 개당 값: 내놓은 값에서 바닥값까지 고르게 내려가고, 바닥값 위에서는 적어도 1G씩 내려간다."""
+        p = listed
+        for i in range(1, min(k, self.BID_STEPS) + 1):
+            step = listed - round((listed - floor) * i / self.BID_STEPS)
+            p = max(floor, min(p - 1, step))
+        return p
+
+    def _bid(self, c, a):
+        """시세판(AI가 시장에 내놓은 물건)에 개당 값을 부른다. 내놓은 값 이상이면 바로, 아니면 AI가 반대 가격으로 흥정."""
+        self._need_phase('trading')
+        g = self.g
+        oids = a.get('oids') or [a.get('oid')]
+        orders = [g.orders[x] for x in oids if x in g.orders]
+        if not orders:
+            raise ActionError('이미 팔렸거나 없는 물건이에요.')
+        seller, good = orders[0].seller, orders[0].good
+        gen = g.units[orders[0].units[0]].gen
+        if any(o.seller != seller or o.good != good or g.units[o.units[0]].gen != gen for o in orders):
+            raise ActionError('같은 나라의 같은 물건만 한꺼번에 흥정할 수 있어요.')
+        if seller == c.name:
+            raise ActionError('내 물건은 살 수 없어요.')
+        if seller in g.students:
+            raise ActionError('학생 나라와는 협상 테이블에서 제안하세요.')
+        units = [u for o in sorted(orders, key=lambda o: (o.price, o.oid)) for u in o.units]
+        qty = self._int(a.get('qty'), 1, len(units), '수량')
+        price = self._int(a.get('price'), 1, MAX_PRICE, '개당 값')
+        listed = min(o.price for o in orders)
+        floor = self.bid_floor(c.name, seller, listed)
+        key = (g.r, c.name, seller, good)
+        tries = self.bids.get(key, 0)
+        need = self.bid_price(listed, floor, tries)   # 이번에 받아 줄 개당 값
+        if price < need:
+            tries += 1; self.bids[key] = tries
+            counter = self.bid_price(listed, floor, tries)
+            last = tries >= self.BID_STEPS or counter == floor
+            note = f'더는 못 깎아요. 개당 {counter}G예요.' if last else f'개당 {counter}G면 팔게요.'
+            return {'msg': f'{NAME_KO[seller]}: {note}', 'accepted': False, 'counter': counter * qty,
+                    'counter_unit': counter, 'last': last}
+        price = min(price, listed)   # 내놓은 값보다 더 부르면 내놓은 값으로
+        cost = price * qty
+        if c.cash < cost:
+            raise ActionError(f'돈이 모자라요. {cost}G가 필요해요.')
+        act = f'sbid:{g.r}:{len(g.transactions)}:{seller}:{c.name}'
+        if not g.settle_transaction([{'seller': seller, 'buyer': c.name, 'ids': units[:qty]}], (c.name, seller, cost), 'direct', act):
+            raise ActionError('거래가 처리되지 않았어요.')
+        cut = listed - price
+        return {'msg': f'{NAME_KO[seller]}에서 {GOOD_KO[good]} {qty}개를 {cost}G에 샀어요' + (f'(개당 {cut}G 깎음).' if cut else '.'),
+                'accepted': True}
+
+    def _ai_offers(self):
+        """거래 단계 시작: AI 나라가 시장에서 못 구한 물건을 가진 학생 나라에 '사고 싶어요' 제안을 먼저 보낸다.
+        개당 처음 값은 기준 가격의 90%, 학생이 반대 가격을 부르면 기준 가격까지는 받아 준다(_counter)."""
+        g = self.g
+        if self.market_on or not g.students:
+            return
+        made = Counter()
+        studs = sorted(g.students)
+        for n in sorted(g.cs):
+            if n in g.students:
+                continue
+            s = g.cs[n]
+            for gi, good in enumerate(GOODS):
+                need = g.need(s, good)
+                if need <= 0:
+                    continue
+                ref = g.quote(good, 1)
+                essentials = sum(max(0, g.food_need() - g.count(s, f)) * g.quote(f) for f in FOOD if f != good)
+                budget = max(0, s.cash - essentials - (0 if good in FOOD else 15))
+                want = min(need, budget // ref if ref else need)
+                k = (g.r + gi + sorted(g.cs).index(n)) % len(studs)   # 학생마다 고르게 돌아가며
+                for st in studs[k:] + studs[:k]:
+                    if want <= 0 or made[st] >= 6:
+                        break
+                    by_gen = Counter(g.units[i].gen for i in g.ids(g.cs[st], good))
+                    if not by_gen:
+                        continue
+                    gen = max(by_gen, key=lambda x: (by_gen[x], -x))
+                    unit_ref = g.quote(good, gen)
+                    qty = min(want, by_gen[gen], max(0, budget // unit_ref) if unit_ref else want)
+                    if qty <= 0:
+                        continue
+                    unit = max(1, g.round_price(unit_ref * .9))
+                    self.offer_seq += 1
+                    self.offers[self.offer_seq] = {'id': self.offer_seq, 'round': g.r, 'from': n, 'to': st, 'kind': 'buy',
+                                                   'give': None, 'get': {'good': good, 'gen': gen, 'qty': qty},
+                                                   'cash': unit * qty, 'status': 'pending', 'note': '', 'ai': True,
+                                                   'max_unit': unit_ref, 'counters': 0, 'reserved': qty}
+                    if g.reserved is None:
+                        g.reserved = Counter()
+                    g.reserved[(n, good)] += qty
+                    made[st] += 1; want -= qty; budget -= unit_ref * qty
+
+    def _release(self, o):
+        if o.get('ai') and o.get('reserved'):
+            k = (o['from'], o['get']['good'])
+            self.g.reserved[k] = max(0, self.g.reserved.get(k, 0) - o['reserved'])
+            o['reserved'] = 0
+
+    def _counter(self, c, a):
+        """AI가 보낸 사기 제안에 학생이 전체 값을 다시 부른다. 기준 가격 이하이고 AI 돈이 되면 받아 주고, 두 번 넘게 비싸면 철회."""
+        self._need_phase('trading')
+        o = self._pending(a, c, 'to')
+        if not o.get('ai'):
+            raise ActionError('AI 나라가 보낸 제안에만 값을 다시 부를 수 있어요.')
+        cash = self._int(a.get('cash'), 1, MAX_PRICE * MAX_QTY, '금액')
+        top = o['max_unit'] * o['get']['qty']
+        buyer = self.g.cs[o['from']]
+        if cash <= top and buyer.cash >= cash:
+            o['cash'] = cash
+            self._check_offer(o)
+            self._execute(o)
+            self._release(o)
+            return {'msg': f'{NAME_KO[o["from"]]}: 좋아요, {cash}G에 살게요.', 'accepted': True}
+        o['counters'] += 1
+        if o['counters'] >= 2:
+            o['status'] = 'rejected'; o['note'] = '너무 비싸요'; self._release(o)
+            return {'msg': f'{NAME_KO[o["from"]]}: 그 값엔 못 사요. 다른 나라를 알아볼게요.', 'accepted': False}
+        o['note'] = f'개당 {o["max_unit"]}G까지'
+        return {'msg': f'{NAME_KO[o["from"]]}: 개당 {o["max_unit"]}G(모두 {top}G)까지는 낼 수 있어요.', 'accepted': False,
+                'counter': top}
 
     def _withdraw(self, c, a):
         self._need_phase('trading')
@@ -1423,6 +1610,18 @@ class Session:
                     out.append({'country': n, 'good': good, 'label': GOOD_KO[good], 'qty': int(qty), 'price': price})
         return out
 
+    def peer_requests(self):
+        g = self.g
+        if self.market_on or self.phase not in ('listing', 'trading'):
+            return []
+        out = []
+        for n in sorted(g.students):
+            for row in self.settlement_preview(g.cs[n])['rows']:
+                if row['short'] > 0:
+                    out.append({'country': n, 'good': row['good'], 'label': GOOD_KO[row['good']], 'qty': row['short'],
+                                'price': g.quote(row['good'], 1), 'student': True})
+        return out
+
     def _common(self):
         g = self.g
         return {'round': g.r, 'phase': self.phase, 'phase_label': PHASE_KO[self.phase],
@@ -1444,7 +1643,11 @@ class Session:
                 # world event card of this round (None when the option is off or no event this round)
                 'event': self.events.get(g.r) if self.phase != 'finished' else None, 'events_on': self.events_on,
                 # 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건
-                'requests': self.ai_requests()}
+                'requests': self.ai_requests(),
+                # 학생 나라끼리: 이번 정산에 모자란 물건(협상만 하는 거래에서 서로 팔 수 있게 보여 줌, 값은 기준 가격)
+                'peer_requests': self.peer_requests(),
+                # 거래 방식: False면 학생은 협상만(시장은 시세판), 2026-12-03
+                'market_open': self.market_on}
 
     def view(self, n):
         """Everything one student's screen needs."""
@@ -1464,7 +1667,7 @@ class Session:
             'invest_options': self.invest_options(c),
             'invested_this_round': (g.r, n) in g.invested_rounds,
             'upgrades': [{'round': r, 'good': x, 'label': GOOD_KO[x], 'level': lv} for r, x, lv in c.upgrade_rounds],
-            'offers': [dict(o) for o in self.offers.values() if mine(o)],
+            'offers': [{k: v for k, v in o.items() if k not in ('max_unit', 'reserved')} for o in self.offers.values() if mine(o)],
             'transactions_this_round': [self._tx_view(t, n) for t in g.transactions[self.tx_round_start:]
                                         if any(n in (l['seller'], l['buyer']) for l in t['legs'])],
             'trust': {m: g.trust.get(tuple(sorted((n, m))), 0) for m in g.cs if m != n},
@@ -1502,7 +1705,8 @@ class Session:
                          'progress': self.progress(n) if n in ORIGINAL else None})
         v.update({'seed': self.seed, 'nations': rows, 'log_length': len(self.log), 'pollution': self.pollution_view(),
                   'contrib': {n: round(x, 1) for n, x in self.contrib.items()},
-                  'pending_offers': sum(o['status'] == 'pending' for o in self.offers.values()),
+                  # 학생이 보낸 제안만(AI 나라의 사기 제안은 거래 단계가 끝나면 저절로 끝나므로 넘기기 확인에 넣지 않음)
+                  'pending_offers': sum(o['status'] == 'pending' and not o.get('ai') for o in self.offers.values()),
                   'transactions_this_round': len(g.transactions) - self.tx_round_start,
                   'results': self.results})
         return v

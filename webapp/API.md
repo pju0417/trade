@@ -66,7 +66,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `operating_schedule` | `{fuel:[3,6,9], ore:[4,8]}` |
 | `settlement_plan` | 정산 달력(읽기만) `[{round, rows:[{good, label, need, kind}]}]` 1~9라운드. `kind` = `food`(밀·바나나, 1→5R 2→8R 3개) · `life`(전자제품, 없어지지 않음) · `operating`(연료·광물 1개). `settlement_preview`와 같은 계산 |
 | `invest_options` | `[{good, label, level, next_level, new_industry, main, cost, ore, machine_gen, ok, reasons:[...]}]` |
-| `offers` | 나와 관련된 제안 `[{id, round, from, to, kind, give, get, cash, status, note}]` |
+| `offers` | 나와 관련된 제안 `[{id, round, from, to, kind, give, get, cash, status, note}]`. 협상만 하는 거래: AI 나라가 보낸 사기 제안은 `ai: true`·`kind:'buy'`·`counters`(다시 부른 횟수), 물물교환에 돈을 얹으면 `cash`·`cash_from`, AI가 거절한 학생 제안에는 `counter`(AI 반대 가격, 전체 G) |
 | `transactions_this_round` | `[{channel, legs:[{seller, buyer, good, label, gen, qty}], cash:{payer, payee, amount}, tariff:{amount, payer, collector, saved, fta} 또는 null}]` (관세는 학생이 낀 돈 거래만) |
 | `progress` | `{export_value, export_target, main_levelled, avg_happy, operating_short_days, emergency_paid}` |
 | `happiness`, `cash_by_round`, `upgrades`, `trust` | 라운드별 만족도·현금, 투자 기록, 나라별 신뢰도 |
@@ -84,6 +84,8 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `pollution` | `{level, stage: 0 깨끗·1 주의·2 위기, stages, recover, history: [{round, after, emitted}], climate_now: [{country, label, good, delta}], crisis_now, mine_last, green}` 학생이 없으면 null |
 | `aid` | `{orgs: [{id, label, text, goods, urgent, page}], contrib, goal, points, max_points, urgent_bonus, wwf_per_point, mine: [...], class_total}` |
 | `loan` | `{active: {amount, due, due_round, paid, taken, status} \| null, last, options: [{amount, repay, due_round}], ok, reason, rate, late, term}` |
+| `market_open` | `false`면 협상만 하는 거래(시장은 시세판, RULES_v1 13절). 학생 행동 `list`·`buy` 대신 `bid {oids, qty, price(개당)}` → `{accepted, counter(전체), counter_unit, last}`, AI 사기 제안에 `counter {offer, cash(전체)}`, 물물교환 `offer`에 `cash`·`cash_from('from'|'to')` |
+| `peer_requests` | 학생 나라의 이번 정산에 모자란 물건 `[{country, good, label, qty, price(기준), student:true}]`(협상만 하는 거래) |
 | `requests` | 의뢰 게시판: AI 나라가 직접 거래로 사 줄 물건 `[{country, good, label, qty, price}]`(판매 등록·거래 단계만). qty개까지, 개당 price G 이하로 '팔기' 제안하면 그 나라가 받아들인다(`requests_check.py`). 거래가 시작되면 AI가 시장에서 먼저 사므로 거래 단계에는 남은 것만 보인다 |
 | `event`, `events_on` | 이번 라운드 세계 사건 `{round, kind, title, country(없으면 모든 해당 나라), good, delta, text}` 또는 `null`, 사건 카드를 켰는지(RULES_v1 §10). 교사 상태에도 있음 |
 | `results` | 게임이 끝나면 나라별 `{total, grade, parts:{export, industry, living, trade, utilization, cash}, ...}` |

@@ -44,35 +44,35 @@ async function game(b, level) {
   for (let i = 0; i < 7; i++) { tour.push(await g.bubble()); await g.fr.locator('[data-adv=tour-next]').click(); await g.p.waitForTimeout(200); }
   check('normal: tour has 7 steps', tour.filter(Boolean).length === 7);
   let tips = await g.allTips();
-  check('normal R1: coach example for selling', tips.some((t) => /절반쯤 팔아/.test(t)), tips.join(' | ').slice(0, 160));
+  check('normal R1: coach example for selling', tips.some((t) => /절반쯤 팔아|제안이 와요/.test(t)), tips.join(' | ').slice(0, 160));
   await g.fr.locator('[data-adv=close]').click();
   await g.fr.locator('.advisor-face').click({ force: true }); await g.p.waitForTimeout(200);
   const sellIdx = (await g.allTips()).findIndex((t) => /남아요/.test(t));
   await g.fr.locator('.advisor-face').click({ force: true }); await g.fr.locator('.advisor-face').click({ force: true }); await g.p.waitForTimeout(200);
   for (let k = 0; k < sellIdx; k++) await g.fr.locator('[data-adv=next]').click();
   await g.fr.locator('[data-adv=go]').click(); await g.p.waitForTimeout(400);
-  check('normal R1: sell button opens the market on bananas without filling a number', (await g.fr.locator('.mk-good.on').getAttribute('data-good')) === 'banana' && (await g.fr.locator('input[data-k="lq-banana-1"]').inputValue()) === '1');
+  check('normal R1: sell button opens the market on bananas without filling a number', (await g.fr.locator('.mk-good.on').getAttribute('data-good')) === 'banana' && !(await g.fr.locator('input[data-k="of-cash"]').count()));
   await g.p.screenshot({ path: `${OUT}/advisor-normal-r1.png` });
   await g.toRound(2); await g.p.waitForTimeout(800);
   // 2라운드부터 전략 힌트는 저절로 열리지 않는다(2026-12-01): 선장을 눌러 연다
   if (!(await g.bubble())) { await g.fr.locator('.advisor-face').click({ force: true }); await g.p.waitForTimeout(200); }
   tips = await g.allTips();
-  check('normal R2: hint is a question', tips.some((t) => /몇 개를 얼마에 팔까요/.test(t)), tips.join(' | ').slice(0, 160));
-  check('normal R2: no coach example', !tips.some((t) => /절반쯤/.test(t)));
+  check('normal R2: hint is a question', tips.some((t) => /몇 개를 얼마에 팔까요|누가 사 줄지/.test(t)), tips.join(' | ').slice(0, 160));
+  check('normal R2: no coach example', !tips.some((t) => /절반쯤|제안이 와요/.test(t)));
   await g.toRound(4); await g.p.waitForTimeout(800);
   tips = await g.allTips();
-  check('normal R4: no strategy tip appears by itself', !tips.some((t) => /몇 개를 얼마에|절반쯤/.test(t)), tips.join(' | ').slice(0, 160));
+  check('normal R4: no strategy tip appears by itself', !tips.some((t) => /몇 개를 얼마에|절반쯤|누가 사 줄지/.test(t)), tips.join(' | ').slice(0, 160));
   if (await g.fr.locator('[data-adv=close]').count()) await g.fr.locator('[data-adv=close]').click();
   await g.fr.locator('.advisor-face').click({ force: true }); await g.p.waitForTimeout(300);
   tips = await g.allTips();
-  check('normal R4: clicking the captain shows a hint', tips.some((t) => /몇 개를 얼마에|스스로/.test(t)), tips.join(' | ').slice(0, 160));
+  check('normal R4: clicking the captain shows a hint', tips.some((t) => /몇 개를 얼마에|스스로|누가 사 줄지/.test(t)), tips.join(' | ').slice(0, 160));
   await g.p.screenshot({ path: `${OUT}/advisor-normal-r4.png` });
   check('normal: no page errors', !g.errs.length, g.errs.join('; '));
   await g.close();
   // ---- many
   g = await game(b, 'many'); await g.fr.locator('[data-adv=tour-skip]').click(); await g.toRound(4); await g.p.waitForTimeout(800);
   tips = await g.allTips();
-  check('many R4: still coach examples', tips.some((t) => /절반쯤 팔아/.test(t)), tips.join(' | ').slice(0, 160));
+  check('many R4: still coach examples', tips.some((t) => /절반쯤 팔아|제안이 와요/.test(t)), tips.join(' | ').slice(0, 160));
   await g.close();
   // ---- alerts
   g = await game(b, 'alerts'); await g.fr.locator('[data-adv=tour-skip]').click(); await g.p.waitForTimeout(500);

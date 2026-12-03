@@ -49,7 +49,11 @@ export class StudentClient {
   // direct offers (trading). give/get: {good, qty, gen?}; cash: whole G
   offerSell(to, give, cash) { return this.send({ type: 'offer', kind: 'sell', to, give, cash }); }
   offerBuy(to, get, cash) { return this.send({ type: 'offer', kind: 'buy', to, get, cash }); }
-  offerBarter(to, give, get) { return this.send({ type: 'offer', kind: 'barter', to, give, get }); }
+  // 물물교환(물건+돈도 가능): cash = 얹는 돈 G, cashFrom = 'from'(우리가 얹음) | 'to'(상대가 얹음)
+  offerBarter(to, give, get, cash = 0, cashFrom = 'from') { return this.send({ type: 'offer', kind: 'barter', to, give, get, ...(cash ? { cash, cash_from: cashFrom } : {}) }); }
+  // 협상만 하는 거래(2026-12-03): 시세판 물건에 개당 값 부르기, AI가 보낸 사기 제안에 전체 값 다시 부르기
+  bid(oids, qty, price) { return this.send({ type: 'bid', oids, qty, price }); }
+  counter(offerId, cash) { return this.send({ type: 'counter', offer: offerId, cash }); }
   respond(offerId, accept) { return this.send({ type: 'respond', offer: offerId, accept: !!accept }); }
   withdraw(offerId) { return this.send({ type: 'withdraw', offer: offerId }); }
 
