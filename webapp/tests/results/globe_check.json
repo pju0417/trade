@@ -46,37 +46,37 @@
    "Tropia": {
     "total": 93.2,
     "contrib_pts": 6.8,
-    "cash": 684.6,
-    "gauge": 83.1
+    "cash": 673.1,
+    "gauge": 83.2
    },
    "Grainia": {
     "total": 92.8,
     "contrib_pts": 6.8,
-    "cash": 602.1,
-    "gauge": 84.1
+    "cash": 588.6,
+    "gauge": 84.0
    },
    "Oilia": {
     "total": 93.1,
     "contrib_pts": 7.5,
-    "cash": 770.8,
+    "cash": 760.9,
     "gauge": 83.2
    },
    "Mechania": {
     "total": 91.6,
     "contrib_pts": 8.5,
-    "cash": 267.8,
+    "cash": 267,
     "gauge": 87.0
    },
    "Mineria": {
-    "total": 92.5,
+    "total": 92.6,
     "contrib_pts": 7.5,
-    "cash": 678.3,
-    "gauge": 82.3
+    "cash": 658.8,
+    "gauge": 82.4
    },
    "Technia": {
-    "total": 95.1,
+    "total": 95.0,
     "contrib_pts": 10,
-    "cash": 738.5,
+    "cash": 736.7,
     "gauge": 72.4
    }
   },
@@ -132,28 +132,28 @@
     "gauge": 83.6
    },
    "Oilia": {
-    "total": 93.1,
+    "total": 93.0,
     "contrib_pts": 7.2,
-    "cash": 762.1,
-    "gauge": 74.8
+    "cash": 762.3,
+    "gauge": 77.2
    },
    "Mechania": {
     "total": 91.3,
     "contrib_pts": 8.2,
     "cash": 277.2,
-    "gauge": 84.9
+    "gauge": 85.5
    },
    "Mineria": {
     "total": 92.4,
     "contrib_pts": 7.2,
     "cash": 649.9,
-    "gauge": 74.2
+    "gauge": 76.6
    },
    "Technia": {
-    "total": 95.1,
+    "total": 95.0,
     "contrib_pts": 10,
     "cash": 743.9,
-    "gauge": 69.1
+    "gauge": 70.3
    }
   }
  },
@@ -164,7 +164,7 @@
   },
   "HM": {
    "pass40_by_r6": 1.0,
-   "end_gauge": 64.2
+   "end_gauge": 67.2
   }
  },
  "criteria": {
