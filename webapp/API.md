@@ -80,7 +80,7 @@ const leave = server.presence.join({ role: 'student', room: code.code, country: 
 | `ftas`, `fta_limit`, `fta_ai_trust`, `fta_offers` | 협정 상대 나라 목록, 한도, AI가 받아 주는 신뢰도, 학생끼리 제안 `[{id, from, to, status}]` |
 | `tariff` | `{rate, export_rate, paid_round, collected_round, paid_total, collected_total}` 관세(%·G) |
 | `facilities` | `[{kind, label, cost, text, built, ok, reasons}]` 정책 카드(시설) |
-| `policy` | `{slots: [{round, open, card, since}], effects: {port: 아낀 관세 G, park: 올린 만족도, green: 줄인 오염}, free}` 정책 슬롯(1·3·5라운드에 열림) |
+| `policy` | `{slots: [{open, card, since, label}] ×3 (정책 칸), invest_slots: [{card:'invest'|null, good, level, since, label}] ×4 (산업 투자 칸), effects: {port: 아낀 관세 G, park: 올린 만족도, green: 줄인 오염, fairtrade: 더 받은 계약 보너스 G, aidhub: 더 쌓인 기여}, free, free_invest}` 경영 카드 칸(2026-12-03) |
 | `pollution` | `{level, stage: 0 깨끗·1 주의·2 위기, stages, recover, history: [{round, after, emitted}], climate_now: [{country, label, good, delta}], crisis_now, mine_last, green}` 학생이 없으면 null |
 | `aid` | `{orgs: [{id, label, text, goods, urgent, page}], contrib, goal, points, max_points, urgent_bonus, wwf_per_point, mine: [...], class_total}` |
 | `loan` | `{active: {amount, due, due_round, paid, taken, status} \| null, last, options: [{amount, repay, due_round}], ok, reason, rate, late, term}` |

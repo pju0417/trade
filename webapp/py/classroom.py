@@ -137,9 +137,15 @@ FACILITIES = {
     'office': {'label': '무역 사무소', 'cost': 50, 'text': '협정을 3개까지 맺고, 모든 나라와 신뢰도가 20 올라요.'},
     'park': {'label': '공원·병원', 'cost': 60, 'text': '다음 정산부터 라운드마다 만족도가 5 올라요(최대 100).'},
     'green': {'label': '재생 에너지 발전소', 'cost': 60, 'text': '우리 나라가 내는 오염이 절반이 되고, 지구촌 기여 60이 쌓여요.'},
+    # 2026-12-03 정책 선택지 넓힘(사용자): 7장 중 3장
+    'fairtrade': {'label': '공정 무역 인증', 'cost': 50, 'text': '납품 계약을 다 보내면 받는 보너스가 2배가 돼요.'},
+    'aidhub': {'label': '국제 협력 센터', 'cost': 50, 'text': '구호로 보낸 돈·식량이 지구촌 기여로 1.5배 쌓여요.'},
+    'farmlab': {'label': '농업 연구소', 'cost': 70, 'text': '우리 나라가 만드는 밀·바나나가 라운드마다 1개씩 늘어요.'},
 }
 PARK_LIFT = 5
-POLICY_SLOT_ROUNDS = (1, 3, 5)   # 정책 슬롯이 열리는 라운드(사용자 결정 2026-12-01): 시설 = 정책 카드, 슬롯마다 1장
+# 경영 카드 칸(사용자 결정 2026-12-03): 정책 카드 3칸 + 산업 투자 4칸 = 7칸. 투자 단계(1~7라운드)마다 카드 1장, 정책은 아무 라운드에나.
+POLICY_SLOTS, INVEST_SLOTS = 3, 4
+FAIRTRADE_MULT, AIDHUB_MULT, FARMLAB_PLUS = 2, 1.5, 1
 # 지구 오염 게이지·구호·지구촌 기여 점수(사용자 결정 2026-12-01, RULES_v1 12절, 사회 3단원 연결). 학생이 있을 때만.
 POLLUTION_WEIGHT = {'fuel': 1.0, 'ore': 1.0, 'machine': 1.0, 'electronics': 1.0}   # 그 라운드에 만든 1개당
 POLLUTION_SCALE = 0.6        # 게이지 = Σ(나라별 배출) × SCALE (아래 보정 기록 참고)
@@ -254,6 +260,8 @@ class ClassroomGame(L.Emergency):
             d = self.climate_prod.get((self.r, c.name, g), 0)
             if d:
                 q = max(1, q + d)
+        if self._producing and lv is None and g in FOOD and c.levels.get(g, 0) > 0 and self.has(c.name, 'farmlab'):
+            q += FARMLAB_PLUS   # 농업 연구소(학생 나라만): 기후 피해·최소 1개를 따진 뒤에 더한다(늘 +1)
         return q
 
     # --- electronics settlement waived for student countries in rounds 1-2 ---------------
@@ -454,7 +462,8 @@ class Session:
         self.fta_offers = {}; self.fta_seq = 0         # 학생끼리 협정 제안
         self.loans = {}                                # 나라 -> 대출
         self.built_rounds = set()                      # (라운드, 나라): 시설을 지은 라운드(투자 1번을 씀)
-        self.policy_cards = {}                         # 나라 -> [(카드, 장착한 라운드)] 정책 슬롯 순서대로
+        self.policy_cards = {}                         # 나라 -> [(카드, 장착한 라운드)] 정책 카드 칸 순서대로(3칸)
+        self.invest_cards = {}                         # 나라 -> [(물건, 오른 레벨, 라운드)] 산업 투자 칸(4칸, 학생 나라만)
         self.pollution = 0.0                            # 지구 오염 게이지 0~100
         self.pollution_log = []                         # [{round, before, emitted, recovered, wwf, after, by: {나라: 배출}}]
         self.wwf_cut = 0.0                              # 이번 라운드 환경 단체 기여로 내린 양
@@ -865,8 +874,8 @@ class Session:
                 reasons.append('투자는 7라운드까지만 할 수 있어요')
             if (g.r, c.name) in g.invested_rounds or (g.r, c.name) in self.built_rounds:
                 reasons.append('이번 라운드에 이미 투자했어요')
-            if c.name in g.students and self.free_slots(c.name) <= 0:   # 산업 투자도 정책 카드(사용자 2026-12-03)
-                reasons.append(self._no_slot_text())
+            if c.name in g.students and self.free_slots(c.name, 'invest') <= 0:   # 산업 투자 칸 4개(사용자 2026-12-03)
+                reasons.append(f'산업 투자 칸 {INVEST_SLOTS}개를 모두 썼어요')
             if x not in c.levels and g.r < 3:
                 reasons.append('새 산업은 3라운드부터 시작할 수 있어요')
             if c.cash < cost:
@@ -904,8 +913,8 @@ class Session:
         if not ok:
             raise ActionError('투자가 처리되지 않았어요.')
         lv = c.levels[good]
-        if c.name in g.students:   # 산업 투자도 정책 슬롯에 카드로 장착된다(사용자 2026-12-03)
-            self.policy_cards.setdefault(c.name, []).append((f'invest:{good}:{lv}', g.r))
+        if c.name in g.students:   # 산업 투자는 투자 칸(4칸)에 카드로 붙는다(사용자 2026-12-03)
+            self.invest_cards.setdefault(c.name, []).append((good, lv, g.r))
         if CONTRIB_INVEST and g.students:
             self.contrib[c.name] = self.contrib.get(c.name, 0) + opt['cost']
         return {'msg': f'{GOOD_KO[good]} 산업을 레벨 {lv}(으)로 올렸어요({opt["cost"]}G).'}
@@ -982,7 +991,8 @@ class Session:
         if len(ids) < qty:
             raise ActionError(f'창고에 보낼 수 있는 {GOOD_KO[k["good"]]}이(가) {len(ids)}개뿐이에요(판매 중인 물건 제외).')
         done = qty == left
-        amount = qty * k['price'] + (k['bonus'] if done else 0)
+        extra = k['bonus'] * (FAIRTRADE_MULT - 1) if done and g.has(c.name, 'fairtrade') else 0   # 공정 무역 인증
+        amount = qty * k['price'] + (k['bonus'] if done else 0) + extra
         b = g.cs[k['buyer']]
         if b.cash < amount:
             raise ActionError(f'{NAME_KO[b.name]} 정부가 지금 {amount}G가 없어요. 다음 라운드에 다시 보내 봐요.')
@@ -990,6 +1000,8 @@ class Session:
         act = f'contract:{g.r}:{k["id"]}:{k["delivered"]}'
         if not g.settle_transaction([{'seller': c.name, 'buyer': b.name, 'ids': ids}], (b.name, c.name, amount), 'direct', act):
             raise ActionError('납품이 처리되지 않았어요.')
+        if extra:
+            g.policy_effects.setdefault(c.name, Counter())['fairtrade'] += extra
         k['delivered'] += qty; k['paid'] += amount
         got = c.cash - before
         tax = amount - got
@@ -1072,8 +1084,8 @@ class Session:
                 reasons.append('이번 라운드에 이미 투자했어요')
             if c.cash < f['cost']:
                 reasons.append(f'돈이 {f["cost"] - c.cash}G 모자라요')
-            if not built and self.free_slots(c.name) <= 0:
-                reasons.append(self._no_slot_text())
+            if not built and self.free_slots(c.name, 'policy') <= 0:
+                reasons.append(f'정책 카드 칸 {POLICY_SLOTS}개를 모두 썼어요')
             out.append({'kind': kind, 'label': f['label'], 'cost': f['cost'], 'text': f['text'], 'built': built,
                         'ok': not reasons, 'reasons': reasons})
         return out
@@ -1100,31 +1112,25 @@ class Session:
                     g.trust[pair] = min(100, g.trust.get(pair, 0) + 20)
         return {'msg': f'정책 카드 「{opt["label"]}」을(를) 장착했어요({cost}G). {opt["text"]}'}
 
-    def _no_slot_text(self):
-        nxt = next((r for r in POLICY_SLOT_ROUNDS if r > self.g.r), None)
-        return f'빈 정책 슬롯이 없어요{f"({nxt}라운드에 새 슬롯이 열려요)" if nxt else "(슬롯이 모두 찼어요)"}'
-
-    def free_slots(self, n):
-        return sum(1 for r in POLICY_SLOT_ROUNDS if self.g.r >= r) - len(self.policy_cards.get(n, []))
+    def free_slots(self, n, kind='policy'):
+        if kind == 'invest':
+            return INVEST_SLOTS - len(self.invest_cards.get(n, []))
+        return POLICY_SLOTS - len(self.policy_cards.get(n, []))
 
     def policy_view(self, n):
-        """정책 슬롯(1·3·5라운드에 하나씩 열림)과 장착한 카드, 카드마다 지금까지 낸 효과."""
+        """경영 카드 칸: 정책 카드 3칸 + 산업 투자 4칸, 카드마다 지금까지 낸 효과."""
         g = self.g
         cards = self.policy_cards.get(n, [])
+        slots = [{'open': True, 'card': c[0], 'since': c[1], 'label': FACILITIES[c[0]]['label']} if c else {'open': True, 'card': None}
+                 for c in (cards + [None] * POLICY_SLOTS)[:POLICY_SLOTS]]
+        inv = self.invest_cards.get(n, [])
+        islots = [{'card': 'invest', 'good': c[0], 'level': c[1], 'since': c[2], 'label': f'{GOOD_KO[c[0]]} 산업 Lv.{c[1]}'} if c else {'card': None}
+                  for c in (inv + [None] * INVEST_SLOTS)[:INVEST_SLOTS]]
         eff = g.policy_effects.get(n, Counter())
-        slots = []
-        for i, r in enumerate(POLICY_SLOT_ROUNDS):
-            card = cards[i] if i < len(cards) else None
-            slot = {'round': r, 'open': g.r >= r, 'card': card[0] if card else None, 'since': card[1] if card else None}
-            if card and card[0].startswith('invest:'):   # 산업 투자 카드: 'invest:물건:레벨'
-                _, good, lv = card[0].split(':')
-                slot.update({'card': 'invest', 'good': good, 'level': int(lv), 'label': f'{GOOD_KO[good]} 산업 Lv.{lv}'})
-            elif card:
-                slot['label'] = FACILITIES[card[0]]['label']
-            slots.append(slot)
-        return {'slots': slots, 'effects': {'port': eff.get('port', 0), 'park': eff.get('park', 0),
-                                            'green': round(eff.get('green', 0), 1)},
-                'free': max(0, self.free_slots(n))}
+        return {'slots': slots, 'invest_slots': islots,
+                'effects': {'port': eff.get('port', 0), 'park': eff.get('park', 0), 'green': round(eff.get('green', 0), 1),
+                            'fairtrade': eff.get('fairtrade', 0), 'aidhub': round(eff.get('aidhub', 0), 1)},
+                'free': max(0, self.free_slots(n)), 'free_invest': max(0, self.free_slots(n, 'invest'))}
 
     # ------------------------------------------------------------------ loans
     def loan_view(self, c):
@@ -1261,6 +1267,9 @@ class Session:
             value, qty = cash, 0
         urgent = self.urgent(org)
         pts = value * (URGENT_BONUS if urgent else 1)
+        if g.has(c.name, 'aidhub'):   # 국제 협력 센터
+            g.policy_effects.setdefault(c.name, Counter())['aidhub'] += round(pts * (AIDHUB_MULT - 1), 1)
+            pts *= AIDHUB_MULT
         self.contrib[c.name] = self.contrib.get(c.name, 0) + pts
         cut = 0.0
         if org == 'wwf':

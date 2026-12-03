@@ -1,0 +1,49 @@
+{
+ "P1_slots": {
+  "ok": true,
+  "games": [
+   {
+    "seed": 199000,
+    "policy": 3,
+    "invest": 4,
+    "refused": [],
+    "slots_full": 3,
+    "invest_full": 4
+   },
+   {
+    "seed": 199001,
+    "policy": 3,
+    "invest": 4,
+    "refused": [],
+    "slots_full": 3,
+    "invest_full": 4
+   },
+   {
+    "seed": 199002,
+    "policy": 3,
+    "invest": 4,
+    "refused": [],
+    "slots_full": 3,
+    "invest_full": 4
+   }
+  ],
+  "fourth_policy": {
+   "ok": false,
+   "msg": "정책 카드 칸 3개를 모두 썼어요"
+  }
+ },
+ "P2_farmlab": {
+  "ok": true,
+  "mismatch": []
+ },
+ "P3_fairtrade": {
+  "ok": true,
+  "completed": 205,
+  "mismatch": []
+ },
+ "P4_aidhub": {
+  "ok": true,
+  "mismatch": []
+ },
+ "all_pass": true
+}

@@ -784,3 +784,12 @@
 .game .p-card.k-invest.ready { box-shadow: 0 0 0 2px #6e9a45, 0 0 0 4px rgba(143, 214, 148, .5), 0 6px 14px rgba(0, 0, 0, .4); }
 .game .p-card .p-ico .resource-icon, .game .p-slot .p-ico .resource-icon { width: 30px; height: 30px; }
 .game .p-slot.k-invest { border-color: var(--hud-good); }
+/* 경영 카드 칸: 정책 3 + 투자 4 (2026-12-03) */
+.game .p-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px; }
+.game .p-row-t { font-family: var(--game-font); font-size: .9rem; color: var(--hud-gold); }
+.game .p-slots.inv { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.game .p-slots.inv .p-slot { min-height: 64px; }
+.game .p-slot.k-invest-empty { border-color: rgba(143, 214, 148, .45); }
+.game .p-hand-t { margin: 6px 0; font-family: var(--game-font); font-weight: 400; color: var(--hud-gold); }
+.game .p-hand-t small { color: var(--hud-muted); font-family: inherit; font-size: .75rem; }
+@media (max-width: 700px) { .game .p-row { grid-template-columns: 1fr; } .game .p-slots.inv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
