@@ -944,3 +944,47 @@
   .game .hud-top .res.v2-points b, .game .hud-top .res.v2-food b { font-size: .9rem; }
   .game .hud-top .res.v2-food .resource-icon { width: 16px; height: 16px; }
 }
+
+/* v2 교환 창: 왼쪽 우리 나라, 오른쪽 나라 목록 → 고르면 교환 걸기 (2026-12-04) */
+.game .v2-swap { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: start; }
+.game .v2-us { padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--hud-line); position: sticky; top: 0; }
+.game .v2-us header, .game .v2-nat-name { display: flex; align-items: center; gap: 6px; }
+.game .v2-us header .flag, .game .v2-nat-name .flag { width: 28px; }
+.game .v2-us header b, .game .v2-nat-name b { font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; }
+.game .v2-us header small, .game .v2-nat-name small { color: var(--hud-muted); font-size: .72rem; }
+.game .v2-us ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; }
+.game .v2-us li { display: flex; align-items: center; gap: 6px; }
+.game .v2-us li.zero { opacity: .45; }
+.game .v2-us li .resource-icon, .game .v2-us li .ui-icon { width: 22px; height: 22px; }
+.game .v2-us li b { margin-left: auto; font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; }
+.game .v2-them-title { margin: 0 0 6px; font-family: var(--game-font); font-weight: 400; color: var(--hud-gold); }
+.game .v2-nations { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.game .v2-nations button { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; padding: 7px 10px; border-radius: 10px; border: 0; color: var(--hud-text); font: inherit; cursor: pointer;
+  background: rgba(255, 255, 255, .05); box-shadow: inset 4px 0 0 var(--nc), inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.game .v2-nations button:hover:not([disabled]) { background: rgba(233, 196, 106, .12); }
+.game .v2-nations button[disabled] { cursor: default; }
+.game .v2-nat-stock { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0; }
+.game .v2-them-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.game .v2-them-head .btn { padding: 4px 10px; }
+.game .v2-trays { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.game .v2-tray { padding: 8px; border-radius: 10px; background: rgba(0, 0, 0, .2); }
+.game .v2-tray.give { box-shadow: inset 0 0 0 1px rgba(231, 111, 81, .5); }
+.game .v2-tray.get { box-shadow: inset 0 0 0 1px rgba(143, 214, 148, .5); }
+.game .v2-tray h5 { margin: 0 0 6px; font-family: var(--game-font); font-weight: 400; font-size: .95rem; color: var(--hud-gold); }
+.game .v2-tray ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.game .v2-tray li { display: flex; align-items: center; gap: 6px; }
+.game .v2-tray li > .v2-tray-name { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.game .v2-tray li small { color: var(--hud-muted); font-size: .7rem; }
+.game .v2-tray li .stepper { margin-left: auto; }
+.game .v2-tray li .stepper input { width: 38px; }
+.game .v2-tray .resource-icon { width: 24px; height: 24px; flex: none; }
+.game .v2-coins-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.game .v2-coins-row .ui-icon { width: 20px; height: 20px; }
+@media (max-width: 900px) { .game .v2-trays { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .game .v2-swap { grid-template-columns: 1fr; }
+  .game .v2-us { position: static; }
+  .game .v2-us ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .game .v2-us li .v2-us-name { display: none; }
+  .game .v2-us li b { margin-left: 0; }
+}

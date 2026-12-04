@@ -52,10 +52,19 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     // 남는 바나나를 2개 준다
     await fr.locator('#window [data-act=step][data-k=sw-give-banana][data-d="1"]').click();
     await fr.locator('#window [data-act=step][data-k=sw-give-banana][data-d="1"]').click();
+    await p.screenshot({ path: `${OUT}/v2-2a-form-${W}.png` });
     await fr.locator('#window [data-act=v2-offer]').click(); await p.waitForTimeout(800);
     console.log('reply:', (await fr.locator('#window .nego-reply').innerText().catch(() => '(none)')).replace(/\s+/g, ' '));
     await p.screenshot({ path: `${OUT}/v2-2-swap-${W}.png` });
   } else console.log('no missing resources on first card');
+  // 나라 목록으로 돌아가 다른 나라 고르기
+  if (await title() !== '교환') { await fr.locator('#hud-menu button[data-win=swap]').click(); await p.waitForTimeout(300); }
+  if (await fr.locator('#window [data-act=v2-back]').count()) await fr.locator('#window [data-act=v2-back]').click();
+  await p.waitForTimeout(300);
+  check((await fr.locator('#window .v2-nations button').count()) === 8, 'nation list 8');
+  await p.screenshot({ path: `${OUT}/v2-2b-list-${W}.png` });
+  await fr.locator('#window .v2-nations button[data-to=Grainia]').click(); await p.waitForTimeout(300);
+  check((await fr.locator('#window .v2-tray.get li').count()) >= 1, 'picked nation shows trays');
   let bought = 0;
   for (let round = 1; round <= 8; round++) {
     // 교환 단계 → 준비 완료
