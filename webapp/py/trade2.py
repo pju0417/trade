@@ -91,13 +91,14 @@ def _make_industry_deck():
     return deck
 
 
+# 실험 E6(사용자 2026-12-04): 정책 카드는 나라 예산(금화) 중심. 자원은 1개만 남기고 나머지는 가치만큼 금화로(값 합계 그대로)
 POLICIES = [
-    {'key': 'pact', 'name': '무역 협정', 'cost': {'fuel': 1}, 'coins': 2, 'points': 1, 'text': 'AI가 우리 제안을 더 쉽게 받아 줘요'},
-    {'key': 'farmlab', 'name': '농업 연구소', 'cost': {'ore': 1, 'machine': 1}, 'coins': 0, 'points': 1, 'text': '식량 생산 +1'},
-    {'key': 'park', 'name': '공원·병원', 'cost': {'banana': 1, 'wheat': 1}, 'coins': 3, 'points': 2, 'text': '생활 실패 1번을 막아 줘요'},
-    {'key': 'green', 'name': '재생 에너지', 'cost': {'ore': 2, 'machine': 1}, 'coins': 0, 'points': 2, 'text': '카드 값의 연료 1개를 아무 자원으로(라운드 1번)'},
-    {'key': 'fair', 'name': '공정 무역 인증', 'cost': {'banana': 1, 'wheat': 1}, 'coins': 2, 'points': 2, 'text': 'AI가 우리 물건을 1금화 더 쳐줘요'},
-    {'key': 'aidhub', 'name': '국제 협력 센터', 'cost': {'wheat': 2, 'banana': 1}, 'coins': 0, 'points': 1, 'text': '구호 1번에 1점(3번까지)'},
+    {'key': 'pact', 'name': '무역 협정', 'cost': {}, 'coins': 4, 'points': 1, 'text': 'AI가 우리 제안을 더 쉽게 받아 줘요'},
+    {'key': 'farmlab', 'name': '농업 연구소', 'cost': {'machine': 1}, 'coins': 2, 'points': 1, 'text': '식량 생산 +1'},
+    {'key': 'park', 'name': '공원·병원', 'cost': {'banana': 1}, 'coins': 4, 'points': 2, 'text': '생활 실패 1번을 막아 줘요'},
+    {'key': 'green', 'name': '재생 에너지', 'cost': {'machine': 1}, 'coins': 4, 'points': 2, 'text': '카드 값의 연료 1개를 아무 자원으로(라운드 1번)'},
+    {'key': 'fair', 'name': '공정 무역 인증', 'cost': {'banana': 1}, 'coins': 3, 'points': 2, 'text': 'AI가 우리 물건을 1금화 더 쳐줘요'},
+    {'key': 'aidhub', 'name': '국제 협력 센터', 'cost': {'wheat': 1}, 'coins': 2, 'points': 1, 'text': '구호 1번에 1점(3번까지)'},
 ]
 POLICY_COPIES = 2
 
