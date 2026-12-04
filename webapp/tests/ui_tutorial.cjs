@@ -98,7 +98,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   // R2 판매 등록: 협상·계약 열림
   const m3 = await menu();
   check('T3 r2 trade+deals', m3.includes('trade') && m3.includes('deals') && !m3.includes('globe'), m3);
-  check('T3 fresh mark', (await fr.locator('#hud-menu .badge.new').count()) >= 1);
+  check('T3 fresh mark', (await fr.locator('#hud-menu button[data-win=deals] .badge').count()) === 1); // 새로 열린 계약: '새' 또는 계약 장수(숫자가 '새'보다 먼저)
   await p.screenshot({ path: `${OUT}/t3-r2-listing.png` });
   await closeAdvisor();
   await fr.locator('#hud-menu button[data-win=deals]').click();
