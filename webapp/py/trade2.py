@@ -101,6 +101,9 @@ POLICIES = [
     {'key': 'fair', 'name': '공정 무역 인증', 'cost': {'banana': 1}, 'coins': 3, 'points': 2, 'text': 'AI가 우리 물건을 1금화 더 쳐줘요'},
     {'key': 'aidhub', 'name': '국제 협력 센터', 'cost': {'wheat': 1}, 'coins': 2, 'points': 1, 'text': '구호 1번에 1점(3번까지)'},
 ]
+# 실험 E8(사용자 2026-12-04): 정책 카드 점수 +1
+for _p in POLICIES:
+    _p['points'] += 1
 POLICY_COPIES = 2
 
 TILES = [
