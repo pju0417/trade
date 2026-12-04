@@ -24,7 +24,8 @@ TILES_SHOWN, TILE_POINTS = 4, 3
 
 
 def food_need(r):
-    return 2 if r <= 3 else 3 if r <= 6 else 4
+    # 실험 E1(사용자 2026-12-04): 2/3/4 → 1/2/2. 세계 식량 생산 14개/라운드보다 적게
+    return 1 if r <= 3 else 2
 
 
 COUNTRIES = {
