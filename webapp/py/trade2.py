@@ -615,10 +615,19 @@ def play_round(g, brains):
     g.end_round()
 
 
-def play_game(seed, student_brains=None):
-    """student_brains: {나라: Brain}. 나머지는 AI 나라."""
+# AI 수준(사용자 2026-12-04): 교사가 고른다. 기본 'normal' = 초안 6절 AI(목표 카드는 모자란 것이 가장 적은 것, 찜하기 없음).
+# 'strong' = 생각하는 학생과 같은 판단(점수·생산 대비로 목표를 고르고 타일을 노리며 찜하기도 함).
+AI_LEVELS = {'normal': dict(smart=False), 'strong': dict(smart=True)}
+AI_DEFAULT = 'normal'
+
+
+def play_game(seed, student_brains=None, ai=AI_DEFAULT):
+    """student_brains: {나라: Brain}. 나머지는 AI 나라(수준 ai)."""
+    if ai not in AI_LEVELS:
+        raise RuleError(f'AI 수준은 {", ".join(AI_LEVELS)} 중 하나예요')
     g = Game(seed, students=(student_brains or {}).keys())
-    brains = {n: Brain() for n in g.n}
+    g.ai_level = ai
+    brains = {n: Brain(**AI_LEVELS[ai]) for n in g.n}
     brains.update(student_brains or {})
     for _ in range(ROUNDS):
         play_round(g, brains)

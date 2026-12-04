@@ -3,6 +3,21 @@
   "V1_A_trades_per_game": 43.1,
   "V1_B_trades_per_game": 43.2,
   "V4_trades_per_game": 42.8,
+  "strong_A_ai_mean": 84.2,
+  "strong_A_student_mean": 86.0,
+  "strong_B_ai_mean": 84.3,
+  "strong_B_student_mean": 85.7,
+  "strong_V4_cards": {
+   "Tropia": 4.5,
+   "Grainia": 4.2,
+   "Oilia": 5.4,
+   "Mechania": 5.0,
+   "Mineria": 5.6,
+   "Technia": 4.4,
+   "Agrea": 4.7,
+   "Novia": 3.8,
+   "Ferria": 4.6
+  },
   "games_per_setting": 100,
   "seeds": "0..99",
   "V1": {
@@ -36,7 +51,7 @@
    "Novia": 3.3,
    "Ferria": 3.7
   },
-  "V4_pass": false,
+  "V4_pass": true,
   "V5": {
    "Tropia": 93.0,
    "Mechania": 88.6,
@@ -289,6 +304,72 @@
    14.6,
    3.7,
    4.3
+  ],
+  [
+   "관찰 AI 강함 + 학생 3명",
+   "A",
+   "Tropia",
+   87.1,
+   42.0,
+   24.8,
+   20.3,
+   4.5,
+   5.7
+  ],
+  [
+   "관찰 AI 강함 + 학생 3명",
+   "A",
+   "Mechania",
+   87.0,
+   44.8,
+   21.2,
+   21.1,
+   5.0,
+   5.8
+  ],
+  [
+   "관찰 AI 강함 + 학생 3명",
+   "A",
+   "Mineria",
+   83.8,
+   43.3,
+   19.9,
+   20.5,
+   5.6,
+   5.1
+  ],
+  [
+   "관찰 AI 강함 + 학생 3명",
+   "B",
+   "Grainia",
+   87.3,
+   44.4,
+   24.8,
+   18.1,
+   4.2,
+   5.3
+  ],
+  [
+   "관찰 AI 강함 + 학생 3명",
+   "B",
+   "Oilia",
+   84.4,
+   46.1,
+   18.7,
+   19.6,
+   5.4,
+   5.5
+  ],
+  [
+   "관찰 AI 강함 + 학생 3명",
+   "B",
+   "Technia",
+   85.5,
+   43.3,
+   21.6,
+   20.6,
+   4.4,
+   5.8
   ],
   [
    "V5 학생 6명",

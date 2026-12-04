@@ -4,7 +4,8 @@
 V1 생각하는 학생 3명: 6개 나라 모두 평균 80점 이상 (학생 묶음 A=트로피아·메카니아·미네리아, B=그레니아·오일리아·테크니아)
 V2 교환 안 하는 학생 3명(은행만): 평균 60점 미만
 V3 V1에서 나라별 평균 차이 15점 이하
-V4 AI만 있는 판: AI 나라 평균 카드 4장 이상
+V4 AI만 있는 판(AI 보통): AI 나라 평균 카드 3장 이상 (사용자 2026-12-04: 4장 → 3장, AI는 교환 상대 역할이면 됨)
+관찰(기준 없음): AI 강함으로 V1·V4를 다시 돌려 학생과의 차이를 본다
 V5 생각하는 학생 6명: 평균 70점 이상
 """
 import json
@@ -21,11 +22,11 @@ SEEDS = range(N)
 A, B = ['Tropia', 'Mechania', 'Mineria'], ['Grainia', 'Oilia', 'Technia']
 
 
-def run(students, make):
+def run(students, make, ai='normal'):
     per = defaultdict(list)
     extra = defaultdict(lambda: defaultdict(list))
     for s in SEEDS:
-        g = T.play_game(s, {n: make() for n in students})
+        g = T.play_game(s, {n: make() for n in students}, ai=ai)
         for n in g.n:
             sc = g.score(n)
             per[n].append(sc['total'])
@@ -65,6 +66,16 @@ for n in per:
     rows.append(('V4 AI만', '-', n, mean(per[n]), mean(ex[n]['dev']), mean(ex[n]['life']), mean(ex[n]['trade']),
                  mean(ex[n]['cards']), mean(ex[n]['partners'])))
 out['V4_trades_per_game'] = mean(ex['_game']['trades'])
+# 관찰: AI 강함
+for tag, grp in (('A', A), ('B', B)):
+    per, ex = run(grp, smart, ai='strong')
+    for n in grp:
+        rows.append(('관찰 AI 강함 + 학생 3명', tag, n, mean(per[n]), mean(ex[n]['dev']), mean(ex[n]['life']), mean(ex[n]['trade']),
+                     mean(ex[n]['cards']), mean(ex[n]['partners'])))
+    out[f'strong_{tag}_ai_mean'] = mean([x for k in per if k not in grp for x in per[k]])
+    out[f'strong_{tag}_student_mean'] = mean([x for k in grp for x in per[k]])
+per, ex = run([], smart, ai='strong')
+out['strong_V4_cards'] = {n: mean(ex[n]['cards']) for n in per}
 per, ex = run(A + B, smart)
 v5 = {n: mean(per[n]) for n in A + B}
 for n in A + B:
@@ -76,7 +87,7 @@ out.update({
     'V1': v1, 'V1_pass': all(x >= 80 for x in v1.values()),
     'V2': v2, 'V2_pass': st.mean(v2.values()) < 60,
     'V3_spread': round(max(v1.values()) - min(v1.values()), 1), 'V3_pass': max(v1.values()) - min(v1.values()) <= 15,
-    'V4_cards': v4, 'V4_pass': all(v4[n] >= 4 for n in v4),
+    'V4_cards': v4, 'V4_pass': all(v4[n] >= 3 for n in v4),
     'V5': v5, 'V5_pass': st.mean(v5.values()) >= 70,
 })
 # 식량 진단: 라운드마다 모든 나라가 만드는 식량 vs 먹어야 하는 식량(처음 생산 기준)
