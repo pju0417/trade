@@ -52,6 +52,7 @@ class RuleError(Exception):
 
 # ---------------------------------------------------------------- 카드 (같은 카드 묶음을 모든 판에서 쓴다, 섞는 순서만 시드)
 def _make_industry_deck():
+    # 실험 E7(사용자 2026-12-04): 금화도 카드 값의 한 칸. 산업 카드 금화 기초 1 · 발전 2 · 첨단 3(전 2), 자원 개수 그대로
     rng = random.Random(20261204)
     deck, cid = [], 0
 
@@ -66,7 +67,7 @@ def _make_industry_deck():
             n = 3 if k < 3 else 4
             # 실험 E2(사용자 2026-12-04): 4개짜리 기초 카드 12장은 b 1개를 기계 1개로(개수 그대로)
             cost = {a: 2, b: 1} if n == 3 else {a: 2, b: 1, 'machine': 1}
-            deck.append(card(1, prod, cost, 0, 0 if n == 3 else 1))
+            deck.append(card(1, prod, cost, 1, 0 if n == 3 else 1))
     for prod in RES:                     # 발전 18장: 3종 5~6개, 기계 1(기계 카드는 전자제품 1)
         for k in range(3):
             hi = 'electronics' if prod == 'machine' else 'machine'
@@ -75,7 +76,7 @@ def _make_industry_deck():
             a, b = rng.sample([x for x in RAW if x != prod], 2)
             n = 5 + (k % 2)
             cost = Counter({hi: 1, a: 2, b: n - 3})
-            deck.append(card(2, prod, cost, 0, 2))
+            deck.append(card(2, prod, cost, 2, 2))
     for prod in RES:                     # 첨단 12장: 7~8개, 전자제품 1~2, 금화 2
         for k in range(2):
             a, b = rng.sample([x for x in RAW if x != prod], 2)
@@ -87,7 +88,7 @@ def _make_industry_deck():
                 cost['machine'] += 1
             if prod == 'electronics':    # 전자제품 카드는 전자제품 대신 기계로
                 cost['machine'] += cost.pop('electronics')
-            deck.append(card(3, prod, cost, 2, 4))
+            deck.append(card(3, prod, cost, 3, 4))
     return deck
 
 
