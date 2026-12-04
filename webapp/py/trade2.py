@@ -34,7 +34,7 @@ COUNTRIES = {
     'Oilia':    {'fuel': 3, 'ore': 1},
     'Mechania': {'machine': 2, 'wheat': 1},
     'Mineria':  {'ore': 3, 'fuel': 1},
-    'Technia':  {'electronics': 2, 'machine': 1},
+    'Technia':  {'electronics': 2, 'machine': 1, 'wheat': 1},   # 실험 E4(사용자 2026-12-04): 밀 1 더함
     'Agrea':    {'banana': 2, 'wheat': 2},
     'Novia':    {'machine': 1, 'electronics': 1, 'wheat': 1},
     'Ferria':   {'ore': 2, 'fuel': 2},
