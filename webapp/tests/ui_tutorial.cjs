@@ -2,6 +2,7 @@
 // 연습 항해(play.html?tutorial=1)와 기능 차례로 열기(js/unlock.js)를 확인한다(2026-12-02).
 // T1 1라운드 판매 등록 메뉴 = 시장·목표·기록(협상·계약·지구촌·경영 없음), 지구 숨김
 // T2 1라운드 투자 단계에 경영이 열리고 선장이 '새 기능' 소개를 저절로 연다
+// T2b 협상만 하는 수업은 1라운드 거래 단계에 협상이 열린다(2026-12-04)
 // T3 2라운드에 협상·계약이 열리고 '새' 표시, 3라운드에 지구촌·지구가 열린다
 // T4 미션 체크(내놓기·사기·투자·계약·지구 보기·구호·은행)가 실제 행동으로 켜진다
 // T5 4라운드가 되면 '연습 항해 끝' 화면이 뜬다. T6 페이지 오류 없음
@@ -74,6 +75,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   }
   await p.screenshot({ path: `${OUT}/t1-r1-listing.png` });
   await ready('거래');
+  check('T2b r1 trading opens trade (nego)', (await menu()).includes('trade'), await menu());
   // R1 거래: 시세판에서 연료를 내놓은 값으로 부르면 바로 산다(협상만 하는 거래)
   if (!(await fr.locator('#window.win-market:not([hidden])').count())) await fr.locator('#hud-menu button[data-win=market]').click();
   await fr.locator('[data-act=mgood][data-good=fuel]').click();
@@ -83,7 +85,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await ready('투자');
   // R1 투자: 경영 열림 + 선장 소개
   const m2 = await menu();
-  check('T2 invest opens', m2.includes('invest') && !m2.includes('trade'), m2);
+  check('T2 invest opens', m2.includes('invest') && m2.includes('trade'), m2);
   await p.waitForTimeout(800);
   const intro = (await fr.locator('.advisor-bubble').count()) ? await fr.locator('.advisor-bubble').innerText() : '';
   check('T2 captain intro', intro.includes('새 기능'), intro.replace(/\s+/g, ' ').slice(0, 80));

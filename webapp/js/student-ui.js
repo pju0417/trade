@@ -13,7 +13,7 @@ import { goodIcon, uiIcon } from './good-icons.js';
 import { countryColor, countryFlag } from './country-flags.js';
 import { createAdvisor } from './advisor-ui.js';
 import { badgeIcon, createFun } from './fun-ui.js';
-import { FEATURES, unlocked } from './unlock.js';
+import { FEATURES, unlocked, at as featureAt } from './unlock.js';
 import { createTutorial } from './tutorial-ui.js';
 import { loreHtml } from './nation-lore.js';
 
@@ -225,7 +225,7 @@ setInterval(updateClock, 1000);
 
 // ---------------------------------------------------------------- menu
 // 새로 열린 기능: 이번 라운드에 열렸고 아직 그 창을 안 열어 봤으면 메뉴에 '새' 표시
-const fresh = (k) => FEATURES.some((f) => f.win === k && f.round === S.round && unlocked(S, f.key)) && !visited.has(k);
+const fresh = (k) => FEATURES.some((f) => f.win === k && featureAt(S, f).round === S.round && unlocked(S, f.key)) && !visited.has(k);
 function drawMenu() {
   const inc = S.offers.filter(incoming).length;
   const items = [
