@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'webapp', 'engine_bundle.json')
 SRC = 'trade_v17/source_v13'
 FILES = (
-    ['claude_review/sim_lib.py', 'webapp/py/classroom.py',
+    ['claude_review/sim_lib.py', 'webapp/py/classroom.py', 'webapp/py/trade2.py', 'webapp/py/trade2_session.py',
      'trade_v17/operating_engine.py', 'trade_v17/run_operating_validation.py', 'trade_v17/SCORE_TARGETS_V15.json']
     + [f'{SRC}/{n}.py' for n in (
         'reference_engine', 'core_engine', 'engine', 'expansion_engine', 'budget_engine', 'budget_trace',

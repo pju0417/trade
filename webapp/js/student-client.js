@@ -60,6 +60,14 @@ export class StudentClient {
   respond(offerId, accept) { return this.send({ type: 'respond', offer: offerId, accept: !!accept }); }
   withdraw(offerId) { return this.send({ type: 'withdraw', offer: offerId }); }
 
+  // 규칙 v2(자원 교환 + 카드, state.rules === 'v2'): give/get = {자원: 개수}, coins = 우리가 줄 금화(음수면 상대가 줌)
+  trade2(to, give, get, coins = 0) { return this.send({ type: 'offer', to, give, get, coins }); }   // 교환 단계
+  buyCard(card) { return this.send({ type: 'buy', card }); }                                      // 카드 사기 단계
+  reserveCard(card) { return this.send({ type: 'reserve', card }); }                              // 카드 사기 단계, 2장까지
+  aid() { return this.send({ type: 'aid' }); }                                                    // 식량 2개 구호
+  bankBuy(res) { return this.send({ type: 'bank_buy', res }); }                                   // 가치 + 2금화, 라운드 1개
+  bankSell(res) { return this.send({ type: 'bank_sell', res }); }                                 // 1금화
+
   // progress: "ready" for the next phase (shared by everyone playing this country)
   ready(on = true) { return this.send({ type: 'ready', ready: !!on }); }
 

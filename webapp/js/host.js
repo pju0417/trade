@@ -22,12 +22,14 @@ export const DEFAULT_SETTINGS = {
   mode: 'ready_timer',
   firstRoundTeacher: true,
   countdownSec: 2,
-  timer: { listing: 90, trading: 150, invest: 60 }, // 라운드당 최대 5분: 2~9라운드가 타이머 끝까지 가도 40분(수업안 53분 안)
+  timer: { listing: 90, trading: 150, invest: 60, exchange: 240, buy: 120 }, // v1 라운드당 최대 5분. v2(exchange 교환·buy 카드 사기)는 6분 × 8라운드
   advisor: 'normal', // 학생 화면 '마루 선장' 도움 수준: many | normal | alerts | off (advisor-ui.js)
   events: 'off',     // 세계 사건 카드(RULES_v1 §10): off | random. 수업을 만들 때 정하고 게임 중에는 바뀌지 않는다
   trade: 'nego',     // 학생 거래 방식(RULES_v1 §13): nego = 협상만(시장은 시세판, 기본) | market = 예전 방식(시험용)
   unlock: 'step',    // 학생 화면 기능 열기(2026-12-02): step = 라운드마다 하나씩(js/unlock.js), all = 처음부터 모두. 화면만 바뀌고 규칙은 같다
   tutorial: false,   // 연습 항해(play.html?tutorial=1): 3라운드 미션 뒤 끝 화면
+  rules: 'v1',       // 게임 규칙: v1 = 지금 규칙(시장·투자·계약…) | v2 = 자원 교환 + 카드(docs/RULES_v2_draft.md, 2026-12-04). 수업을 만들 때 정함
+  ai: 'normal',      // v2 AI 수준: normal 보통(기본) | strong 강함
 };
 const TEACHER_ONLY = new Set(['advance', 'set_controller']);
 const KEEP_IDS = 300;
@@ -56,13 +58,15 @@ export class RoomHost {
   }
 
   // ---------------------------------------------------------------- lifecycle
-  async create({ students, seed = randomSeed(), events = false, market = false }) {
+  async create({ students, seed = randomSeed(), events = false, market = false, rules = 'v1', ai = 'normal' }) {
     this.seed = seed;
+    this.rules = rules === 'v2' ? 'v2' : 'v1';
+    this.ai = ai === 'strong' ? 'strong' : 'normal';
     this.events = !!events; // world event cards (RULES_v1 §10), fixed for the whole game
     this.market = !!market; // 새 수업 기본: 학생은 시장 대신 협상만(시장은 시세판, 2026-12-03)
     this.initialStudents = [...students];
     this.tokens = Object.fromEntries(students.map((n) => [n, pin()]));
-    await this.engine.newSession(this.code, seed, students, this.events, this.market);
+    await this.engine.newSession(this.code, seed, students, this.events, this.market, this.extra);
     await this._start();
   }
 
@@ -70,11 +74,13 @@ export class RoomHost {
     this.seed = saved.seed;
     this.events = !!saved.events;
     this.market = saved.market !== false; // 예전에 저장한 수업(값 없음)은 예전 방식(시장)으로 이어 간다
+    this.rules = saved.rules === 'v2' ? 'v2' : 'v1';
+    this.ai = saved.ai === 'strong' ? 'strong' : 'normal';
     this.initialStudents = saved.students;
     this.tokens = saved.tokens;
     for (const [id, r] of saved.done || []) this.done.set(id, r);
     this.savedTiming = this.cls.storage ? readJSON(this.cls.storage.get(this.timingKey)) : null;
-    await this.engine.replay(this.code, saved.seed, saved.students, saved.log, this.events, this.market);
+    await this.engine.replay(this.code, saved.seed, saved.students, saved.log, this.events, this.market, this.extra);
     await this._start();
   }
 
@@ -83,6 +89,7 @@ export class RoomHost {
     await this._afterChange();
   }
 
+  get extra() { return this.rules === 'v2' ? { rules: 'v2', ai: this.ai } : {}; }
   get storageKey() { return 'trade-room-' + this.code; }
   get timingKey() { return 'trade-timing-' + this.code; }
 
@@ -282,13 +289,13 @@ export class RoomHost {
     if (!this.cls.storage) return;
     const log = await this.engine.log(this.code);
     this.cls.storage.set(this.storageKey, JSON.stringify({
-      code: this.code, seed: this.seed, students: this.initialStudents, tokens: this.tokens, events: this.events, market: this.market,
+      code: this.code, seed: this.seed, students: this.initialStudents, tokens: this.tokens, events: this.events, market: this.market, rules: this.rules, ai: this.ai,
       log, done: [...this.done.entries()].slice(-KEEP_IDS), saved: new Date().toISOString(),
     }));
   }
 
   async exportLog() {
-    return { code: this.code, seed: this.seed, students: this.initialStudents, events: this.events, market: this.market, log: await this.engine.log(this.code) };
+    return { code: this.code, seed: this.seed, students: this.initialStudents, events: this.events, market: this.market, rules: this.rules, ai: this.ai, log: await this.engine.log(this.code) };
   }
 }
 
@@ -317,7 +324,7 @@ export class ClassHost {
     for (let i = 1; i <= rooms; i++) {
       const code = roomCode(this.serverId, cls, i);
       const room = new RoomHost({ cls: this, code, transport: this.server.room(code) });
-      await room.create({ students, seed: seeds ? seeds[i - 1] : undefined, events: this.settings.events === 'random', market: this.settings.trade === 'market' });
+      await room.create({ students, seed: seeds ? seeds[i - 1] : undefined, events: this.settings.events === 'random', market: this.settings.trade === 'market', rules: this.settings.rules, ai: this.settings.ai });
       this.rooms.set(code, room); // listed only once it has a state
     }
     this._joinPresence();
@@ -463,8 +470,10 @@ function mergeSettings(s = {}) {
   const events = ['off', 'random'].includes(s.events) ? s.events : d.events;
   const unlock = ['step', 'all'].includes(s.unlock) ? s.unlock : d.unlock;
   const trade = ['nego', 'market'].includes(s.trade) ? s.trade : d.trade;
+  const rules = ['v1', 'v2'].includes(s.rules) ? s.rules : d.rules;
+  const ai = ['normal', 'strong'].includes(s.ai) ? s.ai : d.ai;
   return {
-    mode, timer: t, advisor, events, unlock, trade, tutorial: !!s.tutorial,
+    mode, timer: t, advisor, events, unlock, trade, rules, ai, tutorial: !!s.tutorial,
     firstRoundTeacher: s.firstRoundTeacher === undefined ? d.firstRoundTeacher : !!s.firstRoundTeacher,
     countdownSec: Math.max(0, Math.min(30, Math.round(Number(s.countdownSec ?? d.countdownSec)))),
   };

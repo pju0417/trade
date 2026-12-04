@@ -25,8 +25,8 @@ export class EngineClient {
   }
 
   init() { return this.call('init'); }
-  newSession(room, seed, students, events = false, market = true) { return this.call('newSession', room, seed, students, events, market); }
-  replay(room, seed, students, log, events = false, market = true) { return this.call('replay', room, seed, students, log, events, market); }
+  newSession(room, seed, students, events = false, market = true, extra = {}) { return this.call('newSession', room, seed, students, events, market, extra); }
+  replay(room, seed, students, log, events = false, market = true, extra = {}) { return this.call('replay', room, seed, students, log, events, market, extra); }
   apply(room, action) { return this.call('apply', room, action); }
   view(room, country) { return this.call('view', room, country); }
   teacher(room) { return this.call('teacher', room); }

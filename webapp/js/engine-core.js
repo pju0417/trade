@@ -5,7 +5,8 @@
 //
 //   const engine = await createEngine({ loadPyodide, bundle, indexURL })
 //   engine.newSession(room, seed, students, events=false, market=true) -> {ok}   events = world event cards (RULES_v1 §10), market=false = 학생은 협상만(2026-12-03)
-//   engine.replay(room, seed, students, log, events=false)     -> {ok}
+//   engine.replay(room, seed, students, log, events=false, market=true, extra={})     -> {ok}
+//   extra = {rules: 'v2', ai: 'normal'|'strong'} → 규칙 v2 세션(webapp/py/trade2_session.py)
 //   engine.apply(room, action)                   -> {ok, msg, ...}
 //   engine.view(room, country) / engine.teacher(room) / engine.views(room, [countries])
 //   engine.log(room) / engine.drop(room) / engine.rooms()
@@ -31,6 +32,12 @@ def _call(fn, arg):
     if fn == 'rooms':
         return json.dumps(sorted(_SESS))
     room = a['room']
+    x = a.get('extra') or {}
+    if fn in ('new', 'replay') and x.get('rules') == 'v2':   # 규칙 v2(자원 교환 + 카드, docs/RULES_v2_draft.md)
+        V2 = importlib.import_module('trade2_session')
+        ai = x.get('ai') or 'normal'
+        _SESS[room] = V2.Session(a['seed'], a['students'], ai) if fn == 'new' else V2.Session.replay(a['seed'], a['students'], a['log'], ai)
+        return json.dumps({'ok': True})
     if fn == 'new':
         _SESS[room] = C.Session(a['seed'], a['students'], a.get('events', False), a.get('market', True))
         return json.dumps({'ok': True})
@@ -77,8 +84,8 @@ export async function createEngine({ loadPyodide, bundle, indexURL }) {
   const fn = py.globals.get('_call');
   const call = (name, arg) => JSON.parse(fn(name, JSON.stringify(arg === undefined ? null : arg)));
   return {
-    newSession: (room, seed, students, events = false, market = true) => call('new', { room, seed, students, events, market }),
-    replay: (room, seed, students, log, events = false, market = true) => call('replay', { room, seed, students, log, events, market }),
+    newSession: (room, seed, students, events = false, market = true, extra = {}) => call('new', { room, seed, students, events, market, extra }),
+    replay: (room, seed, students, log, events = false, market = true, extra = {}) => call('replay', { room, seed, students, log, events, market, extra }),
     apply: (room, action) => call('apply', { room, action }),
     view: (room, country) => call('view', { room, country }),
     teacher: (room) => call('teacher', { room }),
