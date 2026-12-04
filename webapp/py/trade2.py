@@ -70,6 +70,8 @@ def _make_industry_deck():
     for prod in RES:                     # 발전 18장: 3종 5~6개, 기계 1(기계 카드는 전자제품 1)
         for k in range(3):
             hi = 'electronics' if prod == 'machine' else 'machine'
+            if k == 1 and prod != 'electronics':   # 실험 E3(사용자 2026-12-04): 발전 카드 5장 더 전자제품(기계 대신)
+                hi = 'electronics'
             a, b = rng.sample([x for x in RAW if x != prod], 2)
             n = 5 + (k % 2)
             cost = Counter({hi: 1, a: 2, b: n - 3})
