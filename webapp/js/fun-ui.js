@@ -174,7 +174,7 @@ export function createFun({ root, storageKey, toast, onAction }) {
     // supply: the good with the most units on the market right now
     const qty = {}; for (const o of S.market) if (o.seller !== S.country) qty[o.good] = (qty[o.good] || 0) + o.qty;
     const glut = Object.entries(qty).sort((a, b) => b[1] - a[1])[0];
-    if (glut && glut[1] >= 6) out.push(`${goodIcon(glut[0])} <b>시장에 ${esc(L(glut[0]))} 넘쳐</b> — 지금 ${glut[1]}개가 나와 있어요`);
+    if (glut && glut[1] >= 6) out.push(`${goodIcon(glut[0])} <b>${S.market_open === false ? '시세판' : '시장'}에 ${esc(L(glut[0]))} 넘쳐</b> — 지금 ${glut[1]}개가 나와 있어요`);
     // industry: a country that levelled up since the start of last round
     if (start && start.profiles && S.profiles) {
       for (const [k, pr] of Object.entries(S.profiles)) {

@@ -69,8 +69,9 @@ export function adviceFor(S, stage = 'coach') {
   const upcoming = [['fuel', sched.fuel], ['ore', sched.ore]].filter(([g, rs]) => rs.includes(nextR) && freeOf(S, g) - needOf(S, g) < 1).map(([g]) => g);
   const makersOf = (good) => Object.entries(S.profiles || {}).filter(([k, pr]) => k !== S.country && S.countries.includes(k) && pr.levels && pr.levels[good] > 0).map(([k]) => k);
 
+  const nego = S.market_open === false, MK = nego ? '시세판' : '시장';   // 협상만 하는 거래: 시장 = 시세판
   if (S.phase === 'listing') {
-    if (short.length) R('pre-short', 'warn', `${short.map((r) => `${icon(r.good)} <b>${esc(r.label)} ${r.short}개</b>`).join(', ')} 모자라요. <b>거래</b> 단계에 사요.`, ['시장 가격 보기', 'market:buy']);
+    if (short.length) R('pre-short', 'warn', `${short.map((r) => `${icon(r.good)} <b>${esc(r.label)} ${r.short}개</b>`).join(', ')} 모자라요. ${nego ? '<b>의뢰서</b>를 올려 두면 거래 때 답이 와요.' : '<b>거래</b> 단계에 사요.'}`, [`${MK} 보기`, nego ? `market:buy:${short[0].good}-1` : 'market:buy']);
     const surplus = S.stock.filter((r) => r.free > 0).map((r) => ({ ...r, extra: r.free - (r.gen === 1 || !GEN_GOODS.includes(r.good) ? needOf(S, r.good) : 0) })).filter((r) => r.extra > 0).sort((a, b) => (b.good === S.main) - (a.good === S.main) || b.extra - a.extra);
     if (surplus.length) {
       const g = surplus[0], q = S.quotes[g.good][g.gen], rival = cheapest(S, g.good), name = esc(j(g.label + genTxt(g.good, g.gen), '이', '가'));
@@ -87,13 +88,14 @@ export function adviceFor(S, stage = 'coach') {
   if (S.phase === 'trading') {
     for (const r of short) {
       const c = cheapest(S, r.good), makers = makersOf(r.good), names = makers.map((k) => S.names[k] || k), what = `${icon(r.good)} <b>${esc(j(r.label, '이', '가'))}</b> <b>${r.short}개</b> 모자라요.`;
-      if (!coach) R('short-' + r.good, 'warn', `${what} 시장과 협상 중 어디서 살까요?`, ['시장 열기', 'market:buy']);
-      else if (c) R('short-' + r.good, 'warn', `${what} ${esc(c.seller_label)} <b>${c.price}G</b>가 가장 싸요.${S.market_open === false ? ' 값을 불러 흥정해 봐요.' : ''}`, ['시장 열기', `market:buy:${r.good}-1`]);
+      if (!coach) R('short-' + r.good, 'warn', nego ? `${what} 흥정할까요, 의뢰서를 올릴까요?` : `${what} 시장과 협상 중 어디서 살까요?`, [`${MK} 열기`, nego ? `market:buy:${r.good}-1` : 'market:buy']);
+      else if (c) R('short-' + r.good, 'warn', `${what} ${esc(c.seller_label)} <b>${c.price}G</b>가 가장 싸요.${nego ? ' 값을 불러 흥정해 봐요.' : ''}`, [`${MK} 열기`, `market:buy:${r.good}-1`]);
+      else if (nego) R('short-' + r.good, 'warn', `${what} 시세판에 없으니 <b>의뢰서</b>를 올려 봐요(기준 ${S.quotes[r.good][1]}G).`, ['의뢰서 쓰기', `market:buy:${r.good}-1`]);
       else R('short-' + r.good, 'warn', `${what} 시장에 없으니 ${names.length ? `<b>${esc(names[0])}</b>에 ` : ''}<b>직접 사자고 제안</b>해 봐요(기준 ${S.quotes[r.good][1]}G).`, ['제안서 쓰기', `trade:${makers[0] || ''}:${r.good}:${r.short}:`]);
     }
     const inc = S.offers.filter((o) => o.status === 'pending' && o.to === S.country);
     if (inc.length) R('offer', '', `제안이 <b>${inc.length}개</b> 왔어요. 이득인지 보고 답해요.`, ['제안 보기', 'trade']);
-    for (const g of upcoming) R('next-' + g, 'warn', `${nextR}라운드에 ${icon(g)} <b>${esc(L(g))} 1개</b>가 필요해요. 없으면 비싸게 급히 사요.`, ['시장 열기', 'market:buy']);
+    for (const g of upcoming) R('next-' + g, 'warn', `${nextR}라운드에 ${icon(g)} <b>${esc(L(g))} 1개</b>가 필요해요. 없으면 비싸게 급히 사요.`, [`${MK} 열기`, 'market:buy']);
     if (coach && !short.length && !inc.length) T('ok-trade', 'happy', `필요한 물건은 다 있어요. 다 했으면 <b>준비 완료</b>!`);
   }
   if (S.phase === 'invest') {

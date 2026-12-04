@@ -19,7 +19,7 @@ const MISSIONS = {
       done: (S, c) => levelSum(S) > c.base || (S.policy?.slots || []).some((x) => x.card) },
   ],
   2: [
-    { id: 'contract', phase: '판매 등록', text: '계약 창에서 납품 계약 1장 받기', go: 'deals',
+    { id: 'contract', phase: '협상 준비', text: '계약 창에서 납품 계약 1장 받기', go: 'deals',
       done: (S) => (S.contracts || []).some((k) => ['active', 'done', 'failed'].includes(k.status)) },
     { id: 'offer', phase: '거래', text: '협상 테이블에서 제안서 1번 내밀기', hint: '사기·팔기·물물교환 중 하나를 골라 값을 정해요', go: 'trade',
       done: (S) => (S.offers || []).some((o) => o.from === S.country) },

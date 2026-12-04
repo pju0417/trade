@@ -54,6 +54,9 @@ export class StudentClient {
   // 협상만 하는 거래(2026-12-03): 시세판 물건에 개당 값 부르기, AI가 보낸 사기 제안에 전체 값 다시 부르기
   bid(oids, qty, price) { return this.send({ type: 'bid', oids, qty, price }); }
   counter(offerId, cash) { return this.send({ type: 'counter', offer: offerId, cash }); }
+  // 학생 의뢰서(2026-12-04): 사고 싶은 물건·개수·개당 최고가를 올리면 AI 나라가 '팔게요' 제안으로 답한다
+  want(good, qty, price, gen = 1) { return this.send({ type: 'want', good, gen, qty, price }); }
+  unwant(id) { return this.send({ type: 'unwant', want: id }); }
   respond(offerId, accept) { return this.send({ type: 'respond', offer: offerId, accept: !!accept }); }
   withdraw(offerId) { return this.send({ type: 'withdraw', offer: offerId }); }
 

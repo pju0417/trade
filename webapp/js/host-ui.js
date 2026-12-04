@@ -114,7 +114,7 @@ function dashboard() {
     const readyPct = info.need.length ? Math.round(info.ready.length / info.need.length * 100) : 0;
     return `<article class="room-card phase-${v.phase}">
       <header><span class="room-no">${i + 1}</span><h3>${i + 1}번 방</h3><span class="tag">${esc(r.code)}</span></header>
-      <div class="room-main"><span class="phase-emblem">${uiIcon(v.phase)}</span><div><p class="room-phase">${v.round}R ${PHASE[v.phase]}</p><p class="room-mode">${esc(MODE[info.mode])}</p></div></div>
+      <div class="room-main"><span class="phase-emblem">${uiIcon(v.phase)}</span><div><p class="room-phase">${v.round}R ${v.phase_label && v.phase !== 'invest' ? esc(v.phase_label) : PHASE[v.phase]}</p><p class="room-mode">${esc(MODE[info.mode])}</p></div></div>
       ${v.event ? `<p class="room-event" title="${esc(v.event.text)}">${goodIcon(v.event.good)} 사건: <b>${esc(v.event.title)}</b>${v.event.page ? ` <small>${esc(v.event.page)}</small>` : ''} ${v.event.country ? '· ' + esc(KO[v.event.country] || v.event.country) : ''}</p>` : ''}
       ${v.pollution ? `<p class="room-event">지구 오염 <b>${Math.round(v.pollution.level)}</b>/100 · ${['깨끗', '주의', '위기'][v.pollution.stage]}</p>` : ''}
       <ol class="round-pips" aria-label="${v.round}라운드 / 9라운드">${pips}</ol>
