@@ -188,6 +188,10 @@ export function createV2(ctx) {
         <p class="v2-tip">${s.students.includes(to) ? '학생 나라는 상대가 수락해야 바뀌어요.' : 'AI 나라는 바로 답해요.'}</p>` : '<p class="win-note">교환은 교환 단계에 해요.</p>'}`;
     }
     const form = `<div class="v2-swap swap-form">${us}<section class="v2-them">${right}</section></div>`;
+    const inc = s.offers.filter(incoming).length;
+    const tab = ctx.drafts['sw-tab'] === 'got' ? 'got' : 'make';
+    const tabs = `<div class="v2-tabs" role="tablist"><button role="tab" data-act="v2-tab" data-tab="make" aria-selected="${tab === 'make'}">${uiIcon('mail')} 교환 걸기</button><button role="tab" data-act="v2-tab" data-tab="got" aria-selected="${tab === 'got'}">받은 제안${inc ? ` <b class="v2-tab-n">${inc}</b>` : ''}</button></div>`;
+    if (tab === 'make') return ['교환', tabs + form];
     const list = s.offers.slice().reverse().sort((a, b) => Number(incoming(b)) - Number(incoming(a))).map((o) => {
       const mine = o.from === s.country;
       const btn = o.status === 'pending' && exchange()
@@ -199,7 +203,7 @@ export function createV2(ctx) {
         <span class="v2-deal"><small>줄 것</small>${pileHtml(give, coinsOut)}<span class="deal-x">${uiIcon('trade')}</span><small>받을 것</small>${pileHtml(get, coinsIn)}</span>
         <small>${o.round}라운드 · ${OFFER_STATUS[o.status] || o.status}${o.note ? ' · ' + esc(o.note) : ''}</small></div><div class="controls">${btn}</div></li>`;
     }).join('');
-    return ['교환', `${form}<h3>주고받은 제안</h3><ul class="rows">${list || '<li class="row">아직 제안이 없어요.</li>'}</ul>`];
+    return ['교환', `${tabs}<ul class="rows v2-offers">${list || '<li class="row">아직 제안이 없어요.</li>'}</ul>`];
   }
 
   // ---------------------------------------------------------------- 우리 나라 · 목표 · 은행 · 기록 · 다른 나라 · 결과
@@ -293,12 +297,7 @@ export function createV2(ctx) {
   function toasts() {
     const s = S();
     const out = [];
-    for (const o of s.offers.filter(incoming)) {
-      out.push({ sig: 'v2offer:' + o.id, kind: 'envoy', icon: 'mail', title: `${gname(o.from)}의 교환 제안`,
-        text: `${bundleTxt(o.give) || ''} ↔ ${bundleTxt(o.get)}`,
-        html: `<div class="envoy-deal">${countryFlag(o.from)}<span class="deal-side"><small>받을 것</small>${pileHtml(o.give, Math.max(0, o.coins))}</span><span class="deal-x">${uiIcon('trade')}</span><span class="deal-side"><small>줄 것</small>${pileHtml(o.get, Math.max(0, -o.coins))}</span></div>`,
-        actions: [['수락', `v2respond:${o.id}:1`], ['거절', `v2respond:${o.id}:0`]] });
-    }
+    // 교환 제안은 알림 창을 띄우지 않는다: 메뉴 '교환'의 숫자와 교환 창 '받은 제안' 탭에서 본다.
     const sh = foodShort();
     if (sh && buying()) out.push({ sig: `v2food:${s.round}:${sh}`, kind: 'warn', icon: 'warn', title: `식량이 ${sh}개 모자라요`, text: '라운드 끝에 국민이 먹어요. 은행에서 살 수 있어요.', actions: [['은행', 'bank']] });
     if (s.stock_total > s.rule.cap && buying()) out.push({ sig: `v2cap:${s.round}:${s.stock_total}`, kind: 'warn', icon: 'warn', title: '창고가 넘쳐요', text: `${s.rule.cap}개를 넘는 것은 정산 때 1금화에 팔려요.` });
@@ -315,8 +314,9 @@ export function createV2(ctx) {
     if (a === 'v2-to') { if (ctx.drafts['sw-to'] !== el.dataset.to) clearSwap(); ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.draw(); return true; }
     if (a === 'v2-back') { delete ctx.drafts['sw-to']; reply = null; ctx.draw(); return true; }
     if (a === 'v2-dir') { ctx.drafts['sw-dir'] = el.dataset.dir; ctx.draw(); return true; }
+    if (a === 'v2-tab') { ctx.drafts['sw-tab'] = el.dataset.tab; ctx.draw(); return true; }
     if (a === 'v2-clear') { clearSwap(); reply = null; ctx.draw(); return true; }
-    if (a === 'v2-swap-with') { ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.openWin('swap'); return true; }
+    if (a === 'v2-swap-with') { ctx.drafts['sw-tab'] = 'make'; ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.openWin('swap'); return true; }
     if (a === 'v2-seek') { // 고른 카드에 모자란 자원을 '받을 것'에 채우고, 그 자원이 가장 많은 나라를 고른다
       const c = cardById(el.dataset.card); if (!c) return true;
       for (const k of Object.keys(ctx.drafts)) if (/^sw-(give|get)-|^sw-coins$/.test(k)) delete ctx.drafts[k];
@@ -324,6 +324,7 @@ export function createV2(ctx) {
       for (const [r, q] of miss) ctx.drafts['sw-get-' + r] = String(q);
       const best = s.countries.filter((n) => n !== s.country).sort((x, y) => miss.reduce((t, [r]) => t + s.others[y].stock[r] - s.others[x].stock[r], 0))[0];
       if (best) ctx.drafts['sw-to'] = best;
+      ctx.drafts['sw-tab'] = 'make';
       reply = null; ctx.openWin('swap'); return true;
     }
     if (a === 'toast' && el.dataset.do?.startsWith('v2respond:')) { const [, id, acc] = el.dataset.do.split(':'); ctx.result(await me.respond(Number(id), acc === '1')); return true; }

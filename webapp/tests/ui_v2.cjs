@@ -65,6 +65,16 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   await p.screenshot({ path: `${OUT}/v2-2b-list-${W}.png` });
   await fr.locator('#window .v2-nations button[data-to=Grainia]').click(); await p.waitForTimeout(300);
   check((await fr.locator('#window .v2-tray.get li').count()) >= 1, 'picked nation shows trays');
+  // 받은 교환 제안은 알림 창 없이 메뉴 숫자 + '받은 제안' 탭으로 본다
+  check((await fr.locator('#toasts', { hasText: '교환 제안' }).count()) === 0, 'no offer toast');
+  const badge = await fr.locator('#hud-menu button[data-win=swap]').innerText();
+  await fr.locator('#window [data-act=v2-tab][data-tab=got]').click(); await p.waitForTimeout(300);
+  const incN = await fr.locator('#window .v2-offers li.incoming').count();
+  check(incN >= 1 && badge.includes(String(incN)), `got tab shows incoming offers (${incN}, badge '${badge.replace(/\s+/g, ' ')}')`);
+  await p.screenshot({ path: `${OUT}/v2-2c-got-${W}.png` });
+  await fr.locator('#window .v2-offers li.incoming [data-act=v2-respond][data-acc="0"]').first().click(); await p.waitForTimeout(400);
+  check((await fr.locator('#window .v2-offers li.incoming').count()) === incN - 1, 'reject removes from incoming');
+  await fr.locator('#window [data-act=v2-tab][data-tab=make]').click(); await p.waitForTimeout(300);
   let bought = 0;
   for (let round = 1; round <= 8; round++) {
     // 교환 단계 → 준비 완료
