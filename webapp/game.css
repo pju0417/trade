@@ -854,3 +854,93 @@
 .tariff-note > span { flex: 1; min-width: 0; }
 .tariff-note > .ui-icon { flex: none; width: 18px; height: 18px; }
 .game .want-note .btn.ghost { color: #3a2410; background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 1px #b9a36a, 0 3px 0 rgba(0, 0, 0, .15); }
+
+/* ---------------------------------------------------------------- 규칙 v2: 카드 탁자·교환 (student2-ui.js, 2026-12-04) */
+.hud-window.v2.win-cards { --band: linear-gradient(180deg, #7a4f8a, #523460); width: min(860px, calc(100vw - 300px)); }
+.hud-window.v2.win-swap { --band: linear-gradient(180deg, #1f6f73, #144a50); width: min(720px, calc(100vw - 300px)); }
+.hud-window.v2.win-mine { --band: linear-gradient(180deg, #5d6f7d, #3a4853); }
+.hud-window.v2.win-bank { --band: linear-gradient(180deg, #8a7550, #5f4f33); }
+.game .v2-tip { color: var(--hud-muted); font-size: .88rem; }
+.game .v2-none { color: var(--hud-muted); font-size: .85rem; }
+.game .v2-coin { display: inline-flex; align-items: center; gap: 2px; }
+.game .v2-coin .ui-icon { width: 18px; height: 18px; }
+.game .v2-chip { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; }
+.game .v2-chip .resource-icon { width: 22px; height: 22px; }
+.game .v2-chip b { font-family: var(--game-font); font-weight: 400; }
+.game .v2-row { margin: 10px 0 14px; }
+.game .v2-row h4 { margin: 0 0 6px; font-family: var(--game-font); font-weight: 400; color: var(--hud-gold); font-size: 1rem; }
+.game .v2-row h4 small { color: var(--hud-muted); font-size: .75rem; margin-left: 6px; }
+.game .v2-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.game .v2-cards.small { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.game .v2-card { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 8px 9px; min-height: 104px; border-radius: 10px; color: var(--hud-text);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cc, #6b5a8a) 28%, #183440), #10262f 75%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), 0 2px 0 rgba(0, 0, 0, .4); cursor: pointer; font: inherit; }
+.game .v2-card.policy { --cc: #3f8f7a; }
+.game .v2-card.t2 { box-shadow: inset 0 0 0 1px rgba(233, 196, 106, .45), 0 2px 0 rgba(0, 0, 0, .4); }
+.game .v2-card.t3 { box-shadow: inset 0 0 0 2px rgba(233, 196, 106, .8), 0 2px 0 rgba(0, 0, 0, .4); }
+.game .v2-card.can { box-shadow: inset 0 0 0 2px var(--hud-good), 0 0 12px rgba(143, 214, 148, .35); }
+.game .v2-card.on { outline: 3px solid var(--hud-gold); outline-offset: 1px; }
+.game .v2-card:hover { filter: brightness(1.1); }
+.game .v2-card-head { display: flex; align-items: center; gap: 6px; }
+.game .v2-card-head b { font-family: var(--game-font); font-weight: 400; font-size: 1rem; }
+.game .v2-card-head small { color: var(--hud-muted); font-size: .72rem; }
+.game .v2-prod { position: relative; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(0, 0, 0, .25); }
+.game .v2-prod .resource-icon { width: 26px; height: 26px; }
+.game .v2-prod small { position: absolute; right: -6px; bottom: -6px; font-family: var(--game-font); font-size: .7rem; color: #12301c; background: var(--hud-good); border-radius: 6px; padding: 0 3px; }
+.game .v2-prod.pol { color: var(--hud-gold); }
+.game .v2-pts { margin-left: auto; font-style: normal; font-family: var(--game-font); font-size: 1.15rem; color: #2a1e08; background: var(--brass); border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; flex: none; }
+.game .v2-text { font-size: .76rem; color: var(--hud-muted); line-height: 1.3; }
+.game .v2-costs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.game .v2-cost { position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 1px 5px 1px 2px; border-radius: 8px; background: rgba(0, 0, 0, .3); }
+.game .v2-cost .resource-icon, .game .v2-cost .ui-icon { width: 20px; height: 20px; }
+.game .v2-cost b { font-family: var(--game-font); font-weight: 400; font-size: .95rem; }
+.game .v2-cost.miss { box-shadow: inset 0 0 0 1px var(--hud-bad); }
+.game .v2-cost.miss i { position: absolute; top: -7px; right: -5px; font-style: normal; font-family: var(--game-font); font-size: .66rem; color: #fff; background: var(--hud-bad); border-radius: 6px; padding: 0 3px; }
+.game .v2-where { font-size: .72rem; color: var(--hud-gold); }
+.game .v2-pick { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--hud-line); margin-bottom: 8px; }
+.game .v2-pick-card { width: 170px; flex: none; }
+.game .v2-pick-card .v2-card { width: 100%; }
+.game .v2-pick-body { flex: 1; min-width: 0; }
+.game .v2-pick-go { display: flex; flex-wrap: wrap; gap: 6px; }
+.game .v2-miss { color: #ffb4a0; }
+.game .v2-ok { color: var(--hud-good); }
+.game .v2-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.game .v2-tile { padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); display: flex; flex-direction: column; }
+.game .v2-tile b { font-family: var(--game-font); font-weight: 400; }
+.game .v2-tile small { color: var(--hud-muted); font-size: .75rem; }
+.game .v2-tile.done { box-shadow: inset 0 0 0 2px var(--hud-good); }
+.game .v2-swap-table { width: 100%; border-collapse: collapse; }
+.game .v2-swap-table td, .game .v2-swap-table th { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, .08); text-align: left; }
+.game .v2-swap-table td.num { text-align: center; font-family: var(--game-font); font-size: 1.05rem; }
+.game .v2-swap-table td small { color: var(--hud-muted); font-size: .7rem; }
+.game .v2-swap-table .resource-icon { width: 22px; height: 22px; vertical-align: middle; }
+.game .v2-swap-table .stepper input { width: 42px; }
+.game .v2-dir { display: inline-flex; gap: 4px; margin-right: 8px; }
+.game .v2-dir button { padding: 3px 8px; border-radius: 12px; font-family: var(--game-font); background: rgba(255, 255, 255, .08); color: var(--hud-text); border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.game .v2-dir button[aria-pressed="true"] { background: var(--brass); color: #2a1e08; }
+.game .v2-swap-sum { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.game .v2-swap-sum b { font-family: var(--game-font); font-weight: 400; color: var(--hud-gold); }
+.game .v2-swap-sum .down { color: #ffb4a0; } .game .v2-swap-sum .up { color: var(--hud-good); }
+.game .v2-deal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; }
+.game .v2-deal small { color: var(--hud-muted); }
+.game .v2-food-plan { display: flex; gap: 6px; flex-wrap: wrap; }
+.game .v2-food-r { display: flex; flex-direction: column; align-items: center; min-width: 38px; padding: 4px; border-radius: 8px; background: rgba(255, 255, 255, .06); }
+.game .v2-food-r small { color: var(--hud-muted); font-size: .7rem; }
+.game .v2-food-r b { font-family: var(--game-font); font-weight: 400; }
+.game .v2-food-r.now { box-shadow: inset 0 0 0 2px var(--hud-gold); }
+.game .v2-food-r.ok { background: rgba(143, 214, 148, .18); } .game .v2-food-r.bad { background: rgba(231, 111, 81, .25); }
+.game .res.v2-points b { color: var(--hud-gold); }
+.game .res.v2-cap b { font-size: 1rem; }
+@media (max-width: 700px) {
+  .hud-window.v2.win-cards, .hud-window.v2.win-swap { width: auto; }
+  .game .v2-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game .v2-pick { flex-direction: column; } .game .v2-pick-card { width: 100%; }
+  .game .v2-swap-table .stepper button { padding: 2px 6px; }
+}
+@media (max-width: 700px) {
+  .game .hud-stock .res.v2-cap { display: none; }
+  .game .hud-top:has(.v2-points) { grid-template-columns: 1fr 1fr; }
+  .game .hud-top:has(.v2-points) > .hud-stock, .game .hud-top:has(.v2-points) > .res.turn { grid-column: 1 / -1; }
+  .game .hud-top .res.v2-points, .game .hud-top .res.v2-food { flex-direction: row; align-items: center; gap: 6px; padding: 3px 8px; border-top: 1px solid rgba(217, 184, 106, .2); }
+  .game .hud-top .res.v2-points b, .game .hud-top .res.v2-food b { font-size: .9rem; }
+  .game .hud-top .res.v2-food .resource-icon { width: 16px; height: 16px; }
+}

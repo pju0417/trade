@@ -14,6 +14,12 @@ from collections import Counter
 import trade2 as T
 from trade2 import RuleError
 
+def josa(word, a, b):
+    """받침이 있으면 a, 없으면 b(예: josa('기계', '은', '는') → '는')."""
+    c = word[-1]
+    return a if '가' <= c <= '힣' and (ord(c) - 0xAC00) % 28 else b
+
+
 PHASE_KO = {'exchange': '교환', 'buy': '카드 사기', 'finished': '끝'}
 TIER_KO = {1: '기초', 2: '발전', 3: '첨단'}
 AI_OFFERS_PER_STUDENT = 2
@@ -188,7 +194,7 @@ class Session:
         me = g.n[who]
         for r, q in give.items():
             if me.count(r) < q:
-                raise RuleError(f'우리 창고에 {T.KO[r]}이(가) 모자라요.')
+                raise RuleError(f'우리 창고에 {T.KO[r]}{josa(T.KO[r], "이", "가")} 모자라요.')
         if coins > me.coins:
             raise RuleError('금화가 모자라요.')
         self.offer_seq += 1
@@ -202,7 +208,7 @@ class Session:
             g.trade(who, to, give, get, coins)
             o['status'] = 'accepted'
             brain.choose(g, P)
-            return {'msg': f'{T.NAME_KO[to]}이(가) 받아들였어요.', 'accepted': True, 'offer': o['id']}
+            return {'msg': f'{T.NAME_KO[to]}{josa(T.NAME_KO[to], "이", "가")} 받아들였어요.', 'accepted': True, 'offer': o['id']}
         o['status'] = 'rejected'
         o['note'] = self._why_not(to, who, give, get, coins)
         return {'msg': o['note'], 'accepted': False, 'offer': o['id']}
@@ -212,10 +218,16 @@ class Session:
         sur = b.surplus(g, c)
         keep = [r for r, q in get.items() if sur[r] < q]
         if keep:
+            gone = [r for r in keep if c.count(r) == 0]
+            if gone:
+                w = T.KO[gone[0]]
+                return f'우리는 {w}{josa(w, "이", "가")} 없어요.'
             spare = [r for r in keep if sur[r] > 0]
             if spare:
-                return f'{T.KO[spare[0]]}은(는) {sur[spare[0]]}개까지만 줄 수 있어요.'
-            return f'{T.KO[keep[0]]}은(는) 우리도 필요해요.'
+                w = T.KO[spare[0]]
+                return f'{w}{josa(w, "은", "는")} {sur[spare[0]]}개까지만 줄 수 있어요.'
+            w = T.KO[keep[0]]
+            return f'{w}{josa(w, "은", "는")} 우리도 필요해요.'
         if coins < 0 and c.coins + coins < 4:
             return '우리도 금화가 모자라요.'
         o = g.n[other]
@@ -283,7 +295,8 @@ class Session:
         o['status'] = 'accepted'
         if o['from'] not in self.g.students:
             self.brains[o['from']].choose(self.g, self.g.n[o['from']])
-        return {'msg': f'{T.NAME_KO[o["from"]]}와(과) 바꿨어요.', 'accepted': True}
+        nm = T.NAME_KO[o['from']]
+        return {'msg': f'{nm}{josa(nm, "과", "와")} 바꿨어요.', 'accepted': True}
 
     def _withdraw(self, who, a):
         o = self.offers.get(a.get('offer'))

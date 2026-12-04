@@ -8,7 +8,7 @@ import { goodIcon, uiIcon } from './good-icons.js';
 import { countryFlag } from './country-flags.js';
 
 const KO = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오일리아', Mechania: '메카니아', Mineria: '미네리아', Technia: '테크니아' };
-const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', finished: '끝' };
+const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', exchange: '교환', buy: '카드 사기', finished: '끝' };
 const token = (n, label) => `<span class="nation-token">${countryFlag(n)}${esc(label || KO[n] || n)}</span>`;
 const h2 = (icon, text) => `<h2 class="host-h2"><span class="h2-ico">${uiIcon(icon)}</span>${text}</h2>`;
 const ADVISOR = { many: '많이(매 라운드 코치)', normal: '보통(점점 줄어듦)', alerts: '경고만', off: '끔' };
@@ -51,6 +51,7 @@ function setup() {
   if (drafts.rooms === undefined) Object.assign(drafts, {
     rooms: '1', mode: DEFAULT_SETTINGS.mode, first: 'yes', countdown: String(DEFAULT_SETTINGS.countdownSec),
     t_listing: String(DEFAULT_SETTINGS.timer.listing), t_trading: String(DEFAULT_SETTINGS.timer.trading), t_invest: String(DEFAULT_SETTINGS.timer.invest),
+    t_exchange: String(DEFAULT_SETTINGS.timer.exchange), t_buy: String(DEFAULT_SETTINGS.timer.buy), rules: DEFAULT_SETTINGS.rules, ai: DEFAULT_SETTINGS.ai,
     server: (servers.find((s) => s.local && LOCAL_FLAG) || servers[0]).id, expected: '', advisor: DEFAULT_SETTINGS.advisor, events: DEFAULT_SETTINGS.events, unlock: DEFAULT_SETTINGS.unlock,
   });
   const saved = savedClasses(browserStorage);
@@ -71,6 +72,9 @@ function setup() {
        (한 방 = 한 게임. 학생이 많으면 방을 여러 개 만들고, 한 나라를 모둠이 함께 맡을 수 있어요)</p>
     <fieldset><legend>방마다 학생이 맡을 나라</legend><div class="choices">${ORIGINAL.map((n, i) => `<label class="choice nation-choice"><input type="checkbox" class="stu" data-k="stu-${n}" value="${n}" ${i % 2 === 0 ? 'checked' : ''}> ${token(n)}</label>`).join('')}</div></fieldset>
     <p><label>예상 학생 수(접속 기기 수) <input data-k="expected" type="number" min="1" size="4" placeholder="자동"></label></p>
+    <div class="fields"><label>게임 규칙 <select data-k="rules"><option value="v1">지금 규칙(시장·경영·계약, 9라운드)</option><option value="v2">카드 게임(자원 교환 + 카드, 8라운드, 시험판)</option></select></label>
+       <label>AI 수준(카드 게임) <select data-k="ai"><option value="normal">보통</option><option value="strong">강함</option></select></label></div>
+    <p><small>카드 게임: 라운드마다 교환 → 카드 사기. 자원을 다른 나라와 바꿔 산업·정책 카드를 사고, 8라운드 뒤 목표 달성도(발전 50·생활 25·무역 25). 선장 조언·사건 카드·기능 차례로 열기는 아직 지금 규칙에만 있어요. AI 수준 강함은 AI도 학생처럼 카드를 골라요.</small></p>
     <div class="fields"><label>진행 방식 <select data-k="mode">${Object.entries(MODE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
        <label>첫 라운드 <select data-k="first"><option value="yes">1라운드는 선생님이 넘김</option><option value="no">1라운드도 같은 방식</option></select></label>
        <label>선장 도움 <select data-k="advisor">${Object.entries(ADVISOR).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
@@ -83,6 +87,8 @@ function setup() {
       <label>판매 등록 <input data-k="t_listing" type="number" min="0"></label>
       <label>거래 <input data-k="t_trading" type="number" min="0"></label>
       <label>투자 <input data-k="t_invest" type="number" min="0"></label>
+      <label>교환(카드 게임) <input data-k="t_exchange" type="number" min="0"></label>
+      <label>카드 사기(카드 게임) <input data-k="t_buy" type="number" min="0"></label>
       <label>모두 준비 후 기다림 <input data-k="countdown" type="number" min="0" max="30"></label>
     </div></fieldset>
     <p><button class="big" data-act="new" ${engineReady ? '' : 'disabled'}>${uiIcon('ship')} 수업 만들기</button></p>
@@ -110,14 +116,14 @@ function dashboard() {
   const srv = servers.find((s) => s.id === S.server) || servers[0];
   const rows = S.rooms.map((r, i) => {
     const v = r.view; const info = r.info;
-    const pips = Array.from({ length: 9 }, (_, k) => `<li class="${k + 1 < v.round || v.phase === 'finished' ? 'done' : k + 1 === v.round ? 'now' : ''}"></li>`).join('');
+    const pips = Array.from({ length: v.rounds || 9 }, (_, k) => `<li class="${k + 1 < v.round || v.phase === 'finished' ? 'done' : k + 1 === v.round ? 'now' : ''}"></li>`).join('');
     const readyPct = info.need.length ? Math.round(info.ready.length / info.need.length * 100) : 0;
     return `<article class="room-card phase-${v.phase}">
       <header><span class="room-no">${i + 1}</span><h3>${i + 1}번 방</h3><span class="tag">${esc(r.code)}</span></header>
-      <div class="room-main"><span class="phase-emblem">${uiIcon(v.phase)}</span><div><p class="room-phase">${v.round}R ${v.phase_label && v.phase !== 'invest' ? esc(v.phase_label) : PHASE[v.phase]}</p><p class="room-mode">${esc(MODE[info.mode])}</p></div></div>
+      <div class="room-main"><span class="phase-emblem">${uiIcon({ exchange: 'trading', buy: 'invest' }[v.phase] || v.phase)}</span><div><p class="room-phase">${v.round}R ${v.phase_label && v.phase !== 'invest' ? esc(v.phase_label) : PHASE[v.phase]}</p><p class="room-mode">${esc(MODE[info.mode])}</p></div></div>
       ${v.event ? `<p class="room-event" title="${esc(v.event.text)}">${goodIcon(v.event.good)} 사건: <b>${esc(v.event.title)}</b>${v.event.page ? ` <small>${esc(v.event.page)}</small>` : ''} ${v.event.country ? '· ' + esc(KO[v.event.country] || v.event.country) : ''}</p>` : ''}
       ${v.pollution ? `<p class="room-event">지구 오염 <b>${Math.round(v.pollution.level)}</b>/100 · ${['깨끗', '주의', '위기'][v.pollution.stage]}</p>` : ''}
-      <ol class="round-pips" aria-label="${v.round}라운드 / 9라운드">${pips}</ol>
+      <ol class="round-pips" aria-label="${v.round}라운드 / ${v.rounds || 9}라운드">${pips}</ol>
       <dl class="metrics"><div><dt>남은 시간</dt><dd class="clock" data-room="${esc(r.code)}" data-time="deadline_ms"></dd></div>
       <div><dt>준비한 나라</dt><dd>${info.ready.length}/${info.need.length}<span class="ready-bar"><i style="width:${readyPct}%"></i></span></dd></div>
       <div><dt>접속</dt><dd>${r.online.length}대</dd></div><div><dt>기다리는 제안</dt><dd>${v.pending_offers}개</dd></div></dl>
@@ -168,6 +174,7 @@ function roomHtml(r) {
       <td><button data-act="ctl" data-code="${esc(r.code)}" data-country="${n}" data-mode="${isStu ? 'ai' : 'student'}">${isStu ? 'AI에게 맡기기' : '학생에게 돌려주기'}</button></td>
       <td><a href="${esc(studentLink(r.code, n))}" target="_blank">학생 화면 열기</a></td></tr>`;
   }).join('');
+  if (t.rules === 'v2') return roomHtml2(r, pins);
   const nations = t.nations.map((n) => `<tr><td>${token(n.country, n.label)}${n.student ? ' <span class="tag">학생</span>' : ''}</td><td>${n.cash}G</td>
     <td>${Object.entries(n.levels).map(([g, lv]) => `${t.goods[g]} ${lv}`).join(', ')}</td><td>${t.goods[n.focus]}</td>
     <td>${fmt(n.happy, 0)}</td><td>${n.listed}</td><td>${n.progress ? `${fmt(n.progress.export_value, 0)}/${n.progress.export_target}` : '-'}</td>
@@ -181,7 +188,26 @@ function roomHtml(r) {
     <button data-act="export" data-code="${esc(r.code)}">이 방 행동 기록 내려받기</button></p></section>`;
 }
 
+// 카드 게임(규칙 v2): 나라별 금화·생산·카드·점수
+function roomHtml2(r, pins) {
+  const t = r.view;
+  const nations = t.nations.map((n) => `<tr><td>${token(n.country, n.label)}${n.student ? ' <span class="tag">학생</span>' : ''}</td><td>${n.coins}</td>
+    <td>${Object.entries(n.levels).map(([g, q]) => `${t.goods[g]} ${q}`).join(', ')}</td><td>${Object.values(n.stock).reduce((a, b) => a + b, 0)}</td>
+    <td>${n.cards} · ${n.policies} · ${n.tiles}</td><td>${n.points}</td><td>${n.life_ok.filter(Boolean).length}/${n.life_ok.length}</td><td>${n.partners}</td>
+    <td>${n.score ? `${fmt(n.score.total)} ${esc(n.score.grade)}` : '-'}</td><td>${n.invested_this_round ? '샀음' : ''}</td></tr>`).join('');
+  return `<section class="panel room-detail">${h2('compass', `방 ${esc(r.code)} · 카드 게임 · AI ${t.ai_level === 'strong' ? '강함' : '보통'} · 시드 ${t.seed} · 기록된 행동 ${t.log_length}개`)}
+    <div id="room-world-map" data-persist="world-map-${esc(r.code)}" class="teacher-world-map"></div>
+    <div class="table-scroll"><table><tr><th>나라</th><th>접속 번호</th><th>운영</th><th>접속</th><th>준비</th><th></th><th></th></tr>${pins}</table></div>
+    <div class="table-scroll"><table><tr><th>나라</th><th>금화</th><th>라운드 생산</th><th>창고</th><th>산업·정책·타일</th><th>발전 점수</th><th>생활</th><th>교환 나라</th><th>지금 점수</th><th>이번 카드</th></tr>${nations}</table></div>
+    <p class="win-note">국제기구 타일: ${t.tiles.map((x) => esc(x.name)).join(' · ') || '모두 나갔어요'}</p>
+    <p><button data-act="replay" data-code="${esc(r.code)}">${uiIcon('replay')} 무역로 다시 보기</button> <span class="replay-note" id="replay-note"></span>
+    <button data-act="export" data-code="${esc(r.code)}">이 방 행동 기록 내려받기</button></p></section>`;
+}
+
 function resultsHtml() {
+  if (S.rooms.some((r) => r.view.rules === 'v2')) return `<section class="panel">${h2('result', '결과 (나라별 목표 달성도)')}<div class="table-scroll"><table class="host-results"><tr><th>방</th><th>나라</th><th>점수</th><th>등급</th><th>발전 50</th><th>생활 25</th><th>무역 25</th><th>카드</th></tr>
+    ${S.rooms.filter((r) => r.view.results).map((r) => Object.entries(r.view.results).filter(([, x]) => x.student).map(([n, x]) => `<tr><td>${esc(r.code)}</td><td>${token(n, x.label)}</td>
+      <td class="score">${fmt(x.total)}</td><td><span class="grade grade-${esc(x.grade)}">${esc(x.grade)}</span></td><td>${fmt(x.parts.dev)}</td><td>${fmt(x.parts.life)}</td><td>${fmt(x.parts.trade)}</td><td>${x.cards}·${x.policies}·${x.tiles}</td></tr>`).join('')).join('')}</table></div></section>`;
   return `<section class="panel">${h2('result', '결과 (나라별 목표 달성도)')}<div class="table-scroll"><table class="host-results"><tr><th>방</th><th>나라</th><th>점수</th><th>등급</th><th>수출</th><th>산업</th><th>생활</th><th>무역</th><th>활용</th><th>현금</th></tr>
     ${S.rooms.filter((r) => r.view.results).map((r) => Object.entries(r.view.results).filter(([, x]) => x.student).map(([n, x]) => `<tr><td>${esc(r.code)}</td><td>${token(n, x.label)}</td>
       <td class="score">${fmt(x.total)}</td><td><span class="grade grade-${esc(x.grade)}">${esc(x.grade)}</span></td>${['export', 'industry', 'living', 'trade', 'utilization', 'cash'].map((k) => `<td>${fmt(x.parts[k])}</td>`).join('')}</tr>`).join('')).join('')}</table></div></section>`;
@@ -212,7 +238,7 @@ async function act(el) {
     drafts.server = info.id;
     const settings = {
       mode: drafts.mode, firstRoundTeacher: drafts.first !== 'no', countdownSec: num(drafts.countdown),
-      timer: { listing: num(drafts.t_listing), trading: num(drafts.t_trading), invest: num(drafts.t_invest) }, advisor: drafts.advisor, events: drafts.events, unlock: drafts.unlock,
+      timer: { listing: num(drafts.t_listing), trading: num(drafts.t_trading), invest: num(drafts.t_invest), exchange: num(drafts.t_exchange), buy: num(drafts.t_buy) }, advisor: drafts.advisor, events: drafts.events, unlock: drafts.unlock, rules: drafts.rules, ai: drafts.ai,
     };
     lastMsg = '수업을 만드는 중…'; setup();
     try {

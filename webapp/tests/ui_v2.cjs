@@ -1,0 +1,86 @@
+// Run: node webapp/tests/ui_v2.cjs OUTDIR [W H]
+// 규칙 v2(카드 게임) 학생 화면: play.html?rules=v2, 시드 7, 트로피아. 카드 탁자 → 카드 고르기 → 교환으로 구하기 → AI에 제안
+// → 카드 사기 단계에서 살 수 있는 카드 사기 → 8라운드 끝까지 → 결과. 페이지 오류가 없어야 한다.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '../..');
+const OUT = process.argv[2];
+const W = Number(process.argv[3] || 1280), H = Number(process.argv[4] || 860);
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.wasm': 'application/wasm', '.zip': 'application/zip', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const fail = [];
+const check = (ok, what) => { if (!ok) fail.push(what); };
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: W, height: H } });
+  await ctx.route(/^https?:\/\/(?!test\.local)/, (r) => r.abort());
+  await ctx.route('http://test.local/**', (route) => {
+    const u = new URL(route.request().url());
+    const f = path.join(ROOT, decodeURIComponent(u.pathname));
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: 'nf' });
+    route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream' });
+  });
+  const p = await ctx.newPage();
+  const errs = globalThis.__errs = [];
+  p.on('pageerror', (e) => errs.push('page:' + e.message));
+  await p.goto('http://test.local/webapp/play.html?local=1&rules=v2');
+  await p.waitForSelector('button[data-act=new]:not([disabled])', { timeout: 120000 });
+  await p.fill('input[data-k=seed]', '7');
+  check(await p.locator('select[data-k=rules]').inputValue() === 'v2', 'rules select v2');
+  await p.click('button[data-act=new]');
+  await p.waitForSelector('#bar-handle:not([hidden])', { timeout: 60000 });
+  const fr = p.frameLocator('iframe[data-country=Tropia]');
+  const frame = () => p.frames().find((f) => f.url().includes('student.html'));
+  await p.waitForTimeout(3000);
+  frame().on?.('pageerror', (e) => errs.push('frame:' + e.message));
+  p.on('console', (m) => { if (m.type() === 'error') errs.push('console:' + m.text()); });
+  await fr.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 30000 });
+  await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 });
+  await p.waitForTimeout(1500);
+  const title = async () => fr.locator('#window .win-head h2').innerText().catch(() => '');
+  check(await title() === '카드 탁자', 'R1 opens card table: ' + await title());
+  check((await fr.locator('#window .v2-card').count()) >= 12, 'cards shown');
+  console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
+  await p.screenshot({ path: `${OUT}/v2-1-cards-${W}.png` });
+  // 카드 고르기 → 교환으로 구하기
+  await fr.locator('#window .v2-card.t1').first().click();
+  await p.waitForTimeout(300);
+  const seek = fr.locator('#window [data-act=v2-seek]');
+  if (await seek.count()) {
+    await seek.click(); await p.waitForTimeout(400);
+    check(await title() === '교환', 'seek opens swap');
+    // 남는 바나나를 2개 준다
+    await fr.locator('#window [data-act=step][data-k=sw-give-banana][data-d="1"]').click();
+    await fr.locator('#window [data-act=step][data-k=sw-give-banana][data-d="1"]').click();
+    await fr.locator('#window [data-act=v2-offer]').click(); await p.waitForTimeout(800);
+    console.log('reply:', (await fr.locator('#window .nego-reply').innerText().catch(() => '(none)')).replace(/\s+/g, ' '));
+    await p.screenshot({ path: `${OUT}/v2-2-swap-${W}.png` });
+  } else console.log('no missing resources on first card');
+  let bought = 0;
+  for (let round = 1; round <= 8; round++) {
+    // 교환 단계 → 준비 완료
+    await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 });
+    await fr.locator('#hud-top', { hasText: '카드 사기' }).waitFor({ timeout: 15000 });
+    await p.waitForTimeout(500);
+    const can = fr.locator('#window .v2-card.can');
+    if (await can.count()) {
+      await can.first().click(); await p.waitForTimeout(200);
+      await fr.locator('#window [data-act=v2-buy]:not([disabled])').click(); await p.waitForTimeout(500); bought++;
+    }
+    if (round === 2) await p.screenshot({ path: `${OUT}/v2-3-buy-${W}.png` });
+    await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 });
+    if (round < 8) await fr.locator('#hud-top', { hasText: `${round + 1}/8라운드` }).waitFor({ timeout: 15000 });
+  }
+  await fr.locator('#window .win-head h2', { hasText: '결과' }).waitFor({ timeout: 20000 });
+  await p.waitForTimeout(500);
+  console.log('result:', (await fr.locator('#window .win-body').innerText()).replace(/\s+/g, ' ').slice(0, 200));
+  console.log('cards bought:', bought);
+  await p.screenshot({ path: `${OUT}/v2-4-result-${W}.png` });
+  for (const k of ['mine', 'goals', 'bank', 'log']) { await fr.locator(`#hud-menu button[data-win=${k}]`).click(); await p.waitForTimeout(300); check((await title()).length > 0, 'window ' + k); }
+  await p.screenshot({ path: `${OUT}/v2-5-goals-${W}.png` });
+  check(bought >= 1, 'bought a card');
+  check(!errs.length, 'page errors: ' + errs.join(' | '));
+  await b.close();
+  if (fail.length) { console.log('FAILED: ' + fail.join('; ')); process.exit(1); }
+  console.log('all checks passed');
+})().catch((e) => { console.log('FAIL', e.message.split('\n')[0], fail, globalThis.__errs); process.exit(1); });

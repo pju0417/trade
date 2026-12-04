@@ -16,6 +16,7 @@ import { badgeIcon, createFun } from './fun-ui.js';
 import { FEATURES, unlocked, at as featureAt } from './unlock.js';
 import { createTutorial } from './tutorial-ui.js';
 import { loreHtml } from './nation-lore.js';
+import { createV2 } from './student2-ui.js';
 
 applyMapBackground($('#entry-map'));
 
@@ -39,6 +40,9 @@ let phaseKey = null;
 let advisor = null;
 let tutorial = null;      // 연습 항해 미션(tutorial-ui.js, S.room.tutorial일 때만)
 const visited = new Set(); // 이번 라운드에 열어 본 창(새로 열린 기능의 '새' 표시를 지운다)
+// 규칙 v2 화면(student2-ui.js, S.rules === 'v2')
+const v2 = createV2({ S: () => S, me: () => me, drafts, stepper: (...a) => stepper(...a), openWin: (k) => openWin(k), nationKey: () => nationKey, result: (r) => result(r), draw: () => draw(), pushToast: (t) => pushToast(t) });
+const V2 = () => S?.rules === 'v2';
 let fun = null;           // 거래 연출·라운드 카드·배지·시상식·소리(fun-ui.js)       // 마루 선장(조언 캐릭터)
 const toasts = [];         // {id, kind, icon, title, text, actions, until, sig}
 const dismissed = new Set();
@@ -125,7 +129,7 @@ const left = (v) => (v === null || v === undefined ? null : (S.room.paused ? v :
 const trading = () => S.phase === 'trading';
 const selling = () => S.phase === 'listing' || S.phase === 'trading';
 const incoming = (o) => o.status === 'pending' && o.to === S.country && trading();
-const shortages = () => (S.phase === 'invest' || S.phase === 'finished' ? [] : S.settlement.rows.filter((r) => r.short > 0));
+const shortages = () => (V2() ? v2.foodShort() : S.phase === 'invest' || S.phase === 'finished' ? [] : S.settlement.rows.filter((r) => r.short > 0));
 const myResult = () => Object.values(S.results || {}).find((r) => r.label === S.label);
 
 function txText(t) {
@@ -179,6 +183,7 @@ function stockOf(good) {
   return { free: rows.reduce((a, r) => a + r.free, 0), listed: rows.reduce((a, r) => a + r.listed, 0), rows };
 }
 function drawTop() {
+  if (V2()) { render($('#hud-top'), v2.top(), drafts); updateClock(); return; }
   const short = new Map();
   for (const r of shortages()) short.set(r.good, (short.get(r.good) || 0) + r.short);
   const res = GOODS.map((g) => {
@@ -199,11 +204,12 @@ function drawTop() {
 function drawTurn() {
   if (!S.room || S.phase === 'finished') { render($('#hud-turn'), '', drafts); return; }
   const R = S.room; const mine = R.ready.includes(S.country);
-  const next = { listing: '거래로', trading: '투자로', invest: '다음 라운드로' }[S.phase] || '다음으로';
+  const next = { listing: '거래로', trading: '투자로', invest: '다음 라운드로', exchange: '카드 사기로', buy: '다음 라운드로' }[S.phase] || '다음으로';
+  const phaseIcon = { exchange: 'trading', buy: 'invest' }[S.phase] || S.phase;
   // 턴 다이얼: 바깥 고리 = 준비한 나라 수, 가운데 = 지금 단계 그림, 아래 = 누르면 할 일
   const C = 2 * Math.PI * 46, frac = R.need.length ? R.ready.length / R.need.length : 0;
   const ring = `<svg class="turn-ring" viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="46" class="track"/><circle cx="52" cy="52" r="46" class="fill" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/></svg>`;
-  const dial = (cls, attrs, label, sub) => `<button class="turn-dial ${cls}" ${attrs} aria-label="${label}">${ring}<span class="dial-core">${uiIcon(mine ? 'check' : S.phase)}</span><span class="dial-label">${label}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+  const dial = (cls, attrs, label, sub) => `<button class="turn-dial ${cls}" ${attrs} aria-label="${label}">${ring}<span class="dial-core">${uiIcon(mine ? 'check' : phaseIcon)}</span><span class="dial-label">${label}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
   const btn = !S.is_student ? dial('waiting', 'disabled', 'AI 운영 중', '')
     : mine ? dial('waiting', 'data-act="ready" data-on="0"', '준비 끝', '누르면 취소')
       : dial('', 'data-act="ready" data-on="1"', '준비 완료', next);
@@ -227,8 +233,8 @@ setInterval(updateClock, 1000);
 // 새로 열린 기능: 이번 라운드에 열렸고 아직 그 창을 안 열어 봤으면 메뉴에 '새' 표시
 const fresh = (k) => FEATURES.some((f) => f.win === k && featureAt(S, f).round === S.round && unlocked(S, f.key)) && !visited.has(k);
 function drawMenu() {
-  const inc = S.offers.filter(incoming).length;
-  const items = [
+  const inc = V2() ? 0 : S.offers.filter(incoming).length;
+  const items = V2() ? v2.menuItems() : [
     ['market', 'market', '시장', selling(), 0],
     ...(unlocked(S, 'trade') ? [['trade', 'trade', '협상', trading(), inc]] : []),
     ...(unlocked(S, 'deals') ? [['deals', 'news', '계약', dealsHot(), dealsBadge()]] : []),
@@ -257,6 +263,11 @@ function pushToast(t) {
 }
 function persistentToasts() {
   const out = [];
+  if (V2()) {
+    if (S.room?.paused) out.push({ sig: 'paused', kind: 'warn', icon: 'pause', title: '잠시 멈췄어요', text: '선생님이 게임을 멈췄어요.' });
+    if (!S.is_student && S.phase !== 'finished') out.push({ sig: 'ai', kind: 'warn', icon: 'ai', title: 'AI가 운영 중', text: '지금은 선생님이 우리 나라를 AI에게 맡겼어요.' });
+    return [...out, ...v2.toasts()].filter((t) => !dismissed.has(t.sig));
+  }
   if (S.room?.paused) out.push({ sig: 'paused', kind: 'warn', icon: 'pause', title: '잠시 멈췄어요', text: '선생님이 게임을 멈췄어요. 시간도 멈춰 있어요.' });
   if (!S.is_student && S.phase !== 'finished') out.push({ sig: 'ai', kind: 'warn', icon: 'ai', title: 'AI가 운영 중', text: '지금은 선생님이 우리 나라를 AI에게 맡겼어요.' });
   const sh = trading() ? shortages() : []; // 주민 요청 카드는 살 수 있는 거래 단계에만(다른 단계는 수도 말풍선·정산 준비 칩으로)
@@ -852,6 +863,7 @@ function introSeen() { try { return localStorage.getItem(introKey()) === '1'; } 
 function markIntro() { try { localStorage.setItem(introKey(), '1'); } catch (e) { /* private mode */ } }
 function introWindow() { return [`${S.label}에 온 걸 환영해요`, `${introBody()}<p class="intro-go"><button class="btn" data-act="win" data-win="market">시장으로 가기</button></p>`]; }
 function introBody() {
+  if (V2()) return v2.introBody();
   const made = Object.entries(S.levels).filter(([, lv]) => lv > 0).map(([g]) => g);
   const buy = CAL_GOODS.filter((g) => !made.includes(g));
   const target = S.progress?.export_target;
@@ -876,7 +888,7 @@ function mapReady() {
   return !m || m.loaded + m.failed >= m.total || Date.now() - (ensureWorld.at || 0) > 15000;
 }
 // 늦게 들어왔거나 단계 시간이 흐르는 중이면 지도를 기다리지 않고 바로 시작할 수 있다(지도는 뒤에서 계속 불러온다)
-const hurry = () => !!S && (S.round > 1 || S.phase !== 'listing' || (S.room && S.room.deadline_ms !== null && S.room.deadline_ms !== undefined));
+const hurry = () => !!S && (S.round > 1 || S.phase !== (V2() ? 'exchange' : 'listing') || (S.room && S.room.deadline_ms !== null && S.room.deadline_ms !== undefined));
 function drawIntroScreen() {
   const el = $('#intro-screen');
   if (!introOpen) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } return; }
@@ -966,11 +978,12 @@ function fitMarket() {
 addEventListener('resize', fitMarket);
 function drawWindow() {
   const el = $('#window');
-  if (!win || !S || !WINDOWS[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); return; }
-  const [title, body] = WINDOWS[win]();
-  el.hidden = false; el.className = `hud-window win-${win}`;
+  const W = V2() ? v2.windows : WINDOWS;
+  if (!win || !S || !W[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); return; }
+  const [title, body] = W[win]();
+  el.hidden = false; el.className = `hud-window win-${win}${V2() ? ' v2' : ''}`;
   fitMarket();
-  const emblem = win === 'nation' ? countryFlag(nationKey) : win === 'intro' ? countryFlag(S.country) : uiIcon(win);
+  const emblem = win === 'nation' ? countryFlag(nationKey) : win === 'intro' ? countryFlag(S.country) : uiIcon(V2() ? ({ cards: 'goals', swap: 'trade', mine: 'invest', bank: 'coin', goals: 'result' }[win] || win) : win);
   render(el, `<header class="win-head"><span class="win-emblem">${emblem}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">${uiIcon('cross')}</button></header>
     <div class="win-body">${lastMsg ? `<p class="win-note" role="status">${esc(lastMsg)}</p>` : ''}${body}</div>`, drafts);
   syncOfferForm();
@@ -1014,7 +1027,7 @@ function syncNegoHints() {
       <button class="btn ghost" data-act="unlist" data-good="${g}">판매 거두기</button></p>` : '';
   }
 }
-document.addEventListener('input', (e) => { if (e.target.closest('.offer-form')) syncNegoHints(); });
+document.addEventListener('input', (e) => { if (e.target.closest('.offer-form')) syncNegoHints(); if (e.target.closest('.swap-form')) v2?.syncSwap(); });
 
 function syncOfferForm() {
   const form = $('.offer-form');
@@ -1044,7 +1057,8 @@ function onPhase() {
   // The market opens by itself on its turn; other phases open their own window.
   marketGood = null; // 단계가 바뀌면 물건을 다시 고른다(판매 등록: 대표 물건, 거래: 모자란 물건)
   for (const k in bidPick) delete bidPick[k];
-  if (S.phase === 'listing') { marketTab = 'sell'; win = 'market'; }
+  if (V2()) win = v2.onPhase(S.phase);
+  else if (S.phase === 'listing') { marketTab = 'sell'; win = 'market'; }
   else if (S.phase === 'trading') { marketTab = 'buy'; win = 'market'; }
   else if (S.phase === 'invest') win = 'invest';
   else if (S.phase === 'finished') win = 'result';
@@ -1069,6 +1083,8 @@ function draw() {
   drawWindow();
   drawToasts();
   drawNeeds();
+  $('#advisor').hidden = V2();   // 선장 조언은 v1 규칙용(v2 조언은 아직 없음)
+  if (V2()) return;
   tutorial?.update(S, win);
   fun?.update(S);      // 라운드 카드를 먼저 그려야 선장이 카드가 닫힐 때까지 기다린다
   advisor?.update(S);
@@ -1082,7 +1098,7 @@ function drawNeeds() {
     pushToast({ kind: 'ok', icon: 'happy', title: `${S.label} 주민들이 기뻐해요!`, text: '필요한 물건을 모두 구했어요. 정산 걱정 끝!', ms: 5000 });
   }
   needWas = sig;
-  render($('#need-bubble'), sh.length ? `<button data-act="toast" data-do="market" aria-label="주민 요청: ${esc(sh.map((r) => `${r.label} ${r.short}개`).join(', '))}">
+  render($('#need-bubble'), sh.length ? `<button data-act="toast" data-do="${V2() ? 'bank' : 'market'}" aria-label="주민 요청: ${esc(sh.map((r) => `${r.label} ${r.short}개`).join(', '))}">
     ${sh.map((r) => `<span class="nb-item">${icon(r.good)}<b>${r.short}</b></span>`).join('')}</button>` : '', drafts);
 }
 function placeNeeds() {
@@ -1116,6 +1132,7 @@ async function act(el) {
   const a = el.dataset.act;
   if (a === 'join') return join();
   if (!me) return;
+  if (V2() && a.startsWith('v2-') || V2() && a === 'toast' && el.dataset.do?.startsWith('v2')) { await v2.act(el); return; }
   if (a === 'win') { win = win === el.dataset.win ? null : el.dataset.win; return draw(); }
   if (a === 'sound') { fun?.toggleSound(); return drawMenu(); }
   if (a === 'help') { const k = el.dataset.help; if (helpOpen.has(k)) helpOpen.delete(k); else helpOpen.add(k); return drawWindow(); }
@@ -1124,6 +1141,7 @@ async function act(el) {
     let v = num(input.value); if (!Number.isFinite(v)) v = lo;
     v = Math.max(lo, Math.min(hi, v + st * Number(el.dataset.d))); input.value = v; drafts[el.dataset.k] = String(v);
     if (el.closest('.offer-form')) syncNegoHints();
+    if (el.closest('.swap-form')) v2?.syncSwap();
     return;
   }
   if (a === 'close') { win = null; return draw(); }

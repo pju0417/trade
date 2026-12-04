@@ -13,7 +13,7 @@ import { countryFlag } from './country-flags.js';
 if (!LOCAL_FLAG) location.replace('play.html?local=1' + (/[?&]tutorial=1/.test(location.search) ? '&tutorial=1' : ''));
 
 const KO = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오일리아', Mechania: '메카니아', Mineria: '미네리아', Technia: '테크니아' };
-const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', finished: '끝' };
+const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', exchange: '교환', buy: '카드 사기', finished: '끝' };
 // 연습 항해(play.html?tutorial=1, 2026-12-02): 트로피아 1나라·시드 7·선장 많이로 바로 시작, 3라운드 미션 뒤 끝 화면(tutorial-ui.js).
 // 기록은 따로(trade-tutorial-play:) 두고 새로 시작할 때 지운다(이어하기 목록에 안 나옴).
 const TUT = new URLSearchParams(location.search).get('tutorial') === '1';
@@ -27,10 +27,10 @@ const storage = {
     .filter((k) => k && k.startsWith(PREFIX)).map((k) => k.slice(PREFIX.length)),
 };
 // Ready → next phase right away; round 1 is not teacher-led; no phase timer.
-const SETTINGS = { mode: 'ready', firstRoundTeacher: false, countdownSec: 0, timer: { listing: 0, trading: 0, invest: 0 }, advisor: 'normal' };
+const SETTINGS = { mode: 'ready', firstRoundTeacher: false, countdownSec: 0, timer: { listing: 0, trading: 0, invest: 0, exchange: 0, buy: 0 }, advisor: 'normal' };
 const ADVISOR = { many: '많이(매 라운드 코치)', normal: '보통(점점 줄어듦)', alerts: '경고만', off: '끔' };
 
-const drafts = { seed: '', advisor: 'normal', events: 'off', unlock: 'step' };
+const drafts = { seed: '', advisor: 'normal', events: 'off', unlock: 'step', rules: new URLSearchParams(location.search).get('rules') === 'v2' ? 'v2' : 'v1', ai: 'normal' };
 let engine = null;
 let status = '엔진을 불러오는 중…(처음에는 10초쯤 걸릴 수 있어요)';
 let lastMsg = '';
@@ -77,6 +77,8 @@ function setup() {
       ${ORIGINAL.map((n, i) => `<label class="choice"><input type="checkbox" class="stu" data-k="stu-${n}" value="${n}" ${i === 0 ? 'checked' : ''}>${countryFlag(n)}${KO[n]}</label>`).join('')}
     </div></fieldset>
     <p><label>시드(비우면 무작위, 같은 시드 = 같은 시작) <input data-k="seed" type="number" min="0" size="10"></label></p>
+    <p><label>게임 규칙 <select data-k="rules"><option value="v1">지금 규칙(시장·경영·계약)</option><option value="v2">카드 게임(자원 교환 + 카드, 시험판)</option></select></label></p>
+    <p><label>AI 수준(카드 게임) <select data-k="ai"><option value="normal">보통</option><option value="strong">강함</option></select></label></p>
     <p><label>세계 사건 카드 <select data-k="events"><option value="off">끄기</option><option value="random">켜기(2~8라운드에 하나씩)</option></select></label></p>
     <p><label>선장 도움 <select data-k="advisor">${Object.entries(ADVISOR).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label></p>
     <p><label>학생 화면 기능 <select data-k="unlock"><option value="step">라운드마다 하나씩 열기</option><option value="all">처음부터 모두 보이기</option></select></label></p>
@@ -163,7 +165,7 @@ async function act(el) {
     const seed = drafts.seed === '' ? null : num(drafts.seed);
     if (seed !== null && !(seed >= 0)) { lastMsg = '시드는 0 이상의 정수예요.'; return setup(); }
     lastMsg = '게임을 만드는 중…'; setup();
-    try { await start((c) => c.create({ students, rooms: 1, settings: { ...SETTINGS, advisor: drafts.advisor, events: drafts.events, unlock: drafts.unlock }, seeds: seed === null ? null : [seed] })); lastMsg = ''; }
+    try { await start((c) => c.create({ students, rooms: 1, settings: { ...SETTINGS, advisor: drafts.advisor, events: drafts.events, unlock: drafts.unlock, rules: drafts.rules, ai: drafts.ai }, seeds: seed === null ? null : [seed] })); lastMsg = ''; }
     catch (e) { lastMsg = e.message; await stop(); setup(); }
     return;
   }
