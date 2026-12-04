@@ -64,7 +64,9 @@ def _make_industry_deck():
         for k in range(6):
             a, b = rng.sample([x for x in RAW if x != prod], 2)
             n = 3 if k < 3 else 4
-            deck.append(card(1, prod, {a: n - 1 if n == 3 else 2, b: 1 if n == 3 else 2}, 0, 0 if n == 3 else 1))
+            # 실험 E2(사용자 2026-12-04): 4개짜리 기초 카드 12장은 b 1개를 기계 1개로(개수 그대로)
+            cost = {a: 2, b: 1} if n == 3 else {a: 2, b: 1, 'machine': 1}
+            deck.append(card(1, prod, cost, 0, 0 if n == 3 else 1))
     for prod in RES:                     # 발전 18장: 3종 5~6개, 기계 1(기계 카드는 전자제품 1)
         for k in range(3):
             hi = 'electronics' if prod == 'machine' else 'machine'
@@ -300,12 +302,14 @@ class Game:
         if not self.can_pay(c, card):
             raise RuleError('자원이나 금화가 모자라요.')
         cost, coins = self.card_price(c, card)
+        left = Counter(cost)                     # 아직 낼 것(재생 에너지 대체 자원이 뒤에 낼 것을 먹지 않게)
         for r, q in cost.items():
             for _ in range(q):
+                left[r] -= 1
                 if c.count(r):
                     o = self._pop(c, r)          # 다른 나라에서 온 것부터 쓴다
                 else:                            # 재생 에너지: 연료 1개를 아무 자원으로
-                    alt = max((x for x in RES if c.count(x) > cost.get(x, 0)), key=lambda x: (-VALUE[x], c.count(x)))
+                    alt = max((x for x in RES if c.count(x) > left[x]), key=lambda x: (-VALUE[x], c.count(x)))
                     o = self._pop(c, alt); c.green_used = True
                 if o != who:
                     self.used_foreign[o] += 1
