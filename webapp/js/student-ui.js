@@ -204,7 +204,7 @@ function drawTop() {
 function drawTurn() {
   if (!S.room || S.phase === 'finished') { render($('#hud-turn'), '', drafts); return; }
   const R = S.room; const mine = R.ready.includes(S.country);
-  const next = { listing: '거래로', trading: '투자로', invest: '다음 라운드로', exchange: '카드 사기로', buy: '다음 라운드로' }[S.phase] || '다음으로';
+  const next = { listing: '거래로', trading: '투자로', invest: '다음 라운드로', exchange: '짓기로', buy: '다음 라운드로' }[S.phase] || '다음으로';
   const phaseIcon = { exchange: 'trading', buy: 'invest' }[S.phase] || S.phase;
   // 턴 다이얼: 바깥 고리 = 준비한 나라 수, 가운데 = 지금 단계 그림, 아래 = 누르면 할 일
   const C = 2 * Math.PI * 46, frac = R.need.length ? R.ready.length / R.need.length : 0;
@@ -1098,7 +1098,7 @@ function drawNeeds() {
     pushToast({ kind: 'ok', icon: 'happy', title: `${S.label} 주민들이 기뻐해요!`, text: '필요한 물건을 모두 구했어요. 정산 걱정 끝!', ms: 5000 });
   }
   needWas = sig;
-  render($('#need-bubble'), sh.length ? `<button data-act="toast" data-do="${V2() ? 'bank' : 'market'}" aria-label="주민 요청: ${esc(sh.map((r) => `${r.label} ${r.short}개`).join(', '))}">
+  render($('#need-bubble'), sh.length ? `<button data-act="toast" data-do="${V2() ? 'swap' : 'market'}" aria-label="주민 요청: ${esc(sh.map((r) => `${r.label} ${r.short}개`).join(', '))}">
     ${sh.map((r) => `<span class="nb-item">${icon(r.good)}<b>${r.short}</b></span>`).join('')}</button>` : '', drafts);
 }
 function placeNeeds() {

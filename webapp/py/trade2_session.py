@@ -1,11 +1,11 @@
 """무역 게임 v2 수업 세션: trade2.Game을 교사 화면(Pyodide)에서 돌린다(docs/RULES_v2_draft.md).
 
 v1의 classroom.Session과 같은 꼴로 쓴다: apply(action) → {ok, msg, ...}, view(나라), teacher_view(), log, replay().
-한 라운드 = 교환(exchange) → 카드 사기(buy). 'advance'가 단계를 넘긴다.
+한 라운드 = 교환(exchange) → 짓기(buy: 시설 짓기·정책 펼치기, 자원은 은행 없이 나라끼리 교환만). 'advance'가 단계를 넘긴다.
 - 교환: 학생은 아무 나라에 제안(offer)한다. AI 나라는 바로 답하고, 학생 나라는 respond할 때까지 기다린다.
   AI 나라는 라운드 시작에 학생에게 제안을 1개씩 보낼 수 있다(학생 1명에게 2개까지).
   교환 단계가 끝날 때 AI 나라끼리 시뮬레이션과 같은 순서로 바꾼다.
-- 카드 사기: 학생이 먼저 사고(buy·reserve), 단계가 끝날 때 AI 나라가 산 뒤 정산한다.
+- 짓기: 학생이 먼저 짓고(buy·reserve), 단계가 끝날 때 AI 나라가 산 뒤 정산한다.
 학생이 없으면 trade2.play_game(seed, ai=...)과 결과가 같다(webapp/tests/v2_session_check.py).
 """
 import math
@@ -20,7 +20,7 @@ def josa(word, a, b):
     return a if '가' <= c <= '힣' and (ord(c) - 0xAC00) % 28 else b
 
 
-PHASE_KO = {'exchange': '교환', 'buy': '카드 사기', 'finished': '끝'}
+PHASE_KO = {'exchange': '교환', 'buy': '짓기', 'finished': '끝'}
 TIER_KO = {1: '기초', 2: '발전', 3: '첨단'}
 AI_OFFERS_PER_STUDENT = 2
 
@@ -168,7 +168,7 @@ class Session:
 
     def _need(self, *ph):
         if self.phase not in ph:
-            raise RuleError({'exchange': '교환 단계에만 할 수 있어요.', 'buy': '카드 사기 단계에만 할 수 있어요.'}[ph[0]]
+            raise RuleError({'exchange': '교환 단계에만 할 수 있어요.', 'buy': '짓기 단계에만 할 수 있어요.'}[ph[0]]
                             if len(ph) == 1 else '지금은 할 수 없어요.')
 
     def _words(self, cnt):
@@ -309,12 +309,13 @@ class Session:
     def _buy(self, who, a):
         self._need('buy')
         card = self.g.buy(who, a.get('card'))
-        return {'msg': f'{self._card_name(card)} 카드를 샀어요.', 'card': card['id']}
+        nm = self._card_name(card)
+        return {'msg': f'{nm}{josa(nm, "을", "를")} ' + ('펼쳤어요.' if card['kind'] == 'policy' else '지었어요.'), 'card': card['id']}
 
     def _reserve(self, who, a):
         self._need('buy')
         self.g.reserve(who, a.get('card'))
-        return {'msg': '카드를 찜했어요.'}
+        return {'msg': '시설 자리를 찜했어요.'}
 
     def _aid(self, who, a):
         self._need('exchange', 'buy')
@@ -334,6 +335,8 @@ class Session:
         r = a.get('res')
         if r not in T.RES:
             raise RuleError('자원을 골라요.')
+        if not T.BANK_OPEN:
+            raise RuleError('자원은 은행에 팔 수 없어요. 다른 나라와 교환해요.')
         self.g.bank_sell(who, r, 1)
         self.g.log.append({'round': self.g.r, 'type': 'bank_sell', 'who': who, 'res': r})
         return {'msg': f'{T.KO[r]} 1개를 은행에 팔았어요(+{T.BANK_SELL}금화).'}
@@ -343,7 +346,7 @@ class Session:
     def _card_name(card):
         if card['kind'] == 'policy':
             return card['name']
-        return f'{T.KO[card["prod"]]} {TIER_KO[card["tier"]]}'
+        return T.facility_name(card)
 
     def _card_view(self, card, c=None):
         v = {'id': card['id'], 'kind': card['kind'], 'tier': card['tier'], 'name': self._card_name(card),
@@ -385,7 +388,7 @@ class Session:
                 'students': sorted(g.students), 'countries': list(g.n),
                 'names': dict(T.NAME_KO), 'goods': dict(T.KO), 'values': dict(T.VALUE),
                 'food_need': T.food_need(g.r), 'food_plan': {r: T.food_need(r) for r in range(1, T.ROUNDS + 1)},
-                'rule': {'cap': T.CAP, 'bank_markup': T.BANK_MARKUP, 'bank_sell': T.BANK_SELL, 'income': T.INCOME,
+                'rule': {'cap': T.CAP, 'bank_open': T.BANK_OPEN, 'bank_markup': T.BANK_MARKUP, 'bank_sell': T.BANK_SELL, 'income': T.INCOME,
                          'target_points': T.TARGET_POINTS, 'reserve_max': T.RESERVE_MAX, 'policy_max': T.POLICY_MAX,
                          'tile_points': T.TILE_POINTS},
                 'profiles': {n: {'main': T.MAIN[n], 'expand': None, 'focus': T.MAIN[n],
@@ -399,7 +402,7 @@ class Session:
 
     def _event_view(self, e):
         if e['type'] == 'buy':
-            return {'type': 'buy', 'who': e['who'], 'card': e['card']}
+            return {'type': 'buy', 'who': e['who'], 'card': e['card'], 'kind': 'policy' if e['card'].startswith('P') else 'industry'}
         if e['type'] == 'tile':
             return {'type': 'tile', 'who': list(e['who']), 'tile': e['tile']}
         return {'type': e['type'], 'who': e['who']}

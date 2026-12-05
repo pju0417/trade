@@ -38,7 +38,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 });
   await p.waitForTimeout(1500);
   const title = async () => fr.locator('#window .win-head h2').innerText().catch(() => '');
-  check(await title() === '카드 탁자', 'R1 opens card table: ' + await title());
+  check(await title() === '시설·정책', 'R1 opens facility table: ' + await title());
   check((await fr.locator('#window .v2-card').count()) >= 12, 'cards shown');
   console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
   await p.screenshot({ path: `${OUT}/v2-1-cards-${W}.png` });
@@ -79,7 +79,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   for (let round = 1; round <= 8; round++) {
     // 교환 단계 → 준비 완료
     await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 });
-    await fr.locator('#hud-top', { hasText: '카드 사기' }).waitFor({ timeout: 15000 });
+    await fr.locator('#hud-top', { hasText: '라운드 · 짓기' }).waitFor({ timeout: 15000 });
     await p.waitForTimeout(500);
     const can = fr.locator('#window .v2-card.can');
     if (await can.count()) {

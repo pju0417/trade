@@ -13,7 +13,7 @@ import { countryFlag } from './country-flags.js';
 if (!LOCAL_FLAG) location.replace('play.html?local=1' + (/[?&]tutorial=1/.test(location.search) ? '&tutorial=1' : ''));
 
 const KO = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오일리아', Mechania: '메카니아', Mineria: '미네리아', Technia: '테크니아' };
-const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', exchange: '교환', buy: '카드 사기', finished: '끝' };
+const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', exchange: '교환', buy: '짓기', finished: '끝' };
 // 연습 항해(play.html?tutorial=1, 2026-12-02): 트로피아 1나라·시드 7·선장 많이로 바로 시작, 3라운드 미션 뒤 끝 화면(tutorial-ui.js).
 // 기록은 따로(trade-tutorial-play:) 두고 새로 시작할 때 지운다(이어하기 목록에 안 나옴).
 const TUT = new URLSearchParams(location.search).get('tutorial') === '1';

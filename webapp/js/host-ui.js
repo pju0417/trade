@@ -8,7 +8,7 @@ import { goodIcon, uiIcon } from './good-icons.js';
 import { countryFlag } from './country-flags.js';
 
 const KO = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오일리아', Mechania: '메카니아', Mineria: '미네리아', Technia: '테크니아' };
-const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', exchange: '교환', buy: '카드 사기', finished: '끝' };
+const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', exchange: '교환', buy: '짓기', finished: '끝' };
 const token = (n, label) => `<span class="nation-token">${countryFlag(n)}${esc(label || KO[n] || n)}</span>`;
 const h2 = (icon, text) => `<h2 class="host-h2"><span class="h2-ico">${uiIcon(icon)}</span>${text}</h2>`;
 const ADVISOR = { many: '많이(매 라운드 코치)', normal: '보통(점점 줄어듦)', alerts: '경고만', off: '끔' };
@@ -74,7 +74,7 @@ function setup() {
     <p><label>예상 학생 수(접속 기기 수) <input data-k="expected" type="number" min="1" size="4" placeholder="자동"></label></p>
     <div class="fields"><label>게임 규칙 <select data-k="rules"><option value="v1">지금 규칙(시장·경영·계약, 9라운드)</option><option value="v2">카드 게임(자원 교환 + 카드, 8라운드, 시험판)</option></select></label>
        <label>AI 수준(카드 게임) <select data-k="ai"><option value="normal">보통</option><option value="strong">강함</option></select></label></div>
-    <p><small>카드 게임: 라운드마다 교환 → 카드 사기. 자원을 다른 나라와 바꿔 산업·정책 카드를 사고, 8라운드 뒤 목표 달성도(발전 50·생활 25·무역 25). 선장 조언·사건 카드·기능 차례로 열기는 아직 지금 규칙에만 있어요. AI 수준 강함은 AI도 학생처럼 카드를 골라요.</small></p>
+    <p><small>카드 게임: 라운드마다 교환 → 짓기. 자원은 나라끼리 교환만 하고(은행 없음) 시설을 짓거나 정책을 펼쳐, 8라운드 뒤 목표 달성도(발전 50·생활 25·무역 25). 선장 조언·사건 카드·기능 차례로 열기는 아직 지금 규칙에만 있어요. AI 수준 강함은 AI도 학생처럼 카드를 골라요.</small></p>
     <div class="fields"><label>진행 방식 <select data-k="mode">${Object.entries(MODE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
        <label>첫 라운드 <select data-k="first"><option value="yes">1라운드는 선생님이 넘김</option><option value="no">1라운드도 같은 방식</option></select></label>
        <label>선장 도움 <select data-k="advisor">${Object.entries(ADVISOR).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
@@ -88,7 +88,7 @@ function setup() {
       <label>거래 <input data-k="t_trading" type="number" min="0"></label>
       <label>투자 <input data-k="t_invest" type="number" min="0"></label>
       <label>교환(카드 게임) <input data-k="t_exchange" type="number" min="0"></label>
-      <label>카드 사기(카드 게임) <input data-k="t_buy" type="number" min="0"></label>
+      <label>짓기(카드 게임) <input data-k="t_buy" type="number" min="0"></label>
       <label>모두 준비 후 기다림 <input data-k="countdown" type="number" min="0" max="30"></label>
     </div></fieldset>
     <p><button class="big" data-act="new" ${engineReady ? '' : 'disabled'}>${uiIcon('ship')} 수업 만들기</button></p>

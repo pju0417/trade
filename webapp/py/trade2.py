@@ -17,6 +17,7 @@ ROUNDS = 8
 START_COINS, INCOME = 10, 2
 CAP = 12                              # 창고 한도(자원 수)
 BANK_MARKUP, BANK_BUY_PER_ROUND, BANK_SELL = 2, 1, 1
+BANK_OPEN = False                     # E10(사용자 2026-12-05): 은행에서 자원을 사고팔지 않는다. 자원은 나라끼리 교환만. 창고 넘침 정산(1금화)은 그대로
 TARGET_POINTS = 12                    # 나라 목표 점수(잠정)
 RESERVE_MAX, POLICY_MAX = 2, 3
 SHOW = 3                              # 단계마다 펼치는 카드 수
@@ -93,11 +94,26 @@ def _make_industry_deck():
 
 
 # 실험 E6(사용자 2026-12-04): 정책 카드는 나라 예산(금화) 중심. 자원은 1개만 남기고 나머지는 가치만큼 금화로(값 합계 그대로)
+# 시설 이름(사용자 2026-12-05: 자원을 카드로 파는 것처럼 보이지 않게, 산업 카드를 나라에 짓는 시설로 보인다. 화면용, 규칙·점수와 무관)
+FACILITY = {
+    'wheat': ('밀밭', '관개 농장', '스마트 농장'),
+    'banana': ('바나나 농원', '열대 대농원', '스마트 온실'),
+    'fuel': ('유전', '정유 공장', '해상 유전'),
+    'ore': ('광산', '제련소', '첨단 광산'),
+    'machine': ('기계 공장', '자동차 공장', '로봇 공장'),
+    'electronics': ('전자 공장', '컴퓨터 공장', '반도체 공장'),
+}
+
+
+def facility_name(card):
+    return card['name'] if card['kind'] == 'policy' else FACILITY[card['prod']][card['tier'] - 1]
+
+
 POLICIES = [
     {'key': 'pact', 'name': '무역 협정', 'cost': {}, 'coins': 4, 'points': 1, 'text': 'AI가 우리 제안을 더 쉽게 받아 줘요'},
     {'key': 'farmlab', 'name': '농업 연구소', 'cost': {'machine': 1}, 'coins': 2, 'points': 1, 'text': '식량 생산 +1'},
     {'key': 'park', 'name': '공원·병원', 'cost': {'banana': 1}, 'coins': 4, 'points': 2, 'text': '생활 실패 1번을 막아 줘요'},
-    {'key': 'green', 'name': '재생 에너지', 'cost': {'machine': 1}, 'coins': 4, 'points': 2, 'text': '카드 값의 연료 1개를 아무 자원으로(라운드 1번)'},
+    {'key': 'green', 'name': '재생 에너지', 'cost': {'machine': 1}, 'coins': 4, 'points': 2, 'text': '짓는 값의 연료 1개를 아무 자원으로(라운드 1번)'},
     {'key': 'fair', 'name': '공정 무역 인증', 'cost': {'banana': 1}, 'coins': 3, 'points': 2, 'text': 'AI가 우리 물건을 1금화 더 쳐줘요'},
     {'key': 'aidhub', 'name': '국제 협력 센터', 'cost': {'wheat': 1}, 'coins': 2, 'points': 1, 'text': '구호 1번에 1점(3번까지)'},
 ]
@@ -107,12 +123,12 @@ for _p in POLICIES:
 POLICY_COPIES = 2
 
 TILES = [
-    {'key': 'wfp', 'name': '세계 식량 계획', 'need': 'food3', 'text': '식량 산업 카드 3장'},
-    {'key': 'iea', 'name': '국제 에너지 기구', 'need': 'energy3', 'text': '연료·광물 산업 카드 3장'},
+    {'key': 'wfp', 'name': '세계 식량 계획', 'need': 'food3', 'text': '식량 시설 3곳'},
+    {'key': 'iea', 'name': '국제 에너지 기구', 'need': 'energy3', 'text': '연료·광물 시설 3곳'},
     {'key': 'wto', 'name': '세계 무역 기구', 'need': 'partners5', 'text': '5개 나라 이상과 교환'},
-    {'key': 'msf', 'name': '국경 없는 의사회', 'need': 'policy2aid2', 'text': '정책 카드 2장 + 구호 2번'},
-    {'key': 'tech', 'name': '국제 기술 협력', 'need': 'tech2', 'text': '기계·전자제품 산업 카드 2장'},
-    {'key': 'undp', 'name': '유엔 개발 계획', 'need': 'industry5', 'text': '산업 카드 5장'},
+    {'key': 'msf', 'name': '국경 없는 의사회', 'need': 'policy2aid2', 'text': '정책 2개 + 구호 2번'},
+    {'key': 'tech', 'name': '국제 기술 협력', 'need': 'tech2', 'text': '기계·전자제품 시설 2곳'},
+    {'key': 'undp', 'name': '유엔 개발 계획', 'need': 'industry5', 'text': '시설 5곳'},
 ]
 
 
@@ -303,9 +319,9 @@ class Game:
         card, where = self._find(c, card_id)
         if card['kind'] == 'policy':
             if len(c.policies) >= POLICY_MAX:
-                raise RuleError(f'정책 카드는 {POLICY_MAX}장까지예요.')
+                raise RuleError(f'정책은 {POLICY_MAX}개까지예요.')
             if c.has(card['key']):
-                raise RuleError('같은 정책 카드는 한 장만.')
+                raise RuleError('같은 정책은 한 번만.')
         if not self.can_pay(c, card):
             raise RuleError('자원이나 금화가 모자라요.')
         cost, coins = self.card_price(c, card)
@@ -338,7 +354,7 @@ class Game:
             raise RuleError(f'찜하기는 {RESERVE_MAX}장까지예요.')
         card, where = self._find(c, card_id)
         if where == 'reserved' or card['kind'] != 'industry':
-            raise RuleError('펼쳐진 산업 카드만 찜할 수 있어요.')
+            raise RuleError('펼쳐진 시설만 찜할 수 있어요.')
         self._take(where, card)
         c.reserved.append(card)
         self.log.append({'round': self.r, 'type': 'reserve', 'who': who, 'card': card['id']})
@@ -360,6 +376,8 @@ class Game:
         self._need_phase('trade', 'buy')
         c = self.n[who]
         price = VALUE[r] + BANK_MARKUP
+        if not BANK_OPEN:
+            raise RuleError('자원은 은행에서 살 수 없어요. 다른 나라와 교환해요.')
         if c.bank_bought >= BANK_BUY_PER_ROUND:
             raise RuleError('은행에서는 라운드에 1개만 살 수 있어요.')
         if c.coins < price:
@@ -384,7 +402,7 @@ class Game:
         for card in c.reserved:
             if card['id'] == card_id:
                 return card, 'reserved'
-        raise RuleError('그 카드는 없어요.')
+        raise RuleError('그 시설·정책은 없어요.')
 
     def _take(self, where, card):
         if where == 'reserved':
@@ -567,7 +585,7 @@ class Brain:
     def buy(self, g, c):
         if self.target and self.target in g.table_cards() + c.reserved and not g.can_pay(c, self.target):
             miss = g.missing(c, self.target)
-            if sum(miss.values()) == 1 and c.bank_bought < BANK_BUY_PER_ROUND:
+            if BANK_OPEN and sum(miss.values()) == 1 and c.bank_bought < BANK_BUY_PER_ROUND:
                 r = next(iter(miss))
                 if c.coins - (VALUE[r] + BANK_MARKUP) >= self.target.get('coins', 0):
                     g.bank_buy(c.name, r)
@@ -592,7 +610,7 @@ class Brain:
     def settle_prep(self, g, c):
         """정산 전에: 식량이 모자라면 은행에서 1개, 남는 식량으로 구호(학생 흉내만)."""
         short = food_need(g.r) - c.count('banana') - c.count('wheat')
-        if short > 0 and c.bank_bought < BANK_BUY_PER_ROUND and c.coins >= VALUE['wheat'] + BANK_MARKUP:
+        if BANK_OPEN and short > 0 and c.bank_bought < BANK_BUY_PER_ROUND and c.coins >= VALUE['wheat'] + BANK_MARKUP:
             g.bank_buy(c.name, 'wheat')
         if self.smart and c.count('banana') + c.count('wheat') >= food_need(g.r) + 2 + (2 if g.r < ROUNDS else 0) \
                 and (c.has('aidhub') or any(t['need'] == 'policy2aid2' for t in g.tiles)):
