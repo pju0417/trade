@@ -40,7 +40,7 @@
 - 학생 투자를 흉내 낼 때는 AI 예비금 조건을 빼고 본다(`sim_lib.LevelUpNoReserve`, `MainIndustryStudent`). 예비금은 AI 정책이지 학생 규칙이 아니다.
 - 시뮬레이터 기본값(`operating_profile='none'` 등)은 원본 그대로다. 확정 규칙은 `sim_lib.make_game(seed, fee=1.0, l3_flat=True)`와 `final_validation.py`의 점수 함수로 적용한다.
 
-- **규칙 v2 카드 게임(2026-12-04, 사용자: '규칙·기능이 많아 복잡' → 보드게임식 자원 교환 + 카드)**: 규칙 `docs/RULES_v2_draft.md`, 시뮬레이션 `webapp/py/trade2.py`·`webapp/tests/v2_check.py`(V1~V5)·`v2_diag.py`, 실험 기록 `docs/v2_check.md`(E1~E8 채택, AI 수준 보통 기본·V4 3장, 남은 금화 10.3은 사용자 결정으로 멈춤). 웹앱은 교사 설정 `rules: 'v2'`·`ai`로 `trade2_session.Session`을 돌리고 학생 화면은 `js/student2-ui.js`(검사 `v2_session_check.py`·`node_v2_host.mjs`·`ui_v2.cjs`). v1은 그대로 남는다. 선장 조언·재미 요소·연습 항해는 아직 v2에 없다. v2 화면(사용자 2026-12-05): 교환 창은 왼쪽 우리 나라·오른쪽 나라 목록 → 나라 고르면 줄 것·받을 것, 받은 제안은 알림 없이 메뉴 숫자 + '받은 제안' 탭. 산업 카드는 화면에서 '시설'(`trade2.FACILITY`, 숫자 그대로), 정책 카드는 '정책', 카드 사기 단계는 '짓기'. 은행 자원 사고팔기는 없앴다(E10 `BANK_OPEN = False`, V1~V5 통과, 자원은 나라끼리 교환만).
+- **규칙 v2 카드 게임(2026-12-04, 사용자: '규칙·기능이 많아 복잡' → 보드게임식 자원 교환 + 카드)**: 규칙 `docs/RULES_v2_draft.md`, 시뮬레이션 `webapp/py/trade2.py`·`webapp/tests/v2_check.py`(V1~V5)·`v2_diag.py`, 실험 기록 `docs/v2_check.md`(E1~E8 채택, AI 수준 보통 기본·V4 3장, 남은 금화 10.3은 사용자 결정으로 멈춤). 웹앱은 교사 설정 `rules: 'v2'`·`ai`로 `trade2_session.Session`을 돌리고 학생 화면은 `js/student2-ui.js`(검사 `v2_session_check.py`·`node_v2_host.mjs`·`ui_v2.cjs`). v1은 그대로 남는다. 선장 조언·재미 요소·연습 항해는 아직 v2에 없다. v2 화면(사용자 2026-12-05): 교환 창은 왼쪽 우리 나라·오른쪽 나라 목록 → 나라 고르면 줄 것·받을 것, 받은 제안은 알림 없이 메뉴 숫자 + '받은 제안' 탭. 산업 카드는 화면에서 '시설'(`trade2.FACILITY`, 숫자 그대로), 정책 카드는 '정책', 카드 사기 단계는 '짓기'. 은행 자원 사고팔기는 없앴다(E10 `BANK_OPEN = False`, V1~V5 통과, 자원은 나라끼리 교환만). 시설·정책 카드는 보드게임 카드(세로 5:7, 테두리 = 만드는 자원 색, 위 점수·이름, 가운데 그림 `js/card-art.js`의 `cardArt`(시설 18장·정책 6장 SVG), 그림 위 ★단계·+1 생산, 아래 '필요한 자원').
 
 ## 코드 작업 규칙
 

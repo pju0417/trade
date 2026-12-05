@@ -998,3 +998,77 @@
 .game .v2-card-title { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; padding-left: 4px; }
 .game .v2-card-title b { word-break: keep-all; }
 .game .v2-card-head .v2-pts { margin-left: auto; flex: none; }
+/* 보드게임 카드(사용자 2026-12-05): 세로 5:7 종이 카드, 테두리 = 만드는 자원 색, 위 점수·이름, 가운데 그림, 아래 필요한 자원 */
+.game .v2-cards { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+.game .v2-cards.small { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.game .v2-card { position: relative; aspect-ratio: 5 / 7; min-height: 0; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: hidden; text-align: left;
+  border-radius: 11px; border: 4px solid var(--cc, #6b5a8a); color: #2b2418;
+  background: radial-gradient(120% 60% at 50% 0%, #fffaf0, transparent 70%), repeating-linear-gradient(45deg, rgba(120, 90, 40, .035) 0 2px, transparent 2px 6px), #f3e8cf;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .45), 0 6px 14px rgba(0, 0, 0, .35); transition: transform .12s ease; }
+.game .v2-card.policy { --cc: #2f8f6a; }
+.game .v2-card.t2 { box-shadow: inset 0 0 0 2px #e9c46a, 0 3px 0 rgba(0, 0, 0, .45), 0 6px 14px rgba(0, 0, 0, .35); }
+.game .v2-card.t3 { box-shadow: inset 0 0 0 2px #e9c46a, inset 0 0 0 4px #fff6d6, 0 3px 0 rgba(0, 0, 0, .45), 0 6px 14px rgba(0, 0, 0, .35); }
+.game .v2-card.can { box-shadow: 0 0 0 3px var(--hud-good), 0 0 16px rgba(143, 214, 148, .7), 0 3px 0 rgba(0, 0, 0, .45); }
+.game .v2-card.on { outline: 3px solid var(--hud-gold); outline-offset: 2px; transform: translateY(-3px); }
+.game .v2-card:hover { filter: none; transform: translateY(-3px); }
+.game .vc-top { display: flex; align-items: center; gap: 5px; padding: 4px 5px; background: var(--cc, #6b5a8a); color: #fff; }
+.game .vc-name { flex: 1; min-width: 0; font-family: var(--game-font); font-weight: 400; font-size: .9rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+.game .vc-kind { font-size: .66rem; opacity: .85; }
+.game .v2-card .v2-pts { margin: 0; width: 24px; height: 24px; font-size: 1rem; box-shadow: 0 0 0 2px #fff6d6, 0 1px 2px rgba(0, 0, 0, .5); }
+.game .vc-art { position: relative; flex: none; aspect-ratio: 120 / 84; margin: 5px 5px 0; border-radius: 6px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25), 0 1px 0 rgba(255, 255, 255, .7); }
+.game .vc-svg { display: block; width: 100%; height: 100%; }
+.game .vc-prod { position: absolute; right: 3px; bottom: 3px; display: inline-flex; align-items: center; gap: 1px; padding: 1px 5px 1px 2px; border-radius: 12px; background: rgba(255, 255, 255, .94); box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+.game .vc-prod .resource-icon { width: 20px; height: 20px; }
+.game .vc-prod b { font-family: var(--game-font); font-weight: 400; font-size: .85rem; color: #2f8f3a; }
+.game .vc-bottom { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 3px; padding: 5px 5px 5px; }
+.game .v2-card .v2-costs { margin: 0; gap: 3px; }
+.game .v2-card .v2-cost { padding: 0 5px 0 1px; border-radius: 11px; background: #fff; color: #2b2418; box-shadow: inset 0 0 0 1px rgba(60, 40, 10, .22); }
+.game .v2-card .v2-cost .resource-icon, .game .v2-card .v2-cost .ui-icon { width: 19px; height: 19px; }
+.game .v2-card .v2-cost b { font-size: .88rem; }
+.game .v2-card .v2-cost.miss { background: #ffe6df; box-shadow: inset 0 0 0 1.5px #d64545; }
+.game .v2-card .v2-none { color: #7a6a50; }
+.game .vc-tier { font-size: .74rem; color: #c9952a; letter-spacing: 1px; line-height: 1; }
+.game .vc-tier small { margin-left: 3px; letter-spacing: 0; color: #7a6a50; font-size: .68rem; }
+.game .vc-text { font-size: .66rem; color: #4a3f2c; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.game .v2-card .v2-where { position: absolute; top: 34px; left: 0; padding: 1px 6px; border-radius: 0 8px 8px 0; background: var(--hud-gold); color: #2a1e08; font-family: var(--game-font); }
+.game .v2-pick-card { width: 150px; }
+@media (max-width: 700px) {
+  .game .v2-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game .v2-pick { flex-direction: column; align-items: center; }
+  .game .v2-pick-card { width: 160px; }
+}
+.game .vc-tier { position: absolute; left: 3px; top: 3px; padding: 0 4px; border-radius: 8px; background: rgba(43, 36, 24, .72); color: #ffd34d; font-size: .7rem; letter-spacing: 0; line-height: 1.35; }
+.game .vc-bottom { justify-content: flex-end; }
+.game .v2-card .v2-cost.miss i { top: -6px; right: -4px; font-size: .6rem; }
+.game .v2-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 172px)); }
+.game .v2-cards.small { grid-template-columns: repeat(auto-fill, minmax(120px, 140px)); }
+@media (max-width: 700px) {
+  .game .v2-cards, .game .v2-cards.small { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .game .v2-card { border-width: 3px; }
+  .game .vc-name { font-size: .74rem; }
+  .game .v2-card .v2-pts { width: 19px; height: 19px; font-size: .8rem; }
+  .game .vc-top { padding: 3px; gap: 3px; }
+  .game .vc-art { margin: 3px 3px 0; }
+  .game .vc-bottom { padding: 3px; }
+  .game .v2-card .v2-cost { padding: 0 3px 0 0; }
+  .game .v2-card .v2-cost .resource-icon, .game .v2-card .v2-cost .ui-icon { width: 15px; height: 15px; }
+  .game .v2-card .v2-cost b { font-size: .74rem; }
+  .game .vc-prod .resource-icon { width: 15px; height: 15px; }
+  .game .vc-prod b { font-size: .7rem; }
+  .game .vc-text { font-size: .58rem; }
+}
+.game .vc-bottom { justify-content: flex-start; gap: 4px; }
+.game .vc-need { font-size: .64rem; color: #8a7a5c; letter-spacing: .5px; border-bottom: 1px dashed rgba(120, 90, 40, .3); padding-bottom: 2px; }
+.game .v2-card .v2-costs { gap: 5px 4px; }
+.game .v2-card .v2-cost { padding: 1px 6px 1px 2px; }
+.game .v2-card .v2-cost .resource-icon, .game .v2-card .v2-cost .ui-icon { width: 23px; height: 23px; }
+.game .v2-card .v2-cost b { font-size: 1rem; }
+.game .v2-cards.small .v2-cost .resource-icon, .game .v2-cards.small .v2-cost .ui-icon { width: 18px; height: 18px; }
+.game .v2-cards.small .v2-cost b { font-size: .85rem; }
+.game .v2-cards.small .vc-need { display: none; }
+@media (max-width: 700px) {
+  .game .vc-need { display: none; }
+  .game .v2-card .v2-cost { padding: 0 3px 0 0; }
+  .game .v2-card .v2-cost .resource-icon, .game .v2-card .v2-cost .ui-icon { width: 15px; height: 15px; }
+  .game .v2-card .v2-cost b { font-size: .74rem; }
+}
