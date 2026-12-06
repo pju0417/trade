@@ -9,6 +9,7 @@
 import { esc } from './dom.js';
 import { goodIcon } from './good-icons.js';
 import { openingNow, unlocked } from './unlock.js';
+import { adviceFor2, tour2 } from './advisor-v2.js';
 
 const NAME = '마루 선장';
 const GEN_GOODS = ['machine', 'electronics'];
@@ -47,6 +48,7 @@ export function stageFor(level, round) {
 // strategy = 무엇을 얼마에 팔고 언제 투자할지 → 결과를 비슷하게 만들기 쉬워서 단계에 따라 줄인다.
 //   coach = 구체적 예시(숫자는 칸에 채우지 않음), hint = 사실 + 질문, quiet = 학생이 선장을 눌렀을 때만 hint.
 export function adviceFor(S, stage = 'coach') {
+  if (S.rules === 'v2') return adviceFor2(S, stage);   // v2 카드 게임(advisor-v2.js)
   const tips = [];
   const L = (g) => S.goods[g];
   const coach = stage === 'coach';
@@ -172,6 +174,7 @@ function addonAdvice(S, coach, R, T) {
 // First-visit tour. target = CSS selector to highlight, show = 이 단계에서 열어 둘 창(''이면 창을 닫고 지도만).
 // 설명하는 화면을 실제로 열어 놓고 가리킨다(사용자 2026-12-02). 안내가 끝나면 지금 단계의 창(시장/경영)으로 돌아간다.
 function tour(S) {
+  if (S.rules === 'v2') return tour2(S, NAME);
   const p = S.progress;
   return [
     { show: '', text: `안녕! 나는 <b>${NAME}</b>이야. ${esc(j(S.label, '을', '를'))} 함께 키워 보자!` },
@@ -184,7 +187,7 @@ function tour(S) {
     { show: '', target: '#advisor .advisor-face', text: '헷갈리면 나를 눌러!' },
   ];
 }
-const PHASE_WIN = { listing: 'market', trading: 'market', invest: 'invest', finished: 'result' };
+const PHASE_WIN = { listing: 'market', trading: 'market', invest: 'invest', exchange: 'cards', buy: 'cards', finished: 'result' };
 
 export function createAdvisor({ root, storageKey, onAction }) {
   const store = {
@@ -234,7 +237,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
     root.classList.toggle('spot', !!on);
   }
   // 조언 버튼이 여는 창 = 강조할 곳
-  const TARGET = (a) => !a ? null : a.startsWith('market') ? '#hud-menu [data-win=market]' : a.startsWith('trade') ? '#hud-menu [data-win=trade]'
+  const TARGET = (a) => !a ? null : a.startsWith('swap') || a.startsWith('seek') ? '#hud-menu [data-win=swap]' : a.startsWith('market') ? '#hud-menu [data-win=market]' : a.startsWith('trade') ? '#hud-menu [data-win=trade]'
     : a === 'globe' ? '#hud-globe .globe-btn, #hud-menu [data-win=globe]' : `#hud-menu [data-win=${a}]`;
   const cardOpen = () => !!document.querySelector('#fun:not([hidden]) .fun-card');
   function draw() {

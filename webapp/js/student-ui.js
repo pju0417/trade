@@ -1083,8 +1083,7 @@ function draw() {
   drawWindow();
   drawToasts();
   drawNeeds();
-  $('#advisor').hidden = V2();   // 선장 조언은 v1 규칙용(v2 조언은 아직 없음)
-  if (V2()) return;
+  if (V2()) { advisor?.update(S); return; }   // v2 조언은 advisor-v2.js
   tutorial?.update(S, win);
   fun?.update(S);      // 라운드 카드를 먼저 그려야 선장이 카드가 닫힐 때까지 기다린다
   advisor?.update(S);
@@ -1117,6 +1116,7 @@ function setDraft(k, v) {
 }
 // 조언 버튼: 알맞은 창을 연다(게임 행동은 학생이 직접 한다)
 function advisorAction(a) {
+  if (V2() && (a.startsWith('swap') || a.startsWith('seek:'))) return v2.advise(a);   // 'swap', 'swap:got', 'seek:카드'
   if (a.startsWith('market:')) { // 'market:sell:물건-세대:수량' → 팔기 탭에 수량을 채워 연다
     const [, tab, gk, qty] = a.split(':'); marketTab = tab; if (gk) marketGood = gk.split('-')[0]; openWin('market'); if (gk && qty) setDraft('lq-' + gk, qty); return; }
   if (a.startsWith('trade:')) { // 'trade:나라:물건:수량:값' → 사기 제안서를 채워서 연다

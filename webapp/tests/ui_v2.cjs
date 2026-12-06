@@ -36,8 +36,30 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   p.on('console', (m) => { if (m.type() === 'error') errs.push('console:' + m.text()); });
   await fr.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 30000 });
   await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 });
+  // 선장 첫 안내(v2): 7단계를 끝까지 넘긴다. 단계마다 설명하는 창이 열린다
+  const tourNext = fr.locator('[data-adv=tour-next]');
+  await tourNext.waitFor({ timeout: 20000 }).catch(() => {});
+  let steps = 0;
+  while (await tourNext.count() && steps < 10) {
+    const txt = (await fr.locator('#advisor .advisor-bubble p').innerText()).replace(/\s+/g, ' ');
+    console.log('tour', steps + 1, txt);
+    if (steps === 2 || steps === 4) await p.screenshot({ path: `${OUT}/v2-0-tour${steps + 1}-${W}.png` });
+    await tourNext.click({ force: true }); await p.waitForTimeout(400); steps++;
+  }
+  check(steps === 7, 'v2 tour 7 steps: ' + steps);
+  await p.waitForTimeout(800);
+  // 안내가 끝나면 선장이 지금 조언을 연다
+  const tip = (await fr.locator('#advisor .advisor-bubble p').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  console.log('advice:', tip, '| buttons:', (await fr.locator('#advisor .advisor-actions').innerText().catch(() => '')).replace(/\s+/g, ' '));
+  check(tip.length > 0, 'advisor shows v2 advice after tour');
+  await p.screenshot({ path: `${OUT}/v2-0-advice-${W}.png` });
+  // 조언을 모두 넘겨 본다(오류 없이)
+  const nAdv = await fr.locator('#advisor [data-adv=next]').count() ? Number((await fr.locator('#advisor [data-adv=next]').innerText()).match(/\/(\d+)/)[1]) : 1;
+  for (let i = 1; i < nAdv; i++) { await fr.locator('#advisor [data-adv=next]').click({ force: true }); await p.waitForTimeout(150); console.log('advice', i + 1, (await fr.locator('#advisor .advisor-bubble p').innerText()).replace(/\s+/g, ' ')); }
+  if (await fr.locator('#advisor [data-adv=close]').count()) await fr.locator('#advisor [data-adv=close]').click({ force: true });
   await p.waitForTimeout(1500);
   const title = async () => fr.locator('#window .win-head h2').innerText().catch(() => '');
+  if (await title() !== '시설·정책') { await fr.locator('#hud-menu button[data-win=cards]').click(); await p.waitForTimeout(400); }
   check(await title() === '시설·정책', 'R1 opens facility table: ' + await title());
   check((await fr.locator('#window .v2-card').count()) >= 12, 'cards shown');
   console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));

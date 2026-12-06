@@ -300,6 +300,25 @@ export function createV2(ctx) {
 
   // ---------------------------------------------------------------- 행동
   function clearSwap() { for (const k of Object.keys(ctx.drafts)) if (/^sw-(give|get)-|^sw-coins$/.test(k)) delete ctx.drafts[k]; }
+  // 고른 카드에 모자란 자원을 '받을 것'에 채우고, 그 자원이 가장 많은 나라를 고른다
+  function seek(id) {
+    const s = S(), c = cardById(id); if (!c) return true;
+    clearSwap();
+    const miss = Object.entries(c.missing || {}).filter(([, q]) => q);
+    for (const [r, q] of miss) ctx.drafts['sw-get-' + r] = String(q);
+    const best = s.countries.filter((n) => n !== s.country).sort((x, y) => miss.reduce((t, [r]) => t + s.others[y].stock[r] - s.others[x].stock[r], 0))[0];
+    if (best) ctx.drafts['sw-to'] = best;
+    ctx.drafts['sw-tab'] = 'make';
+    reply = null; ctx.openWin('swap'); return true;
+  }
+  // 선장 조언 버튼: 'swap' | 'swap:got' | 'seek:카드'
+  function advise(a) {
+    if (a.startsWith('seek:')) return seek(a.slice(5));
+    ctx.drafts['sw-tab'] = a === 'swap:got' ? 'got' : 'make';
+    if (a === 'swap:got') delete ctx.drafts['sw-to'];
+    reply = null; ctx.openWin('swap'); return true;
+  }
+
   async function act(el) {
     const a = el.dataset.act;
     const me = ctx.me();
@@ -311,16 +330,7 @@ export function createV2(ctx) {
     if (a === 'v2-tab') { ctx.drafts['sw-tab'] = el.dataset.tab; ctx.draw(); return true; }
     if (a === 'v2-clear') { clearSwap(); reply = null; ctx.draw(); return true; }
     if (a === 'v2-swap-with') { ctx.drafts['sw-tab'] = 'make'; ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.openWin('swap'); return true; }
-    if (a === 'v2-seek') { // 고른 카드에 모자란 자원을 '받을 것'에 채우고, 그 자원이 가장 많은 나라를 고른다
-      const c = cardById(el.dataset.card); if (!c) return true;
-      for (const k of Object.keys(ctx.drafts)) if (/^sw-(give|get)-|^sw-coins$/.test(k)) delete ctx.drafts[k];
-      const miss = Object.entries(c.missing).filter(([, q]) => q);
-      for (const [r, q] of miss) ctx.drafts['sw-get-' + r] = String(q);
-      const best = s.countries.filter((n) => n !== s.country).sort((x, y) => miss.reduce((t, [r]) => t + s.others[y].stock[r] - s.others[x].stock[r], 0))[0];
-      if (best) ctx.drafts['sw-to'] = best;
-      ctx.drafts['sw-tab'] = 'make';
-      reply = null; ctx.openWin('swap'); return true;
-    }
+    if (a === 'v2-seek') return seek(el.dataset.card);
     if (a === 'toast' && el.dataset.do?.startsWith('v2respond:')) { const [, id, acc] = el.dataset.do.split(':'); ctx.result(await me.respond(Number(id), acc === '1')); return true; }
     let r = null;
     if (a === 'v2-offer') {
@@ -350,7 +360,7 @@ export function createV2(ctx) {
   }
 
   return {
-    top, menuItems, toasts, act, onPhase, introBody, syncSwap,
+    top, menuItems, toasts, act, onPhase, introBody, syncSwap, advise,
     windows: { cards: cardsWindow, swap: swapWindow, mine: mineWindow, goals: goalsWindow, bank: bankWindow, log: logWindow, nation: nationWindow, result: resultWindow, intro: () => [`${S().label}에 온 걸 환영해요`, introBody()] },
     foodShort: () => (foodShort() ? [{ good: S().stock.wheat <= S().stock.banana ? 'wheat' : 'banana', label: '식량', short: foodShort() }] : []),
   };
