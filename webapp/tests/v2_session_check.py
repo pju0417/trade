@@ -66,6 +66,14 @@ for seed in range(300):
         fail.append(f'S2 replay seed {seed}')
 print(f'S2 무작위 300판: 성공한 행동 {oks}, 오류 {errors}, 다시 돌리기', 'ok' if not any('replay' in f for f in fail) else 'FAIL')
 print('S3 view JSON: ok')
+# S4 금화만 주고 자원 받기(사용자 2026-12-06 버그: '한쪽만 주는 제안' 조건이 뒤바뀌어 거부됨)
+s4 = Session(0, ['Tropia'])
+r4 = s4.apply({'type': 'offer', 'country': 'Tropia', 'to': 'Grainia', 'give': {}, 'get': {'banana': 1}, 'coins': 3})
+bad4 = [s4.apply({'type': 'offer', 'country': 'Tropia', 'to': 'Grainia', 'give': g, 'get': t, 'coins': c})['ok']
+        for g, t, c in (({'banana': 1}, {}, 0), ({}, {'wheat': 1}, -2), ({}, {'wheat': 1}, 0))]
+print('S4 금화만 주는 제안:', 'ok' if r4['ok'] and not any(bad4) else 'FAIL', r4.get('msg'))
+if not r4['ok'] or any(bad4):
+    fail.append(f'S4 coin-only {r4} {bad4}')
 if fail:
     print('\n'.join(fail[:20]))
     sys.exit(1)

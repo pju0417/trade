@@ -189,7 +189,8 @@ class Session:
             raise RuleError('주고받을 자원을 골라요.')
         if set(give) & set(get):
             raise RuleError('같은 자원끼리는 바꾸지 않아요.')
-        if not get and coins <= 0 or not give and coins >= 0:
+        # 우리가 아무것도 안 주거나(자원·금화 모두 없음) 아무것도 안 받으면 안 된다. 금화만 주고 자원을 받는 것은 된다.
+        if not give and coins <= 0 or not get and coins >= 0:
             raise RuleError('한쪽만 주는 제안은 안 돼요.')
         me = g.n[who]
         for r, q in give.items():
