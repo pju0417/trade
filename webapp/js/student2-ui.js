@@ -6,7 +6,7 @@
 import { esc } from './dom.js';
 import { goodIcon, uiIcon } from './good-icons.js';
 import { countryColor, countryFlag } from './country-flags.js';
-import { cardArt } from './card-art.js';
+import { cardFace } from './card-art.js';
 
 const RES = ['banana', 'wheat', 'fuel', 'ore', 'machine', 'electronics'];
 const FOOD = ['banana', 'wheat'];
@@ -80,19 +80,14 @@ export function createV2(ctx) {
     if (c.coins) parts.push(`<span class="v2-cost coins${c.coins_short ? ' miss' : ''}" title="금화 ${c.coins}개${c.coins_short ? ` · ${c.coins_short}개 모자람` : ''}">${uiIcon('coin', 'coin')}<b>${c.coins}</b></span>`);
     return parts.join('') || '<span class="v2-none">무료</span>';
   }
-  // 보드게임 카드(사용자 2026-12-05): 세로 5:7, 위 이름·점수, 가운데 그림(card-art.js), 그림 위에 만드는 자원, 아래 필요한 자원
+  // 보드게임 카드(사용자 2026-12-06): 카드 앞면 전체를 card-art.js의 cardFace(SVG 250×350)가 그린다
   function cardHtml(c, where = '') {
     const s = S();
     const ok = c.can_buy && buying() && !s.bought_this_round && s.is_student;
     const pick = cardPick === c.id;
-    const prod = c.kind === 'industry' ? `<span class="vc-prod" title="${esc(label(c.prod))} 생산 라운드마다 +1">${icon(c.prod)}<b>+1</b></span>` : '';
-    const tier = c.kind === 'industry' ? `<span class="vc-tier" title="${TIER[c.tier]}">${'★'.repeat(c.tier)}</span>` : '';
-    const sub = c.kind === 'policy' ? `<span class="vc-text" title="${esc(c.text)}">${esc(c.text)}</span>` : '';
-    return `<button class="v2-card t${c.tier} ${c.kind}${ok ? ' can' : ''}${pick ? ' on' : ''}" data-act="v2-pick" data-card="${c.id}" aria-pressed="${pick}" aria-label="${esc(c.name)} · 점수 ${c.points}" style="${c.prod ? `--cc:${resColor(c.prod)}` : ''}">
-      <span class="vc-top"><em class="v2-pts">${c.points}</em><b class="vc-name">${esc(c.name)}</b>${c.kind === 'policy' ? '<small class="vc-kind">정책</small>' : ''}</span>
-      <span class="vc-art">${cardArt(c)}${tier}${prod}</span>
-      <span class="vc-bottom">${sub}<small class="vc-need">필요한 자원</small><span class="v2-costs">${costHtml(c)}</span></span>
-      ${where ? `<span class="v2-where">${where}</span>` : ''}</button>`;
+    const tip = c.kind === 'industry' ? `${c.name} · ${TIER[c.tier]} · ${label(c.prod)} 생산 +1 · 점수 ${c.points}` : `${c.name} · 정책 · ${c.text} · 점수 ${c.points}`;
+    return `<button class="v2-card t${c.tier} ${c.kind}${ok ? ' can' : ''}${pick ? ' on' : ''}" data-act="v2-pick" data-card="${c.id}" aria-pressed="${pick}" aria-label="${esc(tip)}" title="${esc(tip)}">
+      ${cardFace(c, { label })}${where ? `<span class="v2-where">${where}</span>` : ''}</button>`;
   }
   function pickPanel() {
     const s = S();

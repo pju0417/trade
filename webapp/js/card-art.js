@@ -14,10 +14,14 @@ const SKY = {
 
 function bg(key, ground = '#7cbf5a', far = '#a9d98a') {
   const [a, b] = SKY[key] || SKY.wheat;
-  return `<defs><linearGradient id="ca-sky-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+  return `<defs><linearGradient id="ca-sky-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".7" stop-color="${b}"/><stop offset="1" stop-color="#fffdf4"/></linearGradient>
+    <linearGradient id="ca-far-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${far}"/><stop offset="1" stop-color="${ground}"/></linearGradient>
+    <linearGradient id="ca-gnd-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ground}"/><stop offset="1" stop-color="#3b2a1c" stop-opacity=".55"/></linearGradient></defs>
   <rect width="${W}" height="${H}" fill="url(#ca-sky-${key})"/>
-  <path d="M0 58 Q20 46 42 54 T86 50 T120 54 V84 H0Z" fill="${far}"/>
-  <path d="M0 64 Q30 58 60 63 T120 62 V84 H0Z" fill="${ground}"/>`;
+  <path d="M0 52 L14 40 L24 46 L38 32 L52 44 L64 38 L80 46 L96 34 L110 44 L120 40 V60 H0Z" fill="#9fb4c9" opacity=".45"/>
+  <path d="M0 58 Q20 46 42 54 T86 50 T120 54 V84 H0Z" fill="url(#ca-far-${key})"/>
+  <path d="M0 64 Q30 58 60 63 T120 62 V84 H0Z" fill="${ground}"/><path d="M0 64 Q30 58 60 63 T120 62 V84 H0Z" fill="url(#ca-gnd-${key})" opacity=".55"/>
+  <g class="ink" stroke="#3b2a1c" stroke-width=".55" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".8">`;
 }
 const sun = (x = 100, y = 16, r = 7) => `<circle cx="${x}" cy="${y}" r="${r + 4}" fill="#fff4b8" opacity=".6"/><circle cx="${x}" cy="${y}" r="${r}" fill="#ffd34d"/>`;
 const cloud = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".9"><circle cx="0" cy="0" r="5"/><circle cx="6" cy="-2" r="6"/><circle cx="12" cy="0" r="5"/><rect x="0" y="0" width="12" height="5"/></g>`;
@@ -93,7 +97,7 @@ const fuel = [
     <rect y="56" width="${W}" height="28" fill="url(#ca-sea)"/><path d="M0 62 q8 -3 16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0" stroke="#bfe3f7" stroke-width="1" fill="none"/>
     <path d="M44 74 V52 M80 74 V52 M54 74 V52 M70 74 V52" stroke="#c8483c" stroke-width="2.5"/><path d="M44 66 L54 58 M54 66 L44 58 M70 66 L80 58 M80 66 L70 58" stroke="#c8483c" stroke-width="1"/>
     <rect x="38" y="46" width="48" height="7" fill="#5b6270"/><rect x="42" y="38" width="16" height="8" fill="#e8e8ec"/><path d="M76 46 L80 18 L84 46" fill="none" stroke="#e0b13a" stroke-width="1.6"/><path d="M77 36 H83 M78 28 H82" stroke="#e0b13a" stroke-width="1"/>
-    <path d="M88 46 L100 34" stroke="#8a8f99" stroke-width="2"/><path d="M100 34 q4 -6 1 -10 q-4 5 -1 10Z" fill="#ff8a3d"/><circle cx="50" cy="42" r="3" fill="none" stroke="#3a3f4a" stroke-width="1"/>`,
+    <path d="M88 46 L100 34" stroke="#8a8f99" stroke-width="2"/><path d="M100 34 q4 -6 1 -10 q-4 5 -1 10Z" fill="#ff8a3d"/><circle cx="50" cy="42" r="3" fill="none" stroke="#3a3f4a" stroke-width="1"/><g>`,
 ];
 
 // ---- 광물
@@ -199,9 +203,94 @@ const POLICY = {
 
 const ART = { wheat, banana, fuel, ore, machine, electronics };
 
+// 그림 위에 빛(왼쪽 위)·가장자리 그늘·종이결을 얹어 손으로 칠한 느낌을 낸다
+const FINISH = `</g><defs><radialGradient id="ca-light" cx=".2" cy=".1" r=".9"><stop offset="0" stop-color="#fff8dc" stop-opacity=".55"/><stop offset=".55" stop-color="#fff8dc" stop-opacity="0"/></radialGradient>
+  <radialGradient id="ca-vig" cx=".5" cy=".45" r=".75"><stop offset=".6" stop-color="#2a1a0a" stop-opacity="0"/><stop offset="1" stop-color="#2a1a0a" stop-opacity=".42"/></radialGradient>
+  <filter id="ca-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .23  0 0 0 0 .16  0 0 0 0 .08  0 0 0 .5 0"/></filter></defs>
+  <rect width="${W}" height="${H}" fill="url(#ca-light)"/><rect width="${W}" height="${H}" fill="url(#ca-vig)"/><rect width="${W}" height="${H}" filter="url(#ca-grain)" opacity=".35"/>`;
+
+function scene(card) {
+  if (card.kind === 'policy') return (POLICY[card.key] || POLICY.pact)();
+  return (ART[card.prod] || wheat)[Math.max(0, Math.min(2, (card.tier || 1) - 1))]();
+}
+
 export function cardArt(card) {
-  let body;
-  if (card.kind === 'policy') body = (POLICY[card.key] || POLICY.pact)();
-  else body = (ART[card.prod] || wheat)[Math.max(0, Math.min(2, (card.tier || 1) - 1))]();
-  return `<svg class="vc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${body}</svg>`;
+  return `<svg class="vc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${scene(card)}${FINISH}</svg>`;
+}
+
+// ---------------------------------------------------------------- 카드 앞면 전체(보드게임 카드, 250×350)
+const FRAME = { wheat: ['#e0a63a', '#8a5a12'], banana: ['#9cc43c', '#4f7a14'], fuel: ['#6b6e7c', '#24262e'], ore: ['#c07a52', '#6a3a22'],
+  machine: ['#4f8fd6', '#1f4a80'], electronics: ['#9a78e0', '#4a2f8a'], policy: ['#3fb08f', '#145a48'] };
+const TOKEN = { wheat: '#f0c24a', banana: '#ffe066', fuel: '#55596a', ore: '#c9714a', machine: '#4f86c6', electronics: '#8a6ad6' };
+const ROMAN = ['', 'I', 'II', 'III'];
+const FONT = `font-family="Jua, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"`;
+const RES_SRC = (r) => new URL(`../assets/resources/${r}.png`, import.meta.url);
+const escX = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+function token(x, y, r, q, miss, label) {
+  const ring = miss ? '#d64545' : '#fff6dc';
+  const icon = r === 'coin'
+    ? `<circle r="11" fill="#f2c94c" stroke="#8a6a1f" stroke-width="1.5"/><circle r="7.5" fill="none" stroke="#8a6a1f" stroke-width="1.2"/><text y="4.5" text-anchor="middle" font-size="12" fill="#8a6a1f" ${FONT}>G</text>`
+    : `<image href="${RES_SRC(r)}" x="-12" y="-12" width="24" height="24"/>`;
+  const fill = r === 'coin' ? '#fff3cf' : TOKEN[r];
+  return `<g transform="translate(${x} ${y})"><title>${escX(label)}</title>
+    <circle r="20" fill="#2a1a0a" opacity=".35" cy="2"/><circle r="19" fill="${ring}"/><circle r="16.5" fill="${fill}"/><circle r="16.5" fill="url(#cf-gloss)"/>${icon}
+    <g transform="translate(14 13)"><circle r="9.5" fill="${miss ? '#d64545' : '#fffdf6'}" stroke="${miss ? '#fff' : '#3b2a1c'}" stroke-width="1.4"/>
+    <text y="4.6" text-anchor="middle" font-size="13" fill="${miss ? '#fff' : '#3b2a1c'}" ${FONT}>${q}</text></g></g>`;
+}
+
+// c: 화면용 카드 보기(trade2_session._card_view). opt.labels: 자원 이름표(label(r))
+export function cardFace(c, opt = {}) {
+  const key = c.kind === 'policy' ? 'policy' : c.prod;
+  const [f1, f2] = FRAME[key] || FRAME.policy;
+  const price = c.price || c.cost || {};
+  const lab = opt.label || ((r) => r);
+  const toks = Object.entries(price).filter(([, q]) => q).map(([r, q]) => [r, q, c.missing?.[r] || 0, `${lab(r)} ${q}개${c.missing?.[r] ? ` · ${c.missing[r]}개 모자람` : ''}`]);
+  if (c.coins) toks.push(['coin', c.coins, c.coins_short || 0, `금화 ${c.coins}개${c.coins_short ? ` · ${c.coins_short}개 모자람` : ''}`]);
+  const gap = 46, x0 = 125 - (toks.length - 1) * gap / 2;
+  const tokens = toks.length ? toks.map(([r, q, m, t], i) => token(x0 + i * gap, 246, r, q, m, t)).join('')
+    : `<text x="125" y="252" text-anchor="middle" font-size="15" fill="#6b5636" ${FONT}>무료</text>`;
+  const name = escX(c.name);
+  const nameSize = name.length > 6 ? 17 : 20;
+  const lower = c.kind === 'policy'
+    ? `<foreignObject x="24" y="274" width="202" height="62"><div xmlns="http://www.w3.org/1999/xhtml" class="cf-text">${escX(c.text || '')}</div></foreignObject>`
+    : `<g><rect x="34" y="294" width="182" height="34" rx="17" fill="#3b2a1c" opacity=".1"/><rect x="34" y="292" width="182" height="34" rx="17" fill="#fffaf0" stroke="${f2}" stroke-opacity=".5" stroke-width="1.5"/>
+       <text x="58" y="315" font-size="14" fill="#5a4630" ${FONT}>라운드마다</text><image href="${RES_SRC(c.prod)}" x="142" y="294" width="30" height="30"/>
+       <text x="176" y="317" font-size="19" fill="#2f8f3a" ${FONT}>+1</text></g>`;
+  const plaque = c.kind === 'policy' ? '정책' : ROMAN[c.tier] || '';
+  const prodGem = c.kind === 'industry'
+    ? `<g transform="translate(212 40)"><circle r="23" fill="#2a1a0a" opacity=".35" cy="2"/><circle r="22" fill="url(#cf-gold)"/><circle r="18.5" fill="#fffaf0"/><image href="${RES_SRC(c.prod)}" x="-15" y="-15" width="30" height="30"/>
+       <g transform="translate(0 22)"><rect x="-15" y="-9" width="30" height="17" rx="8.5" fill="#2f8f3a" stroke="#fff" stroke-width="1.5"/><text y="4.5" text-anchor="middle" font-size="13" fill="#fff" ${FONT}>+1</text></g></g>`
+    : '';
+  return `<svg class="cf" viewBox="0 0 250 350" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="cf-frame-${key}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${f1}"/><stop offset="1" stop-color="${f2}"/></linearGradient>
+    <linearGradient id="cf-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".45" stop-color="#e9c46a"/><stop offset="1" stop-color="#a87a1e"/></linearGradient>
+    <radialGradient id="cf-gloss" cx=".35" cy=".25" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></radialGradient>
+    <linearGradient id="cf-paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf3df"/><stop offset="1" stop-color="#ead9b4"/></linearGradient>
+    <linearGradient id="cf-ribbon-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${f1}"/><stop offset="1" stop-color="${f2}"/></linearGradient>
+    <filter id="cf-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .2  0 0 0 0 .1  0 0 0 .35 0"/></filter>
+    <clipPath id="cf-win"><rect x="14" y="14" width="222" height="156" rx="9"/></clipPath>
+  </defs>
+  <rect x="1" y="1" width="248" height="348" rx="16" fill="url(#cf-frame-${key})"/>
+  <rect x="1" y="1" width="248" height="348" rx="16" fill="none" stroke="#2a1a0a" stroke-opacity=".6" stroke-width="2"/>
+  <rect x="7" y="7" width="236" height="336" rx="12" fill="url(#cf-paper)" stroke="url(#cf-gold)" stroke-width="2.5"/>
+  <rect x="7" y="7" width="236" height="336" rx="12" filter="url(#cf-grain)" opacity=".6"/>
+  <g clip-path="url(#cf-win)"><svg x="14" y="14" width="222" height="156" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${scene(c)}${FINISH}</svg></g>
+  <rect x="14" y="14" width="222" height="156" rx="9" fill="none" stroke="#3b2a1c" stroke-width="2"/><rect x="16.5" y="16.5" width="217" height="151" rx="7" fill="none" stroke="#fff6dc" stroke-opacity=".6" stroke-width="1"/>
+  <g transform="translate(36 40)"><circle r="24" fill="#2a1a0a" opacity=".35" cy="2"/><circle r="23" fill="url(#cf-gold)" stroke="#6b4a10" stroke-width="1.5"/><circle r="18" fill="none" stroke="#fff6d0" stroke-opacity=".8" stroke-width="1.5"/>
+    <text y="9" text-anchor="middle" font-size="27" fill="#3b2a08" ${FONT}>${c.points}</text></g>
+  ${prodGem}
+  <g transform="translate(125 14)"><path d="M-22 -9 H22 L27 0 L22 9 H-22 L-27 0Z" fill="url(#cf-gold)" stroke="#6b4a10" stroke-width="1.2"/><text y="5" text-anchor="middle" font-size="${plaque.length > 2 ? 12 : 13}" fill="#3b2a08" ${FONT}>${plaque}</text></g>
+  <g>
+    <path d="M2 168 L22 168 L22 196 L2 196 L10 182Z" fill="${f2}" stroke="#2a1a0a" stroke-opacity=".5"/><path d="M248 168 L228 168 L228 196 L248 196 L240 182Z" fill="${f2}" stroke="#2a1a0a" stroke-opacity=".5"/>
+    <path d="M22 196 L30 202 L30 196Z M228 196 L220 202 L220 196Z" fill="#2a1a0a" opacity=".55"/>
+    <rect x="18" y="162" width="214" height="34" rx="3" fill="url(#cf-ribbon-${key})" stroke="#2a1a0a" stroke-opacity=".55"/>
+    <rect x="18" y="165" width="214" height="2" fill="#fff" opacity=".35"/>
+    <text x="125" y="186" text-anchor="middle" font-size="${nameSize}" fill="#fffaf0" stroke="#2a1a0a" stroke-opacity=".55" stroke-width="3" paint-order="stroke" ${FONT}>${name}</text>
+  </g>
+  <text x="125" y="216" text-anchor="middle" font-size="12" fill="#8a7350" letter-spacing="1" ${FONT}>필요한 자원</text>
+  ${tokens}
+  ${lower}
+  </svg>`;
 }
