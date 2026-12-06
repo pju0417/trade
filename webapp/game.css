@@ -1074,19 +1074,21 @@
 }
 /* 보드게임 카드 앞면 SVG(사용자 2026-12-06, card-art.js cardFace): 버튼은 틀만, 그림자·고르기·살 수 있음 표시 */
 .game .v2-card { aspect-ratio: 5 / 7; padding: 0; border: 0; border-radius: 13px; background: none; overflow: visible; display: block;
-  box-shadow: none; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .45)); transition: transform .12s ease, filter .12s ease; }
+  box-shadow: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .32)); transition: transform .12s ease, filter .12s ease; }
 .game .v2-card .cf { display: block; width: 100%; height: 100%; }
 .game .v2-card.t2, .game .v2-card.t3 { box-shadow: none; }
-.game .v2-card.can { box-shadow: none; filter: drop-shadow(0 0 5px #8fd694) drop-shadow(0 0 3px #8fd694) drop-shadow(0 4px 5px rgba(0, 0, 0, .45)); }
+.game .v2-card.can { box-shadow: 0 0 0 2px var(--hud-good); }
 .game .v2-card.on { outline: 3px solid var(--hud-gold); outline-offset: 3px; transform: translateY(-4px); }
-.game .v2-card:hover { transform: translateY(-4px) rotate(-.6deg); }
+.game .v2-card:hover { transform: translateY(-3px) rotate(-.35deg); }
 .game .v2-card .v2-where { top: 38%; }
-.game .cf-text { font-family: var(--game-font); font-size: 15px; color: #4a3a22; text-align: center; line-height: 1.3; display: flex; align-items: center; justify-content: center; height: 100%; }
-.game .v2-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 176px)); gap: 14px; }
+.game .cf-text { font-family: var(--game-font); font-size: 17px; font-weight: 400; color: #fff7e7; text-align: center; line-height: 1.18; word-break: keep-all; display: flex; align-items: center; justify-content: center; height: 100%; }
+.game .v2-cards { grid-template-columns: repeat(auto-fill, minmax(176px, 200px)); gap: 14px; }
 .game .v2-cards.small { grid-template-columns: repeat(auto-fill, minmax(118px, 136px)); gap: 10px; }
+.game .v2-pick-card { width: 176px; }
 @media (max-width: 700px) {
   .game .v2-cards, .game .v2-cards.small { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .game .v2-pick-card { width: 170px; }
 }
-.game .v2-cards { grid-template-columns: repeat(auto-fill, minmax(176px, 200px)); }
-.game .v2-pick-card { width: 176px; }
-@media (max-width: 700px) { .game .v2-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .game .v2-pick-card { width: 170px; } }
+@media (max-width: 480px) {
+  .game .v2-cards, .game .v2-cards.small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
