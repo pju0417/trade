@@ -34,6 +34,43 @@ export function createV2(ctx) {
   const bundleTxt = (cnt) => Object.entries(cnt).filter(([, q]) => q).map(([r, q]) => `${label(r)} ${q}`).join(' + ');
   const pileHtml = (cnt, coins) => `${Object.entries(cnt).filter(([, q]) => q).map(([r, q]) => `<span class="v2-chip">${icon(r)}<b>${q}</b></span>`).join('')}${coins ? coin(coins) : ''}` || '<span class="v2-none">없음</span>';
 
+  // ---------------------------------------------------------------- 장바구니·진행 표시(화면만, 규칙 그대로, 사용자 2026-12-06)
+  // 장바구니 = 교환 단계에 '이번에 지을 것' 1장을 담아 두는 화면 메모(엔진의 찜하기와 다름). 교환 창 위에 보이고,
+  // 나라를 고르면 모자란 자원을 '받을 것'에 채운다. 짓기 단계에는 담은 카드를 먼저 골라 둔다.
+  const cart = () => { const c = cardById(ctx.drafts['v2-cart']); return c && S().phase !== 'finished' ? c : null; };
+  const cartMiss = (c) => Object.entries(c?.missing || {}).filter(([, q]) => q);
+  function steps() {
+    const s = S();
+    if (s.phase === 'finished') return '';
+    const now = exchange() ? 1 : 2;
+    const st = (i, t) => `<span class="${i === now ? 'on' : i < now ? 'done' : ''}">${t}</span>`;
+    const c = cart(), miss = cartMiss(c);
+    const todo = exchange()
+      ? (!c ? '지을 시설을 골라 <b>장바구니</b>에 담아요.' : miss.length || c.coins_short ? '모자란 자원을 <b>교환</b>으로 구해요. 다 모이면 준비 완료!' : '다 모였어요! <b>준비 완료</b>를 누르면 짓기 단계예요.')
+      : s.bought_this_round ? '다 지었어요. <b>준비 완료</b>!' : '<b>1장</b>을 지어요(없으면 찜하기나 그냥 준비 완료).';
+    return `<div class="v2-steps" aria-label="이번 라운드 순서">${st(1, '① 교환')}<i>›</i>${st(2, '② 짓기')}<i>›</i>${st(3, `③ 정산 · 식량 ${foodHave()}/${s.food_need}`)}</div><p class="v2-todo">${todo}</p>`;
+  }
+  function cartPanel(where) {
+    const s = S(), c = cart();
+    if (!c) return where === 'swap' && exchange() ? `<p class="v2-cart empty">장바구니가 비었어요. <button class="btn ghost" data-act="win" data-win="cards">시설·정책에서 담기</button></p>` : '';
+    const price = c.price || c.cost;
+    const need = Object.entries(price).filter(([, q]) => q).map(([r, q]) => {
+      const miss = c.missing?.[r] || 0;
+      return `<span class="v2-cost${miss ? ' miss' : ''}" title="${esc(label(r))} ${q}개 필요 · 가진 것 ${s.stock[r]}">${icon(r)}<b>${Math.min(s.stock[r], q)}/${q}</b></span>`;
+    }).join('') + (c.coins ? `<span class="v2-cost coins${c.coins_short ? ' miss' : ''}">${uiIcon('coin', 'coin')}<b>${Math.min(s.coins, c.coins)}/${c.coins}</b></span>` : '');
+    const ready = !cartMiss(c).length && !c.coins_short;
+    const go = where === 'swap' && swapTo() && cartMiss(c).length && exchange() ? `<button class="btn ghost" data-act="v2-fill">모자란 것 받을 것에 넣기</button>` : '';
+    return `<div class="v2-cart${ready ? ' ready' : ''}"><span class="v2-cart-tag">${uiIcon('goals')} 장바구니</span>
+      <b class="v2-cart-name">${esc(c.name)}</b><span class="v2-cart-need">${need}</span>
+      <span class="v2-cart-st">${ready ? (buying() ? '지금 지을 수 있어요' : '다 모였어요') : `모자람: ${cartMiss(c).map(([r, q]) => `${esc(label(r))} ${q}`).join(', ')}${c.coins_short ? `${cartMiss(c).length ? ', ' : ''}금화 ${c.coins_short}` : ''}`}</span>
+      ${go}<button class="btn ghost v2-cart-x" data-act="v2-uncart" aria-label="장바구니 비우기" title="장바구니 비우기">${uiIcon('cross')}</button></div>`;
+  }
+  // 고른 나라에서 장바구니에 모자란 자원을 '받을 것'에 넣는다(그 나라가 가진 만큼)
+  function fillFromCart(to) {
+    const them = S().others[to]?.stock || {};
+    for (const [r, q] of cartMiss(cart())) { const n = Math.min(q, them[r] || 0); if (n) ctx.drafts['sw-get-' + r] = String(n); }
+  }
+
   // ---------------------------------------------------------------- 위쪽 막대
   function top() {
     const s = S();
@@ -97,7 +134,8 @@ export function createV2(ctx) {
     const reserved = s.reserved.some((x) => x.id === c.id);
     const canBuy = c.can_buy && buying() && !s.bought_this_round && s.is_student;
     const why = !s.is_student ? 'AI가 운영 중이에요'
-      : !buying() ? '짓기 단계에 지어요'
+      : exchange() ? '담아 두고 교환하면 ② 짓기 단계에 지어요'
+      : !buying() ? ''
         : s.bought_this_round ? '이번 라운드에는 이미 지었어요'
           : c.kind === 'policy' && s.policies.length >= s.rule.policy_max ? `정책은 ${s.rule.policy_max}개까지예요`
             : c.kind === 'policy' && s.policies.some((p) => p.key === c.key) ? '같은 정책은 한 번만'
@@ -108,7 +146,8 @@ export function createV2(ctx) {
         <p><b>${esc(c.name)}</b> · 점수 ${c.points}${c.kind === 'industry' ? ` · 지으면 ${esc(label(c.prod))} 생산 라운드마다 +1, 다음 짓는 값 ${esc(label(c.prod))} 1개 할인` : ''}</p>
         ${miss.length ? `<p class="v2-miss">모자란 것: ${miss.map(([r, q]) => `${icon(r)} ${esc(label(r))} ${q}개`).join(' · ')}${c.coins_short ? ` · 금화 ${c.coins_short}` : ''}</p>` : c.coins_short ? `<p class="v2-miss">금화 ${c.coins_short}개 모자라요</p>` : '<p class="v2-ok">지금 살 수 있어요</p>'}
         <p class="v2-pick-go">
-          <button class="btn" data-act="v2-buy" data-card="${c.id}" ${canBuy ? '' : 'disabled'}>${VERB(c)}</button>
+          ${exchange() ? (ctx.drafts['v2-cart'] === c.id ? `<button class="btn ghost" data-act="v2-uncart">장바구니에서 빼기</button>` : `<button class="btn" data-act="v2-cart" data-card="${c.id}">장바구니 담기</button>`)
+            : `<button class="btn" data-act="v2-buy" data-card="${c.id}" ${canBuy ? '' : 'disabled'}>${VERB(c)}</button>`}
           ${c.kind === 'industry' && !reserved ? `<button class="btn ghost" data-act="v2-reserve" data-card="${c.id}" ${buying() && s.reserved.length < s.rule.reserve_max && s.is_student ? '' : 'disabled'} title="내 앞에 두면 다른 나라가 못 사요(${s.rule.reserve_max}장까지)">찜하기</button>` : ''}
           ${miss.length && exchange() ? `<button class="btn ghost" data-act="v2-seek" data-card="${c.id}">교환으로 구하기</button>` : ''}
         </p>${why ? `<p class="win-note">${esc(why)}</p>` : ''}</div></div>`;
@@ -119,8 +158,7 @@ export function createV2(ctx) {
     const pol = `<div class="v2-row"><h4>정책 <small>${s.policies.length}/${s.rule.policy_max}개</small></h4><div class="v2-cards">${s.policy_table.map((c) => cardHtml(c)).join('')}</div></div>`;
     const res = s.reserved.length ? `<div class="v2-row mine"><h4>찜한 시설 <small>${s.reserved.length}/${s.rule.reserve_max}</small></h4><div class="v2-cards">${s.reserved.map((c) => cardHtml(c, '찜함')).join('')}</div></div>` : '';
     const tiles = `<div class="v2-row tiles"><h4>국제기구 <small>조건을 채우면 ${s.rule.tile_points}점</small></h4><div class="v2-tiles">${s.tile_progress.map((t) => `<div class="v2-tile${t.done ? ' done' : ''}"><b>${esc(t.name)}</b><small>${esc(t.text)}</small></div>`).join('') || '<p class="win-note">남은 타일이 없어요.</p>'}</div></div>`;
-    const note = buying() ? (s.bought_this_round ? '이번 라운드에 지었어요. 준비 완료를 눌러요.' : '시설 1곳을 짓거나 정책 1개를 펼치거나, 찜하거나, 그냥 넘어가요.') : exchange() ? '지금은 교환 단계. 지을 것을 정하고 모자란 자원을 다른 나라와 바꿔요.' : '';
-    return ['시설·정책', `${note ? `<p class="v2-tip">${esc(note)}</p>` : ''}${pickPanel()}${res}${rows}${pol}${tiles}`];
+    return ['시설·정책', `${steps()}${cardPick ? '' : cartPanel('cards')}${pickPanel()}${res}${rows}${pol}${tiles}`];
   }
 
   // ---------------------------------------------------------------- 교환
@@ -159,10 +197,12 @@ export function createV2(ctx) {
       <li>${uiIcon('coin', 'coin')}<span class="v2-us-name">금화</span><b>${s.coins}</b></li></ul></aside>`;
     let right;
     if (!to) {
-      const others = s.countries.filter((n) => n !== s.country);
+      const want = cartMiss(cart()).map(([r]) => r);
+      const has = (n) => want.reduce((t, r) => t + Math.min(s.others[n].stock[r], cart().missing[r]), 0);
+      const others = s.countries.filter((n) => n !== s.country).sort((a, b) => (want.length ? has(b) - has(a) : 0));
       right = `<h4 class="v2-them-title">${exchange() ? '교환할 나라를 골라요' : '나라들의 창고'}</h4>
         <ul class="v2-nations">${others.map((n) => `<li><button data-act="v2-to" data-to="${n}" style="--nc:${countryColor(n)}" ${exchange() ? '' : 'disabled'}>
-          <span class="v2-nat-name">${countryFlag(n)}<b>${esc(gname(n))}</b><small>${kind(n)}</small></span>
+          <span class="v2-nat-name">${countryFlag(n)}<b>${esc(gname(n))}</b><small>${kind(n)}</small>${want.length && has(n) ? `<em class="v2-has">장바구니 자원 ${has(n)}개</em>` : ''}</span>
           <span class="v2-nat-stock">${stockChips(s.others[n].stock, s.others[n].coins)}</span></button></li>`).join('')}</ul>
         ${exchange() ? '' : '<p class="win-note">교환은 교환 단계에 해요.</p>'}`;
     } else {
@@ -186,7 +226,7 @@ export function createV2(ctx) {
         <p class="nego-go"><button class="btn ghost" data-act="v2-clear">비우기</button> <button class="btn" data-act="v2-offer">${uiIcon('mail')} 교환 걸기</button></p>
         <p class="v2-tip">${s.students.includes(to) ? '학생 나라는 상대가 수락해야 바뀌어요.' : 'AI 나라는 바로 답해요.'}</p>` : '<p class="win-note">교환은 교환 단계에 해요.</p>'}`;
     }
-    const form = `<div class="v2-swap swap-form">${us}<section class="v2-them">${right}</section></div>`;
+    const form = `${steps()}${cartPanel('swap')}<div class="v2-swap swap-form">${us}<section class="v2-them">${right}</section></div>`;
     const inc = s.offers.filter(incoming).length;
     const tab = ctx.drafts['sw-tab'] === 'got' ? 'got' : 'make';
     const tabs = `<div class="v2-tabs" role="tablist"><button role="tab" data-act="v2-tab" data-tab="make" aria-selected="${tab === 'make'}">${uiIcon('mail')} 교환 걸기</button><button role="tab" data-act="v2-tab" data-tab="got" aria-selected="${tab === 'got'}">받은 제안${inc ? ` <b class="v2-tab-n">${inc}</b>` : ''}</button></div>`;
@@ -283,7 +323,7 @@ export function createV2(ctx) {
         <div class="intro-box main"><small>대표 자원</small><b>${icon(s.main)} ${esc(label(s.main))}</b></div>
         <div class="intro-box"><small>라운드마다 만드는 것</small><b>${prod.map((r) => `${icon(r)} ${esc(label(r))} ${s.production[r]}`).join('<br>')}</b></div>
         <div class="intro-box need"><small>교환으로 구할 것</small><b>${need.map((r) => `${icon(r)} ${esc(label(r))}`).join('<br>')}</b></div>
-        <div class="intro-box"><small>한 라운드</small><b>교환 → 짓기</b><p>끝에 식량(밀·바나나)을 먹어요</p></div>
+        <div class="intro-box"><small>한 라운드</small><b>① 교환 → ② 짓기 → ③ 정산</b><p>장바구니에 지을 것을 담고, 모자란 자원을 바꿔요. 끝에 식량을 먹어요</p></div>
       </div>`;
   }
 
@@ -304,6 +344,7 @@ export function createV2(ctx) {
   function seek(id) {
     const s = S(), c = cardById(id); if (!c) return true;
     clearSwap();
+    if (exchange()) ctx.drafts['v2-cart'] = id;
     const miss = Object.entries(c.missing || {}).filter(([, q]) => q);
     for (const [r, q] of miss) ctx.drafts['sw-get-' + r] = String(q);
     const best = s.countries.filter((n) => n !== s.country).sort((x, y) => miss.reduce((t, [r]) => t + s.others[y].stock[r] - s.others[x].stock[r], 0))[0];
@@ -324,7 +365,10 @@ export function createV2(ctx) {
     const me = ctx.me();
     const s = S();
     if (a === 'v2-pick') { cardPick = cardPick === el.dataset.card ? null : el.dataset.card; ctx.draw(); return true; }
-    if (a === 'v2-to') { if (ctx.drafts['sw-to'] !== el.dataset.to) clearSwap(); ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.draw(); return true; }
+    if (a === 'v2-to') { if (ctx.drafts['sw-to'] !== el.dataset.to) { clearSwap(); fillFromCart(el.dataset.to); } ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.draw(); return true; }
+    if (a === 'v2-cart') { ctx.drafts['v2-cart'] = el.dataset.card; cardPick = null; ctx.draw(); return true; }
+    if (a === 'v2-uncart') { delete ctx.drafts['v2-cart']; ctx.draw(); return true; }
+    if (a === 'v2-fill') { const to = swapTo(); if (to) { for (const k of Object.keys(ctx.drafts)) if (/^sw-get-/.test(k)) delete ctx.drafts[k]; fillFromCart(to); } ctx.draw(); return true; }
     if (a === 'v2-back') { delete ctx.drafts['sw-to']; reply = null; ctx.draw(); return true; }
     if (a === 'v2-dir') { ctx.drafts['sw-dir'] = el.dataset.dir; ctx.draw(); return true; }
     if (a === 'v2-tab') { ctx.drafts['sw-tab'] = el.dataset.tab; ctx.draw(); return true; }
@@ -356,6 +400,7 @@ export function createV2(ctx) {
 
   function onPhase(phase) {
     reply = null; cardPick = null;
+    if (phase === 'buy' && cart()) cardPick = cart().id;   // 짓기 단계: 장바구니 카드를 골라 둔다
     return phase === 'finished' ? 'result' : 'cards';
   }
 

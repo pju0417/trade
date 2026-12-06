@@ -1654,14 +1654,14 @@ function createWorldMap(container, THREE, opts) {
         l.el.style.minWidth = '104px'; l.el.style.padding = '6px 9px 6px 8px'; l.el.style.borderRadius = '5px'; l.el.style.textAlign = 'left'; l.el.style.boxShadow = '0 3px 12px rgba(7,28,40,0.35)';
         l.el.style.background = isMe ? 'linear-gradient(115deg,rgba(56,92,67,0.94),rgba(33,62,53,0.94))' : 'linear-gradient(115deg,rgba(242,229,188,0.93),rgba(215,199,154,0.93))';
         l.el.style.border = isMe ? '2px solid #efd08b' : '1px solid rgba(147,167,135,0.8)'; l.el.style.color = isMe ? '#fff1c6' : '#1f2a24';
-        l.el.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:5px;">' + (FLAG_BASE ? flagHtml(n, 13) : '') + esc(names[n.key] || n.ko) + '</span><span style="font-size:10px;font-weight:600;opacity:0.75;">' + kind + '</span></div><div style="font-size:12px;font-weight:600;margin-top:2px;">' + (GOODS[main] ? gi(main) + ' ' + GOODS[main].ko : '') + (lv ? ' <b>Lv.' + lv + '</b>' : '') + '</div>';
+        setHtml(l.el, '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:5px;">' + (FLAG_BASE ? flagHtml(n, 13) : '') + esc(names[n.key] || n.ko) + '</span><span style="font-size:10px;font-weight:600;opacity:0.75;">' + kind + '</span></div><div style="font-size:12px;font-weight:600;margin-top:2px;">' + (GOODS[main] ? gi(main) + ' ' + GOODS[main].ko : '') + (lv ? ' <b>Lv.' + lv + '</b>' : '') + '</div>');
         return;
       }
       var badge = isMe ? '<span style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#2f6fd6;color:#ffffff;font-size:10px;vertical-align:2px;">우리 나라</span>' : stu ? '<span style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#1f2933;color:#ffffff;font-size:10px;vertical-align:2px;">학생</span>' : '';
-      l.el.innerHTML = '<div style="font-weight:800;font-size:14px;letter-spacing:0.5px;color:#1d2731;text-shadow:0 0 3px #ffffff,0 0 3px #ffffff,0 0 2px #ffffff;">' + esc(names[n.key] || n.ko) + badge + '</div><div style="font-size:11px;font-weight:700;color:#3a4652;text-shadow:0 0 3px #ffffff,0 0 3px #ffffff;">' + levelsLine(n) + '</div>';
+      setHtml(l.el, '<div style="font-weight:800;font-size:14px;letter-spacing:0.5px;color:#1d2731;text-shadow:0 0 3px #ffffff,0 0 3px #ffffff,0 0 2px #ffffff;">' + esc(names[n.key] || n.ko) + badge + '</div><div style="font-size:11px;font-weight:700;color:#3a4652;text-shadow:0 0 3px #ffffff,0 0 3px #ffffff;">' + levelsLine(n) + '</div>');
     });
-    portLabels.forEach(function (l) { var n = l.p.n; l.el.innerHTML = flagHtml(n, 12) + ' ' + esc(names[n.key] || n.ko) + ' 항구'; });
-    capLabels.forEach(function (l) { l.el.innerHTML = (GAME ? svgI('capital', 13, '#5b4a2f') : '🏛️') + ' ' + esc(names[l.s.n.key] || l.s.n.ko) + ' 수도'; });
+    portLabels.forEach(function (l) { var n = l.p.n; setHtml(l.el, flagHtml(n, 12) + ' ' + esc(names[n.key] || n.ko) + ' 항구'); });
+    capLabels.forEach(function (l) { setHtml(l.el, (GAME ? svgI('capital', 13, '#5b4a2f') : '🏛️') + ' ' + esc(names[l.s.n.key] || l.s.n.ko) + ' 수도'); });
   }
   var hasPanel = opts.panel !== false;
   var panel = el('div', 'position:absolute;left:12px;top:12px;width:258px;background:rgba(255,255,255,0.94);border:1px solid #d5dce3;border-radius:14px;box-shadow:0 4px 16px rgba(20,30,40,0.14);padding:12px 14px;pointer-events:auto;font-size:12px;line-height:1.5;' + (hasPanel ? '' : 'display:none;'));
@@ -1690,7 +1690,9 @@ function createWorldMap(container, THREE, opts) {
 
   var natBar = el('div', 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);display:flex;gap:6px;overflow-x:auto;padding:6px;border-radius:' + (GAME ? 10 : 14) + 'px;pointer-events:auto;' + TH.panel + (opts.nationBar === false ? 'display:none;' : ''));
   var natBtns = NATIONS.map(function (n) { var b = el('button', 'flex:none;border:none;border-radius:' + (GAME ? 6 : 10) + 'px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit;display:flex;align-items:center;gap:5px;' + TH.chip + 'border-bottom:4px solid ' + n.color + ';'); b.addEventListener('click', function () { flyToNation(n.key); }); natBar.appendChild(b); return b; });
-  function refreshNatBar() { natBtns.forEach(function (b, i) { var n = NATIONS[i]; b.innerHTML = flagHtml(n, 13) + ' ' + esc(names[n.key] || n.ko) + (me === n.key ? (GAME ? '' : ' ★') : ''); if (GAME) b.style.outline = me === n.key ? '2px solid #e9c46a' : 'none'; }); }
+  // 같은 내용이면 다시 쓰지 않는다(국기 그림을 새로 만들면 깜박인다, 2026-12-06)
+  function setHtml(e, h) { if (e._html !== h) { e._html = h; e.innerHTML = h; } }
+  function refreshNatBar() { natBtns.forEach(function (b, i) { var n = NATIONS[i]; setHtml(b, flagHtml(n, 13) + ' ' + esc(names[n.key] || n.ko) + (me === n.key ? (GAME ? '' : ' ★') : '')); if (GAME) b.style.outline = me === n.key ? '2px solid #e9c46a' : 'none'; }); }
   if (opts.natBar === false) natBar.style.display = 'none'; // 게임 화면이 좁을 때 아래쪽 나라 버튼 줄을 숨긴다
   natBar.className = 'wm-natbar'; ui.appendChild(natBar);
 
@@ -2012,12 +2014,13 @@ function createWorldMap(container, THREE, opts) {
   // ───────────────────────── 게임 상태 연결 ─────────────────────────
   function setProfiles(p) { profiles = p || {}; rebuildProps(); refreshLabels(); if (terrU.uSel.value >= 0) selectNation(terrU.uSel.value); }
   function setMe(key) { me = NK[key] ? key : null; terrU.uMe.value = me ? NK[me].i : -1; refreshLabels(); refreshNatBar(); }
+  var lastProfiles = null, lastTrades = null;
   function update(state) {
     if (!state) return;
     if (state.names) { for (var k in state.names) if (NK[k]) names[k] = state.names[k]; refreshNatBar(); }
     if (state.country !== undefined) setMe(state.country);
-    if (state.profiles) setProfiles(state.profiles); else refreshLabels();
-    if (state.world_trades) setTrades(state.world_trades);
+    if (state.profiles) { var ps = JSON.stringify(state.profiles); if (ps !== lastProfiles) { lastProfiles = ps; setProfiles(state.profiles); } } else refreshLabels();
+    if (state.world_trades) { var ts = JSON.stringify(state.world_trades); if (ts !== lastTrades) { lastTrades = ts; setTrades(state.world_trades); } }   // 같은 상태면 건물·뱃길을 다시 만들지 않는다
     if (state.round != null) infoText = (state.round ? state.round + '라운드' : '') + (state.phase_label ? ' · ' + state.phase_label : '');
   }
 

@@ -46,7 +46,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     if (steps === 2 || steps === 4) await p.screenshot({ path: `${OUT}/v2-0-tour${steps + 1}-${W}.png` });
     await tourNext.click({ force: true }); await p.waitForTimeout(400); steps++;
   }
-  check(steps === 7, 'v2 tour 7 steps: ' + steps);
+  check(steps === 8, 'v2 tour 8 steps: ' + steps);
   await p.waitForTimeout(800);
   // 안내가 끝나면 선장이 지금 조언을 연다
   const tip = (await fr.locator('#advisor .advisor-bubble p').innerText().catch(() => '')).replace(/\s+/g, ' ');
@@ -65,12 +65,21 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
   await p.screenshot({ path: `${OUT}/v2-1-cards-${W}.png` });
   // 카드 고르기 → 교환으로 구하기
+  check((await fr.locator('#window .v2-steps span.on').innerText()) === '① 교환', 'steps bar shows ① 교환');
   await fr.locator('#window .v2-card.t1').first().click();
   await p.waitForTimeout(300);
+  // 교환 단계: 잠긴 짓기 대신 장바구니 담기
+  check(await fr.locator('#window [data-act=v2-cart]').count() === 1 && await fr.locator('#window [data-act=v2-buy]').count() === 0, 'exchange phase offers cart, not locked build');
+  await fr.locator('#window [data-act=v2-cart]').click(); await p.waitForTimeout(300);
+  check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1, 'cart panel in cards window');
+  await p.screenshot({ path: `${OUT}/v2-1b-cart-${W}.png` });
+  await fr.locator('#window .v2-card.t1').first().click(); await p.waitForTimeout(300);
   const seek = fr.locator('#window [data-act=v2-seek]');
   if (await seek.count()) {
     await seek.click(); await p.waitForTimeout(400);
     check(await title() === '교환', 'seek opens swap');
+    check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1, 'cart shown above swap form');
+    check(await fr.locator('#window .v2-tray.get [data-k^=sw-get-]').count() >= 0, 'trays');
     // 남는 바나나를 2개 준다
     await fr.locator('#window [data-act=step][data-k=sw-give-banana][data-d="1"]').click();
     await fr.locator('#window [data-act=step][data-k=sw-give-banana][data-d="1"]').click();

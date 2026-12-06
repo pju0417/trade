@@ -1092,3 +1092,23 @@
 @media (max-width: 480px) {
   .game .v2-cards, .game .v2-cards.small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* v2 한 라운드 순서 표시 + 장바구니(화면만, 2026-12-06) */
+.game .v2-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 4px; font-family: var(--game-font); }
+.game .v2-steps span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--hud-muted); box-shadow: inset 0 0 0 1px var(--hud-line); }
+.game .v2-steps span.on { background: var(--hud-gold); color: #2a1d08; box-shadow: none; }
+.game .v2-steps span.done { color: var(--hud-good); }
+.game .v2-steps i { color: var(--hud-muted); font-style: normal; }
+.game .v2-todo { margin: 0 0 8px; color: var(--hud-text); font-size: .92rem; }
+.game .v2-cart { position: relative; padding-right: 40px !important; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin: 0 0 10px; border-radius: 12px; background: rgba(233, 196, 106, .1); box-shadow: inset 0 0 0 1px rgba(233, 196, 106, .45); }
+.game .v2-cart.ready { background: rgba(120, 200, 140, .12); box-shadow: inset 0 0 0 1px rgba(120, 200, 140, .55); }
+.game .v2-cart.empty { padding-right: 10px !important; color: var(--hud-muted); font-size: .9rem; }
+.game .v2-cart-tag { display: inline-flex; align-items: center; gap: 4px; font-family: var(--game-font); color: var(--hud-gold); }
+.game .v2-cart-tag .ui-icon { width: 18px; height: 18px; }
+.game .v2-cart-name { font-family: var(--game-font); font-weight: 400; font-size: 1.05rem; }
+.game .v2-cart-need { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.game .v2-cart-st { color: var(--hud-muted); font-size: .88rem; }
+.game .v2-cart.ready .v2-cart-st { color: var(--hud-good); }
+.game .v2-cart .v2-cart-x { position: absolute; top: 6px; right: 6px; padding: 4px; min-width: 0; }
+.game .v2-cart .v2-cart-x .ui-icon { width: 16px; height: 16px; }
+.game .v2-has { font-style: normal; font-size: .75rem; padding: 1px 6px; border-radius: 999px; background: rgba(233, 196, 106, .2); color: var(--hud-gold); }

@@ -56,7 +56,7 @@ export function adviceFor2(S, stage = 'coach') {
     if (inc.length) R('offer', '', `교환 제안이 <b>${inc.length}개</b> 왔어요. 이득인지 보고 답해요.`, ['받은 제안 보기', 'swap:got']);
     if (over > 0) R('cap', 'warn', `창고가 넘쳐요(<b>${S.stock_total}/${S.rule.cap}</b>). 넘친 것은 1금화에 팔리니 남는 자원을 바꿔요.`, ['교환 열기', 'swap']);
     if (best) T('can-' + best.id, 'happy', coach
-      ? `지금 자원으로 <b>${esc(best.name)}</b>${jo(best.name, '을', '를')} 지을 수 있어요. 짓기 단계에 지어요.`
+      ? `지금 자원으로 <b>${esc(best.name)}</b>${jo(best.name, '을', '를')} 지을 수 있어요. ② 짓기 단계에 지어요.`
       : '지금 지을 수 있는 카드가 있어요. 무엇을 지을까요?', ['시설·정책 보기', 'cards']);
     if (near) {
       const miss = Object.entries(near.missing).filter(([, q]) => q);
@@ -64,7 +64,7 @@ export function adviceFor2(S, stage = 'coach') {
       T('near-' + near.id, '', coach
         ? `<b>${esc(near.name)}</b>까지 ${miss.map(([r, q]) => `${icon(r)} ${L(r)} <b>${q}개</b>`).join(', ')}만 더 있으면 돼요.${who ? ` <b>${esc(S.names[who])}</b>에 많아요.` : ''}`
         : `<b>${esc(near.name)}</b>에 무엇이 모자랄까요? 누가 가지고 있을까요?`,
-      coach ? ['교환으로 구하기', 'seek:' + near.id] : ['시설·정책 보기', 'cards']);
+      coach ? ['장바구니에 담고 교환', 'seek:' + near.id] : ['시설·정책 보기', 'cards']);
     }
     if (coach && !tips.length) T('ok-ex', 'happy', '교환할 것이 없으면 <b>준비 완료</b>를 눌러요.');
   }
@@ -88,7 +88,8 @@ export function tour2(S, NAME) {
   return [
     { show: '', text: `안녕! 나는 <b>${NAME}</b>이야. ${esc(j(S.label, '을', '를'))} 함께 키워 보자!` },
     { show: '', target: '#hud-top .hud-stock', text: '위쪽은 <b>창고</b>야. 자원은 라운드마다 생기고, <b>12개</b>까지 둘 수 있어.' },
-    { show: 'cards', target: '#window', text: '자원을 내고 <b>시설</b>을 짓거나 <b>정책</b>을 펼치면 점수가 올라. 라운드에 한 장!' },
+    { show: 'cards', target: '#window', text: '자원을 내고 <b>시설</b>을 짓거나 <b>정책</b>을 펼치면 점수가 올라. 지을 것을 <b>장바구니</b>에 담아 둬!' },
+    { show: 'cards', target: '#window .v2-steps', text: '라운드는 <b>① 교환 → ② 짓기 → ③ 정산</b> 순서야. 지금 할 일은 여기 적혀 있어.' },
     { show: 'swap', target: '#window', text: '모자란 자원은 다른 나라와 <b>교환</b>해.' },
     { show: '', target: '#hud-top .v2-food', text: '라운드 끝에 국민이 <b>식량</b>을 먹어. 모자라면 생활 점수가 떨어져.' },
     { show: '', target: '#hud-turn', text: '할 일을 마치면 <b>준비 완료</b>를 눌러.' },
