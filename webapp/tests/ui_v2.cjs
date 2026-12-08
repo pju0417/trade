@@ -114,8 +114,8 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   await fr.locator('#window .v2-offers li.incoming [data-act=v2-respond][data-acc="0"]').first().click(); await p.waitForTimeout(400);
   check((await fr.locator('#window .v2-offers li.incoming').count()) === incN - 1, 'reject removes from incoming');
   await fr.locator('#window [data-act=v2-tab][data-tab=make]').click(); await p.waitForTimeout(300);
-  // 알림판·결과 카드 닫기(결과 카드는 버튼, 알림판은 눌러도 닫힘)
-  const closeStage = async () => { for (let i = 0; i < 4; i++) { const b = fr.locator('#fun:not([hidden]) [data-v2s=next]').last(); if (!(await b.count())) break; await b.click({ force: true }); await p.waitForTimeout(250); } };
+  // 알림판·결과 카드 닫기(결과 카드는 버튼, 알림판은 눌러도 닫힘. 알림판은 저절로 닫히는 중일 수 있다)
+  const closeStage = async () => { for (let i = 0; i < 4; i++) { const b = fr.locator('#fun:not([hidden]) [data-v2s=next]:visible').last(); if (!(await b.count())) break; await b.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(250); } };
   let bought = 0;
   for (let round = 1; round <= 8; round++) {
     // 교환 단계 → 준비 완료
@@ -154,4 +154,4 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   await b.close();
   if (fail.length) { console.log('FAILED: ' + fail.join('; ')); process.exit(1); }
   console.log('all checks passed');
-})().catch((e) => { console.log('FAIL', e.message.split('\n')[0], fail, globalThis.__errs); process.exit(1); });
+})().catch((e) => { console.log('FAIL', e.message.split('\n')[0], (e.stack.match(/ui_v2.cjs:\d+/g) || []).join(','), fail, globalThis.__errs); process.exit(1); });

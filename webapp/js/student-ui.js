@@ -909,7 +909,7 @@ function drawIntroScreen() {
 setInterval(() => { if (introOpen) drawIntroScreen(); }, 500);
 function startGame() {
   introOpen = false; markIntro(); drawIntroScreen();
-  if (V2()) v2.stage($('#fun'), false);   // v2: 소개를 닫으면 바로 '1라운드 · 무역' 알림판
+  if (V2()) { v2.stage($('#fun'), false); advisor?.update(S); }   // v2: 소개를 닫으면 바로 '1라운드 · 무역' 알림판
   const home = world?.nations?.find((n) => n.key === S.country);
   const shift = innerWidth > 900 ? START_DIST * 0.22 : 0;
   if (home) world.flyTo(home.center.x - shift, home.center.z, START_DIST, 1.6);
@@ -1084,7 +1084,7 @@ function draw() {
   drawWindow();
   drawToasts();
   drawNeeds();
-  if (V2()) { v2.stage($('#fun'), introOpen); advisor?.update(S); return; }   // v2: 단계 알림판·라운드 결과, 조언은 advisor-v2.js
+  if (V2()) { v2.stage($('#fun'), introOpen); if (!introOpen) advisor?.update(S); return; }   // 소개 화면이 닫힌 뒤 알림판 → 선장   // v2: 단계 알림판·라운드 결과, 조언은 advisor-v2.js
   tutorial?.update(S, win);
   fun?.update(S);      // 라운드 카드를 먼저 그려야 선장이 카드가 닫힐 때까지 기다린다
   advisor?.update(S);
