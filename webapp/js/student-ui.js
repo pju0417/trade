@@ -204,7 +204,7 @@ function drawTop() {
 function drawTurn() {
   if (!S.room || S.phase === 'finished') { render($('#hud-turn'), '', drafts); return; }
   const R = S.room; const mine = R.ready.includes(S.country);
-  const next = { listing: '거래로', trading: '투자로', invest: '다음 라운드로', exchange: '짓기로', buy: '다음 라운드로' }[S.phase] || '다음으로';
+  const next = { listing: '거래로', trading: '투자로', invest: '다음 라운드로', exchange: '개발로', buy: '다음 라운드로' }[S.phase] || '다음으로';
   const phaseIcon = { exchange: 'trading', buy: 'invest' }[S.phase] || S.phase;
   // 턴 다이얼: 바깥 고리 = 준비한 나라 수, 가운데 = 지금 단계 그림, 아래 = 누르면 할 일
   const C = 2 * Math.PI * 46, frac = R.need.length ? R.ready.length / R.need.length : 0;
@@ -909,6 +909,7 @@ function drawIntroScreen() {
 setInterval(() => { if (introOpen) drawIntroScreen(); }, 500);
 function startGame() {
   introOpen = false; markIntro(); drawIntroScreen();
+  if (V2()) v2.stage($('#fun'), false);   // v2: 소개를 닫으면 바로 '1라운드 · 무역' 알림판
   const home = world?.nations?.find((n) => n.key === S.country);
   const shift = innerWidth > 900 ? START_DIST * 0.22 : 0;
   if (home) world.flyTo(home.center.x - shift, home.center.z, START_DIST, 1.6);
@@ -1083,7 +1084,7 @@ function draw() {
   drawWindow();
   drawToasts();
   drawNeeds();
-  if (V2()) { advisor?.update(S); return; }   // v2 조언은 advisor-v2.js
+  if (V2()) { v2.stage($('#fun'), introOpen); advisor?.update(S); return; }   // v2: 단계 알림판·라운드 결과, 조언은 advisor-v2.js
   tutorial?.update(S, win);
   fun?.update(S);      // 라운드 카드를 먼저 그려야 선장이 카드가 닫힐 때까지 기다린다
   advisor?.update(S);

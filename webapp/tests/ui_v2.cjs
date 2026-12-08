@@ -36,6 +36,14 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   p.on('console', (m) => { if (m.type() === 'error') errs.push('console:' + m.text()); });
   await fr.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 30000 });
   await fr.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 90000 });
+  // 단계 알림판: 소개를 닫으면 '1라운드 · 무역'이 화면 전체에 뜨고 저절로 닫힌다
+  const banner = fr.locator('#fun:not([hidden]) .v2-banner');
+  await banner.waitFor({ timeout: 5000 }).catch(() => {});
+  const btxt = (await banner.innerText().catch(() => '')).replace(/\s+/g, ' ');
+  console.log('banner:', btxt);
+  check(btxt.includes('1라운드') && btxt.includes('무역'), 'R1 trade banner');
+  await p.screenshot({ path: `${OUT}/v2-0-banner-${W}.png` });
+  await banner.waitFor({ state: 'detached', timeout: 6000 }).catch(() => fail.push('banner auto-closes'));
   // 선장 첫 안내(v2): 7단계를 끝까지 넘긴다. 단계마다 설명하는 창이 열린다
   const tourNext = fr.locator('[data-adv=tour-next]');
   await tourNext.waitFor({ timeout: 20000 }).catch(() => {});
@@ -65,7 +73,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
   await p.screenshot({ path: `${OUT}/v2-1-cards-${W}.png` });
   // 카드 고르기 → 교환으로 구하기
-  check((await fr.locator('#window .v2-steps span.on').innerText()) === '① 교환', 'steps bar shows ① 교환');
+  check((await fr.locator('#window .v2-steps span.on').innerText()) === '① 무역', 'steps bar shows ① 무역');
   await fr.locator('#window .v2-card.t1').first().click();
   await p.waitForTimeout(300);
   // 교환 단계: 잠긴 짓기 대신 장바구니 담기
@@ -77,7 +85,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   const seek = fr.locator('#window [data-act=v2-seek]');
   if (await seek.count()) {
     await seek.click(); await p.waitForTimeout(400);
-    check(await title() === '교환', 'seek opens swap');
+    check(await title() === '무역', 'seek opens swap');
     check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1, 'cart shown above swap form');
     check(await fr.locator('#window .v2-tray.get [data-k^=sw-get-]').count() >= 0, 'trays');
     // 남는 바나나를 2개 준다
@@ -89,7 +97,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     await p.screenshot({ path: `${OUT}/v2-2-swap-${W}.png` });
   } else console.log('no missing resources on first card');
   // 나라 목록으로 돌아가 다른 나라 고르기
-  if (await title() !== '교환') { await fr.locator('#hud-menu button[data-win=swap]').click(); await p.waitForTimeout(300); }
+  if (await title() !== '무역') { await fr.locator('#hud-menu button[data-win=swap]').click(); await p.waitForTimeout(300); }
   if (await fr.locator('#window [data-act=v2-back]').count()) await fr.locator('#window [data-act=v2-back]').click();
   await p.waitForTimeout(300);
   check((await fr.locator('#window .v2-nations button').count()) === 8, 'nation list 8');
@@ -97,7 +105,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   await fr.locator('#window .v2-nations button[data-to=Grainia]').click(); await p.waitForTimeout(300);
   check((await fr.locator('#window .v2-tray.get li').count()) >= 1, 'picked nation shows trays');
   // 받은 교환 제안은 알림 창 없이 메뉴 숫자 + '받은 제안' 탭으로 본다
-  check((await fr.locator('#toasts', { hasText: '교환 제안' }).count()) === 0, 'no offer toast');
+  check((await fr.locator('#toasts', { hasText: '무역 제안이' }).count()) === 0, 'no offer toast');
   const badge = await fr.locator('#hud-menu button[data-win=swap]').innerText();
   await fr.locator('#window [data-act=v2-tab][data-tab=got]').click(); await p.waitForTimeout(300);
   const incN = await fr.locator('#window .v2-offers li.incoming').count();
@@ -106,12 +114,16 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   await fr.locator('#window .v2-offers li.incoming [data-act=v2-respond][data-acc="0"]').first().click(); await p.waitForTimeout(400);
   check((await fr.locator('#window .v2-offers li.incoming').count()) === incN - 1, 'reject removes from incoming');
   await fr.locator('#window [data-act=v2-tab][data-tab=make]').click(); await p.waitForTimeout(300);
+  // 알림판·결과 카드 닫기(결과 카드는 버튼, 알림판은 눌러도 닫힘)
+  const closeStage = async () => { for (let i = 0; i < 4; i++) { const b = fr.locator('#fun:not([hidden]) [data-v2s=next]').last(); if (!(await b.count())) break; await b.click({ force: true }); await p.waitForTimeout(250); } };
   let bought = 0;
   for (let round = 1; round <= 8; round++) {
     // 교환 단계 → 준비 완료
     await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 });
-    await fr.locator('#hud-top', { hasText: '라운드 · 짓기' }).waitFor({ timeout: 15000 });
-    await p.waitForTimeout(500);
+    await fr.locator('#hud-top', { hasText: '라운드 · 개발' }).waitFor({ timeout: 15000 });
+    await p.waitForTimeout(400);
+    if (round === 1) { check((await banner.innerText().catch(() => '')).includes('개발'), 'R1 develop banner'); await p.screenshot({ path: `${OUT}/v2-3a-devbanner-${W}.png` }); }
+    await closeStage();
     const can = fr.locator('#window .v2-card.can');
     if (await can.count()) {
       await can.first().click(); await p.waitForTimeout(200);
@@ -119,7 +131,16 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     }
     if (round === 2) await p.screenshot({ path: `${OUT}/v2-3-buy-${W}.png` });
     await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 });
-    if (round < 8) await fr.locator('#hud-top', { hasText: `${round + 1}/8라운드` }).waitFor({ timeout: 15000 });
+    if (round < 8) {
+      await fr.locator('#hud-top', { hasText: `${round + 1}/8라운드` }).waitFor({ timeout: 15000 });
+      await p.waitForTimeout(400);
+      const rc = fr.locator('#fun:not([hidden]) .v2-recap');
+      if (round === 1) {
+        check(await rc.count() === 1 && (await rc.innerText()).includes('1라운드 결과') && await rc.locator('.v2-rc li').count() === 9, 'round 1 recap with 9 nations');
+        await p.screenshot({ path: `${OUT}/v2-3c-recap-${W}.png` });
+      }
+      await closeStage();
+    } else { await p.waitForTimeout(400); check(await fr.locator('#fun:not([hidden]) .v2-recap').count() === 1, 'final round recap'); await closeStage(); }
   }
   await fr.locator('#window .win-head h2', { hasText: '결과' }).waitFor({ timeout: 20000 });
   await p.waitForTimeout(500);

@@ -1,4 +1,4 @@
-// v2 규칙(자원 교환 + 시설·정책 카드)용 마루 선장 조언과 첫 안내.
+// v2 규칙(자원 무역 + 시설·정책 카드)용 마루 선장 조언과 첫 안내.
 // advisor-ui.js가 S.rules === 'v2'일 때 부른다. 상태를 읽기만 하고, 버튼은 창을 여는 것까지만 한다.
 // 조언 꼴은 v1과 같다: {id, type: 'rule' | 'strategy', mood, text(html), action?: [버튼 글, onAction 값]}
 // 규칙 경고 = 식량 정산·창고 한도·받은 제안·짓기 기회, 전략 = 무엇을 지을지·누구와 바꿀지(단계에 따라 줄임).
@@ -51,12 +51,12 @@ export function adviceFor2(S, stage = 'coach') {
   const near = nearest(S);
 
   if (S.phase === 'exchange') {
-    if (short) R('food', 'warn', `${icon('wheat')} 식량이 <b>${short}개</b> 모자라요. 라운드 끝에 먹으니 교환으로 구해요.`, ['교환 열기', 'swap']);
+    if (short) R('food', 'warn', `${icon('wheat')} 식량이 <b>${short}개</b> 모자라요. 라운드 끝에 먹으니 무역으로 구해요.`, ['무역 열기', 'swap']);
     const inc = S.offers.filter((o) => o.status === 'pending' && o.to === S.country);
-    if (inc.length) R('offer', '', `교환 제안이 <b>${inc.length}개</b> 왔어요. 이득인지 보고 답해요.`, ['받은 제안 보기', 'swap:got']);
-    if (over > 0) R('cap', 'warn', `창고가 넘쳐요(<b>${S.stock_total}/${S.rule.cap}</b>). 넘친 것은 1금화에 팔리니 남는 자원을 바꿔요.`, ['교환 열기', 'swap']);
+    if (inc.length) R('offer', '', `무역 제안이 <b>${inc.length}개</b> 왔어요. 이득인지 보고 답해요.`, ['받은 제안 보기', 'swap:got']);
+    if (over > 0) R('cap', 'warn', `창고가 넘쳐요(<b>${S.stock_total}/${S.rule.cap}</b>). 넘친 것은 1금화에 팔리니 남는 자원을 바꿔요.`, ['무역 열기', 'swap']);
     if (best) T('can-' + best.id, 'happy', coach
-      ? `지금 자원으로 <b>${esc(best.name)}</b>${jo(best.name, '을', '를')} 지을 수 있어요. ② 짓기 단계에 지어요.`
+      ? `지금 자원으로 <b>${esc(best.name)}</b>${jo(best.name, '을', '를')} 지을 수 있어요. ② 개발 단계에 지어요.`
       : '지금 지을 수 있는 카드가 있어요. 무엇을 지을까요?', ['시설·정책 보기', 'cards']);
     if (near) {
       const miss = Object.entries(near.missing).filter(([, q]) => q);
@@ -64,15 +64,15 @@ export function adviceFor2(S, stage = 'coach') {
       T('near-' + near.id, '', coach
         ? `<b>${esc(near.name)}</b>까지 ${miss.map(([r, q]) => `${icon(r)} ${L(r)} <b>${q}개</b>`).join(', ')}만 더 있으면 돼요.${who ? ` <b>${esc(S.names[who])}</b>에 많아요.` : ''}`
         : `<b>${esc(near.name)}</b>에 무엇이 모자랄까요? 누가 가지고 있을까요?`,
-      coach ? ['장바구니에 담고 교환', 'seek:' + near.id] : ['시설·정책 보기', 'cards']);
+      coach ? ['장바구니에 담고 무역', 'seek:' + near.id] : ['시설·정책 보기', 'cards']);
     }
-    if (coach && !tips.length) T('ok-ex', 'happy', '교환할 것이 없으면 <b>준비 완료</b>를 눌러요.');
+    if (coach && !tips.length) T('ok-ex', 'happy', '무역할 것이 없으면 <b>준비 완료</b>를 눌러요.');
   }
   if (S.phase === 'buy') {
     if (!S.bought_this_round && buyable.length) R('build', 'happy', `지을 수 있는 카드가 <b>${buyable.length}장</b> 있어요. 라운드에 한 장만 지어요.`, ['시설·정책 보기', 'cards']);
-    if (short) R('food-late', 'warn', `식량이 <b>${short}개</b> 모자라 생활 점수가 떨어져요. 다음에는 교환 때 먼저 구해요.`);
+    if (short) R('food-late', 'warn', `식량이 <b>${short}개</b> 모자라 생활 점수가 떨어져요. 다음에는 무역 때 먼저 구해요.`);
     const nextNeed = S.food_plan[S.round + 1];
-    if (nextNeed && foodMade(S) < nextNeed && !short) R('food-next', 'warn', `다음 라운드 식량은 <b>${nextNeed}개</b>인데 우리는 <b>${foodMade(S)}개</b>만 만들어요. 교환할 자원을 남겨 둬요.`);
+    if (nextNeed && foodMade(S) < nextNeed && !short) R('food-next', 'warn', `다음 라운드 식량은 <b>${nextNeed}개</b>인데 우리는 <b>${foodMade(S)}개</b>만 만들어요. 무역할 자원을 남겨 둬요.`);
     const nearInd = near && near.kind === 'industry' && !S.reserved.some((x) => x.id === near.id) && S.reserved.length < S.rule.reserve_max ? near : null;
     if (!S.bought_this_round && !buyable.length && nearInd) T('reserve', '', coach
       ? `지금은 지을 것이 없어요. <b>${esc(nearInd.name)}</b>${jo(nearInd.name, '을', '를')} 찜해 두면 다른 나라가 못 가져가요.`
@@ -89,8 +89,8 @@ export function tour2(S, NAME) {
     { show: '', text: `안녕! 나는 <b>${NAME}</b>이야. ${esc(j(S.label, '을', '를'))} 함께 키워 보자!` },
     { show: '', target: '#hud-top .hud-stock', text: '위쪽은 <b>창고</b>야. 자원은 라운드마다 생기고, <b>12개</b>까지 둘 수 있어.' },
     { show: 'cards', target: '#window', text: '자원을 내고 <b>시설</b>을 짓거나 <b>정책</b>을 펼치면 점수가 올라. 지을 것을 <b>장바구니</b>에 담아 둬!' },
-    { show: 'cards', target: '#window .v2-steps', text: '라운드는 <b>① 교환 → ② 짓기 → ③ 정산</b> 순서야. 지금 할 일은 여기 적혀 있어.' },
-    { show: 'swap', target: '#window', text: '모자란 자원은 다른 나라와 <b>교환</b>해.' },
+    { show: 'cards', target: '#window .v2-steps', text: '라운드는 <b>① 무역 → ② 개발 → ③ 정산</b> 순서야. 지금 할 일은 여기 적혀 있어.' },
+    { show: 'swap', target: '#window', text: '모자란 자원은 다른 나라와 <b>무역</b>해.' },
     { show: '', target: '#hud-top .v2-food', text: '라운드 끝에 국민이 <b>식량</b>을 먹어. 모자라면 생활 점수가 떨어져.' },
     { show: '', target: '#hud-turn', text: '할 일을 마치면 <b>준비 완료</b>를 눌러.' },
     { show: '', target: '#advisor .advisor-face', text: '헷갈리면 나를 눌러!' },

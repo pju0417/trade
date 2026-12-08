@@ -8,7 +8,7 @@ import { goodIcon, uiIcon } from './good-icons.js';
 import { countryFlag } from './country-flags.js';
 
 const KO = { Tropia: '트로피아', Grainia: '그레니아', Oilia: '오일리아', Mechania: '메카니아', Mineria: '미네리아', Technia: '테크니아' };
-const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', exchange: '교환', buy: '짓기', finished: '끝' };
+const PHASE = { listing: '판매 등록', trading: '거래', invest: '투자', exchange: '무역', buy: '개발', finished: '끝' };
 const token = (n, label) => `<span class="nation-token">${countryFlag(n)}${esc(label || KO[n] || n)}</span>`;
 const h2 = (icon, text) => `<h2 class="host-h2"><span class="h2-ico">${uiIcon(icon)}</span>${text}</h2>`;
 const ADVISOR = { many: '많이(매 라운드 코치)', normal: '보통(점점 줄어듦)', alerts: '경고만', off: '끔' };
@@ -74,7 +74,7 @@ function setup() {
     <p><label>예상 학생 수(접속 기기 수) <input data-k="expected" type="number" min="1" size="4" placeholder="자동"></label></p>
     <div class="fields"><label>게임 규칙 <select data-k="rules"><option value="v1">지금 규칙(시장·경영·계약, 9라운드)</option><option value="v2">카드 게임(자원 교환 + 카드, 8라운드, 시험판)</option></select></label>
        <label>AI 수준(카드 게임) <select data-k="ai"><option value="normal">보통</option><option value="strong">강함</option></select></label></div>
-    <p><small>카드 게임: 라운드마다 교환 → 짓기. 자원은 나라끼리 교환만 하고(은행 없음) 시설을 짓거나 정책을 펼쳐, 8라운드 뒤 목표 달성도(발전 50·생활 25·무역 25). 선장 조언·사건 카드·기능 차례로 열기는 아직 지금 규칙에만 있어요. AI 수준 강함은 AI도 학생처럼 카드를 골라요.</small></p>
+    <p><small>카드 게임: 라운드마다 무역 → 개발. 자원은 나라끼리 무역(교환)만 하고(은행 없음) 시설을 짓거나 정책을 펼쳐, 8라운드 뒤 목표 달성도(발전 50·생활 25·무역 25). 사건 카드·기능 차례로 열기는 아직 지금 규칙에만 있어요. AI 수준 강함은 AI도 학생처럼 카드를 골라요.</small></p>
     <div class="fields"><label>진행 방식 <select data-k="mode">${Object.entries(MODE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
        <label>첫 라운드 <select data-k="first"><option value="yes">1라운드는 선생님이 넘김</option><option value="no">1라운드도 같은 방식</option></select></label>
        <label>선장 도움 <select data-k="advisor">${Object.entries(ADVISOR).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
@@ -87,8 +87,8 @@ function setup() {
       <label>판매 등록 <input data-k="t_listing" type="number" min="0"></label>
       <label>거래 <input data-k="t_trading" type="number" min="0"></label>
       <label>투자 <input data-k="t_invest" type="number" min="0"></label>
-      <label>교환(카드 게임) <input data-k="t_exchange" type="number" min="0"></label>
-      <label>짓기(카드 게임) <input data-k="t_buy" type="number" min="0"></label>
+      <label>무역(카드 게임) <input data-k="t_exchange" type="number" min="0"></label>
+      <label>개발(카드 게임) <input data-k="t_buy" type="number" min="0"></label>
       <label>모두 준비 후 기다림 <input data-k="countdown" type="number" min="0" max="30"></label>
     </div></fieldset>
     <p><button class="big" data-act="new" ${engineReady ? '' : 'disabled'}>${uiIcon('ship')} 수업 만들기</button></p>
@@ -198,7 +198,7 @@ function roomHtml2(r, pins) {
   return `<section class="panel room-detail">${h2('compass', `방 ${esc(r.code)} · 카드 게임 · AI ${t.ai_level === 'strong' ? '강함' : '보통'} · 시드 ${t.seed} · 기록된 행동 ${t.log_length}개`)}
     <div id="room-world-map" data-persist="world-map-${esc(r.code)}" class="teacher-world-map"></div>
     <div class="table-scroll"><table><tr><th>나라</th><th>접속 번호</th><th>운영</th><th>접속</th><th>준비</th><th></th><th></th></tr>${pins}</table></div>
-    <div class="table-scroll"><table><tr><th>나라</th><th>금화</th><th>라운드 생산</th><th>창고</th><th>산업·정책·타일</th><th>발전 점수</th><th>생활</th><th>교환 나라</th><th>지금 점수</th><th>이번 카드</th></tr>${nations}</table></div>
+    <div class="table-scroll"><table><tr><th>나라</th><th>금화</th><th>라운드 생산</th><th>창고</th><th>산업·정책·타일</th><th>발전 점수</th><th>생활</th><th>무역 나라</th><th>지금 점수</th><th>이번 카드</th></tr>${nations}</table></div>
     <p class="win-note">국제기구 타일: ${t.tiles.map((x) => esc(x.name)).join(' · ') || '모두 나갔어요'}</p>
     <p><button data-act="replay" data-code="${esc(r.code)}">${uiIcon('replay')} 무역로 다시 보기</button> <span class="replay-note" id="replay-note"></span>
     <button data-act="export" data-code="${esc(r.code)}">이 방 행동 기록 내려받기</button></p></section>`;

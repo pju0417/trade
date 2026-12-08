@@ -281,7 +281,10 @@ export function createAdvisor({ root, storageKey, onAction }) {
       root.hidden = level === 'off';
       if (level === 'off') { highlight(null); root.innerHTML = ''; return; }
       computeTips();
-      if (steps === null && store.get(storageKey) !== 'done' && S.phase !== 'finished' && S.is_student) { steps = tour(S); step = 0; }
+      if (steps === null && store.get(storageKey) !== 'done' && S.phase !== 'finished' && S.is_student) {
+        if (cardOpen()) { clearTimeout(waitCard); waitCard = setTimeout(() => api.update(S), 700); return draw(); }   // 라운드 카드·단계 알림판이 닫힌 뒤에 안내
+        steps = tour(S); step = 0;
+      }
       // 저절로 여는 때(2026-12-01 줄임): 새 경고가 생겼을 때만, 같은 경고는 한 라운드에 한 번.
       // 코치 단계에서는 각 단계의 첫 조언도 연다. 전략 힌트는 선장 얼굴의 '!'로만 알린다.
       // 거래 단계 '모자라요'는 주민 요청 카드가 이미 보여 주므로 저절로 열지 않는다. 라운드 카드가 떠 있으면 기다린다.

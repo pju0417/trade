@@ -20,7 +20,7 @@ def josa(word, a, b):
     return a if '가' <= c <= '힣' and (ord(c) - 0xAC00) % 28 else b
 
 
-PHASE_KO = {'exchange': '교환', 'buy': '짓기', 'finished': '끝'}
+PHASE_KO = {'exchange': '무역', 'buy': '개발', 'finished': '끝'}   # 화면 단계 이름(사용자 2026-12-08: 교환 → 무역, 짓기 → 개발)
 TIER_KO = {1: '기초', 2: '발전', 3: '첨단'}
 AI_OFFERS_PER_STUDENT = 2
 
@@ -45,6 +45,7 @@ class Session:
         self.results = None
         self.phase = None
         self.round_log_start = 0
+        self.recap = None          # 지난 라운드 나라별 현황(화면 '라운드 결과' 카드용, 읽기만)
         self._begin_round()
 
     @classmethod
@@ -62,6 +63,7 @@ class Session:
         g = self.g
         g.start_round()
         self.round_log_start = len(g.log)
+        self.round_points = {n: c.points() for n, c in g.n.items()}
         names = list(g.n)
         k = (g.r - 1) % len(names)
         self.order = names[k:] + names[:k]
@@ -91,6 +93,7 @@ class Session:
         for n in self._ai():
             self.brains[n].settle_prep(g, g.n[n])
         g.end_round()
+        self.recap = self._recap()
         if g.phase == 'done':
             self.phase = 'finished'
             self.results = self._results()
@@ -168,7 +171,7 @@ class Session:
 
     def _need(self, *ph):
         if self.phase not in ph:
-            raise RuleError({'exchange': '교환 단계에만 할 수 있어요.', 'buy': '짓기 단계에만 할 수 있어요.'}[ph[0]]
+            raise RuleError({'exchange': '무역 단계에만 할 수 있어요.', 'buy': '개발 단계에만 할 수 있어요.'}[ph[0]]
                             if len(ph) == 1 else '지금은 할 수 없어요.')
 
     def _words(self, cnt):
@@ -337,12 +340,27 @@ class Session:
         if r not in T.RES:
             raise RuleError('자원을 골라요.')
         if not T.BANK_OPEN:
-            raise RuleError('자원은 은행에 팔 수 없어요. 다른 나라와 교환해요.')
+            raise RuleError('자원은 은행에 팔 수 없어요. 다른 나라와 무역해요.')
         self.g.bank_sell(who, r, 1)
         self.g.log.append({'round': self.g.r, 'type': 'bank_sell', 'who': who, 'res': r})
         return {'msg': f'{T.KO[r]} 1개를 은행에 팔았어요(+{T.BANK_SELL}금화).'}
 
     # ------------------------------------------------------------------ 보기
+    def _recap(self):
+        """막 끝난 라운드의 나라별 현황: 점수(+얻은 점수), 지은 시설·편 정책, 받은 타일, 식량, 무역한 나라 수."""
+        g = self.g
+        ev = [e for e in g.log[self.round_log_start:]]
+        rows = []
+        for n, c in g.n.items():
+            bought = {e['card'] for e in ev if e['type'] == 'buy' and e['who'] == n}
+            built = [{'name': self._card_name(x), 'kind': x['kind'], 'tier': x['tier']} for x in c.cards + c.policies if x['id'] in bought]
+            tiles = [t['name'] for e in ev if e['type'] == 'tile' and n in e['who'] for t in c.tiles if t['key'] == e['tile']]
+            partners = {e['b'] if e['a'] == n else e['a'] for e in ev if e['type'] == 'trade' and n in (e['a'], e['b'])}
+            rows.append({'country': n, 'label': T.NAME_KO[n], 'student': n in g.students, 'evaluated': n in T.EVALUATED,
+                         'points': c.points(), 'gain': c.points() - self.round_points.get(n, 0), 'built': built, 'tiles': tiles,
+                         'life': bool(c.life_ok[-1]) if c.life_ok else True, 'partners': len(partners), 'coins': c.coins})
+        return {'round': g.r, 'nations': rows}
+
     @staticmethod
     def _card_name(card):
         if card['kind'] == 'policy':
@@ -399,7 +417,7 @@ class Session:
                 'tiles': [self._tile_view(t) for t in g.tiles],
                 'deck_left': {str(t): len(g.decks[t]) for t in (1, 2, 3)},
                 'events': [self._event_view(e) for e in g.log[self.round_log_start:] if e['type'] in ('buy', 'tile', 'aid')],
-                'ai_level': self.ai}
+                'ai_level': self.ai, 'recap': self.recap}
 
     def _event_view(self, e):
         if e['type'] == 'buy':

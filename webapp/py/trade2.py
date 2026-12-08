@@ -125,7 +125,7 @@ POLICY_COPIES = 2
 TILES = [
     {'key': 'wfp', 'name': '세계 식량 계획', 'need': 'food3', 'text': '식량 시설 3곳'},
     {'key': 'iea', 'name': '국제 에너지 기구', 'need': 'energy3', 'text': '연료·광물 시설 3곳'},
-    {'key': 'wto', 'name': '세계 무역 기구', 'need': 'partners5', 'text': '5개 나라 이상과 교환'},
+    {'key': 'wto', 'name': '세계 무역 기구', 'need': 'partners5', 'text': '5개 나라 이상과 무역'},
     {'key': 'msf', 'name': '국경 없는 의사회', 'need': 'policy2aid2', 'text': '정책 2개 + 구호 2번'},
     {'key': 'tech', 'name': '국제 기술 협력', 'need': 'tech2', 'text': '기계·전자제품 시설 2곳'},
     {'key': 'undp', 'name': '유엔 개발 계획', 'need': 'industry5', 'text': '시설 5곳'},
@@ -377,7 +377,7 @@ class Game:
         c = self.n[who]
         price = VALUE[r] + BANK_MARKUP
         if not BANK_OPEN:
-            raise RuleError('자원은 은행에서 살 수 없어요. 다른 나라와 교환해요.')
+            raise RuleError('자원은 은행에서 살 수 없어요. 다른 나라와 무역해요.')
         if c.bank_bought >= BANK_BUY_PER_ROUND:
             raise RuleError('은행에서는 라운드에 1개만 살 수 있어요.')
         if c.coins < price:
