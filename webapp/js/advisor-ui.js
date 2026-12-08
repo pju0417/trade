@@ -37,8 +37,10 @@ function cheapest(S, good) { return S.market.filter((o) => o.good === good && o.
 // 도움 수준(교사가 고름, state.room.advisor): many = 매 라운드 코치, normal = 1라운드 코치 → 2~3라운드 질문 힌트
 // → 4라운드부터 규칙 경고만(전략 힌트는 선장을 눌렀을 때만), alerts = 규칙 경고만, off = 선장 없음.
 export const ADVISOR_LEVELS = { many: '많이', normal: '보통(점점 줄어듦)', alerts: '경고만', off: '끔' };
-export function stageFor(level, round) {
-  if (level === 'many') return 'coach';
+// v2 '많이'는 1~2라운드만 코치, 3라운드부터 힌트(E12, 사용자 2026-12-08: 선장 말만 따라도 생각하는 학생보다 높아서)
+export const V2_MANY_COACH_ROUNDS = 2;
+export function stageFor(level, round, rules) {
+  if (level === 'many') return rules === 'v2' && round > V2_MANY_COACH_ROUNDS ? 'hint' : 'coach';
   if (level === 'alerts' || level === 'off') return 'quiet';
   return round <= 1 ? 'coach' : round <= 3 ? 'hint' : 'quiet';
 }
@@ -267,7 +269,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
   // 저절로 보여 주는 조언(auto): 코치·힌트 단계는 전부, 조용한 단계는 규칙 경고만.
   // 선장을 누르면(manual) 전략 힌트까지(경고만 수준이면 규칙 경고만, 없으면 '스스로 정해 볼 차례').
   function computeTips() {
-    const level = (S.room && S.room.advisor) || 'normal', stage = stageFor(level, S.round);
+    const level = (S.room && S.room.advisor) || 'normal', stage = stageFor(level, S.round, S.rules);
     all = adviceFor(S, stage === 'quiet' ? 'hint' : stage);
     auto = stage === 'quiet' ? all.filter((t) => t.type === 'rule') : all;
     const asked = level === 'alerts' ? auto : all;
@@ -292,7 +294,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
       if (S.round !== lastRound) { seen = new Set(); lastRound = S.round; }
       const newPhase = key !== lastPhase;
       if (newPhase) { lastPhase = key; manual = false; open = false; idx = 0; }
-      const coachNow = stageFor(level, S.round) === 'coach';
+      const coachNow = stageFor(level, S.round, S.rules) === 'coach';
       const loud = (x) => x.mood === 'warn' && !(S.phase === 'trading' && x.id.startsWith('short-'));
       const fresh = tips.filter((x) => !seen.has(x.id));
       // 새 기능 소개는 늘 한 번 연다. 코치 단계가 아니면 그 밖에 저절로 여는 것은 라운드당 한 번(나머지는 얼굴의 '!')

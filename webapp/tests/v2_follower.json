@@ -1,25 +1,25 @@
 {
  "coach_refused_per_game": [
-  102,
-  113.9
+  33.6,
+  37.5
  ],
  "coach": {
-  "Tropia": 91.2,
-  "Mechania": 92.6,
-  "Mineria": 87.2,
-  "Grainia": 93.2,
-  "Oilia": 87.5,
-  "Technia": 89.4
+  "Tropia": 62.6,
+  "Mechania": 86.9,
+  "Mineria": 51.9,
+  "Grainia": 68.5,
+  "Oilia": 61.9,
+  "Technia": 69.5
  },
  "coach_life": {
-  "Tropia": 21.7,
-  "Mechania": 19.5,
-  "Mineria": 14.0,
-  "Grainia": 22.9,
-  "Oilia": 13.7,
-  "Technia": 16.4
+  "Tropia": 22.6,
+  "Mechania": 20.9,
+  "Mineria": 16.0,
+  "Grainia": 23.8,
+  "Oilia": 16.3,
+  "Technia": 18.0
  },
- "coach_mean": 90.2,
+ "coach_mean": 66.9,
  "normal_refused_per_game": [
   26.3,
   27.0
@@ -105,7 +105,8 @@
  },
  "solo_mean": 31.5,
  "F1_pass": true,
- "F2_pass": false,
- "F3_life": 18.0,
- "F3_pass": false
+ "F2_pass": true,
+ "F3_life": 19.6,
+ "F3_pass": false,
+ "coach_many_rounds": 2
 }

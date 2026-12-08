@@ -26,6 +26,7 @@ import trade2 as T  # noqa: E402
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 SEEDS = range(N)
 A, B = ['Tropia', 'Mechania', 'Mineria'], ['Grainia', 'Oilia', 'Technia']
+COACH_MANY = int(os.environ.get('COACH_MANY', 2))   # '많이'가 코치인 라운드 수(js/advisor-ui.js V2_MANY_COACH_ROUNDS). E11은 8(늘 코치)
 
 
 class Follower(T.Brain):
@@ -51,7 +52,9 @@ class Follower(T.Brain):
         return best[1] if best else None
 
     def coach(self, g):
-        return self.level == 'coach' or self.level == 'normal' and g.r <= 1
+        if self.level == 'coach':
+            return g.r <= COACH_MANY
+        return self.level == 'normal' and g.r <= 1
 
     def choose(self, g, c):
         self.target = self.nearest(g, c) if self.coach(g) else None
@@ -169,5 +172,6 @@ print(f"F1 {c} >= {so} + 15 → {'통과' if res['F1_pass'] else '실패'}")
 print(f"F2 {c} <= {sm} - 5 → {'통과' if res['F2_pass'] else '실패'}")
 print(f"F3 생활 {res['F3_life']} >= 20 → {'통과' if res['F3_pass'] else '실패'}")
 print('거절된 제안/판(A, B):', {k: v for k, v in res.items() if k.endswith('refused_per_game')})
+res['coach_many_rounds'] = COACH_MANY
 with open(os.path.join(os.path.dirname(__file__), 'v2_follower.json'), 'w', encoding='utf-8') as f:
     json.dump(res, f, ensure_ascii=False, indent=1)
