@@ -1,0 +1,111 @@
+{
+ "coach_refused_per_game": [
+  102,
+  113.9
+ ],
+ "coach": {
+  "Tropia": 91.2,
+  "Mechania": 92.6,
+  "Mineria": 87.2,
+  "Grainia": 93.2,
+  "Oilia": 87.5,
+  "Technia": 89.4
+ },
+ "coach_life": {
+  "Tropia": 21.7,
+  "Mechania": 19.5,
+  "Mineria": 14.0,
+  "Grainia": 22.9,
+  "Oilia": 13.7,
+  "Technia": 16.4
+ },
+ "coach_mean": 90.2,
+ "normal_refused_per_game": [
+  26.3,
+  27.0
+ ],
+ "normal": {
+  "Tropia": 60.3,
+  "Mechania": 84.6,
+  "Mineria": 42.5,
+  "Grainia": 62.2,
+  "Oilia": 48.4,
+  "Technia": 63.2
+ },
+ "normal_life": {
+  "Tropia": 23.1,
+  "Mechania": 20.1,
+  "Mineria": 14.5,
+  "Grainia": 23.9,
+  "Oilia": 15.4,
+  "Technia": 19.7
+ },
+ "normal_mean": 60.2,
+ "warn_refused_per_game": [
+  14.9,
+  15.5
+ ],
+ "warn": {
+  "Tropia": 55.3,
+  "Mechania": 83.0,
+  "Mineria": 40.1,
+  "Grainia": 60.2,
+  "Oilia": 34.9,
+  "Technia": 60.7
+ },
+ "warn_life": {
+  "Tropia": 23.1,
+  "Mechania": 19.5,
+  "Mineria": 14.8,
+  "Grainia": 24.3,
+  "Oilia": 14.8,
+  "Technia": 19.9
+ },
+ "warn_mean": 55.7,
+ "smart_refused_per_game": [
+  0,
+  0
+ ],
+ "smart": {
+  "Tropia": 91.6,
+  "Mechania": 88.2,
+  "Mineria": 82.1,
+  "Grainia": 89.8,
+  "Oilia": 83.8,
+  "Technia": 83.4
+ },
+ "smart_life": {
+  "Tropia": 24.4,
+  "Mechania": 18.9,
+  "Mineria": 15.1,
+  "Grainia": 24.3,
+  "Oilia": 17.3,
+  "Technia": 17.8
+ },
+ "smart_mean": 86.5,
+ "solo_refused_per_game": [
+  0,
+  0
+ ],
+ "solo": {
+  "Tropia": 38.7,
+  "Mechania": 42.9,
+  "Mineria": 8.5,
+  "Grainia": 53.5,
+  "Oilia": 8.0,
+  "Technia": 37.6
+ },
+ "solo_life": {
+  "Tropia": 25.0,
+  "Mechania": 19.9,
+  "Mineria": 2.4,
+  "Grainia": 25.0,
+  "Oilia": 1.6,
+  "Technia": 17.6
+ },
+ "solo_mean": 31.5,
+ "F1_pass": true,
+ "F2_pass": false,
+ "F3_life": 18.0,
+ "F3_pass": false
+}
