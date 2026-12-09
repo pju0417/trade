@@ -67,8 +67,18 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   if (await fr.locator('#advisor [data-adv=close]').count()) await fr.locator('#advisor [data-adv=close]').click({ force: true });
   await p.waitForTimeout(1500);
   const title = async () => fr.locator('#window .win-head h2').innerText().catch(() => '');
-  if (await title() !== '시설·정책') { await fr.locator('#hud-menu button[data-win=cards]').click(); await p.waitForTimeout(400); }
-  check(await title() === '시설·정책', 'R1 opens facility table: ' + await title());
+  // 넓은 화면(학생 창 가로 1100px 넘음)은 무역·개발 한 창(왼쪽 무역·오른쪽 시설·정책, 사용자 2026-12-09)
+  const DUO = '무역 · 개발';
+  const isCards = (t) => t === '시설·정책' || t === DUO, isSwap = (t) => t === '무역' || t === DUO;
+  if (!isCards(await title())) { await fr.locator('#hud-menu button[data-win=cards]').click(); await p.waitForTimeout(400); }
+  check(isCards(await title()), 'R1 opens facility table: ' + await title());
+  const duo = await title() === DUO;
+  console.log('layout:', duo ? 'duo (trade left, cards right)' : 'single');
+  if (duo) {
+    check(await fr.locator('#window .v2-duo-col.trade.now').count() === 1 && await fr.locator('#window .v2-duo-col.build.now').count() === 0, 'duo: trade column is now in exchange');
+    const [a, b2] = [await fr.locator('#window .v2-duo-col.trade').boundingBox(), await fr.locator('#window .v2-duo-col.build').boundingBox()];
+    check(a && b2 && a.x + a.width <= b2.x + 1 && Math.abs(a.y - b2.y) < 2, 'duo: trade left of cards');
+  } else check(await fr.locator('#window .v2-side-tabs button').count() === 2, 'single: side tabs');
   check((await fr.locator('#window .v2-card').count()) >= 12, 'cards shown');
   console.log('top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
   await p.screenshot({ path: `${OUT}/v2-1-cards-${W}.png` });
@@ -85,7 +95,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   const seek = fr.locator('#window [data-act=v2-seek]');
   if (await seek.count()) {
     await seek.click(); await p.waitForTimeout(400);
-    check(await title() === '무역', 'seek opens swap');
+    check(isSwap(await title()), 'seek opens swap');
     check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1, 'cart shown above swap form');
     check(await fr.locator('#window .v2-tray.get [data-k^=sw-get-]').count() >= 0, 'trays');
     // 남는 바나나를 2개 준다
@@ -97,7 +107,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     await p.screenshot({ path: `${OUT}/v2-2-swap-${W}.png` });
   } else console.log('no missing resources on first card');
   // 나라 목록으로 돌아가 다른 나라 고르기
-  if (await title() !== '무역') { await fr.locator('#hud-menu button[data-win=swap]').click(); await p.waitForTimeout(300); }
+  if (!isSwap(await title())) { await fr.locator('#hud-menu button[data-win=swap]').click(); await p.waitForTimeout(300); }
   if (await fr.locator('#window [data-act=v2-back]').count()) await fr.locator('#window [data-act=v2-back]').click();
   await p.waitForTimeout(300);
   check((await fr.locator('#window .v2-nations button').count()) === 8, 'nation list 8');
@@ -127,7 +137,18 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     const can = fr.locator('#window .v2-card.can');
     if (await can.count()) {
       await can.first().click(); await p.waitForTimeout(200);
-      await fr.locator('#window [data-act=v2-buy]:not([disabled])').click(); await p.waitForTimeout(500); bought++;
+      await fr.locator('#window [data-act=v2-buy]:not([disabled])').click();
+      if (!bought) {   // 건설 연출(2026-12-09): 창이 닫히고 카드가 날아간 뒤 지도에서 건물이 솟고 이름표가 뜬다.
+        // GPU 없는 검사 환경은 가까운 지도 그리기가 아주 느려(캡처 수십 초) 문서 상태를 바로 읽어 확인하고, 캡처는 참고용
+        await frame().waitForSelector('.v2-fx.go .v2-fx-card', { timeout: 8000, state: 'attached' }).catch(() => {});
+        const fx = await frame().evaluate(() => ({ card: document.querySelectorAll('.v2-fx.go .v2-fx-card').length, label: (document.querySelector('.v2-fx .v2-fx-label')?.textContent || '').replace(/\s+/g, ' '),
+          win: !document.querySelector('#window').hidden }));
+        console.log('build fx:', JSON.stringify(fx));
+        check(fx.card === 1, 'build fx: card flies'); check(!fx.win, 'build fx: window closes'); check(/(지었어요|펼쳤어요)!/.test(fx.label), 'build fx: label');
+        await p.screenshot({ path: `${OUT}/v2-3f-fx-${W}.png` });
+        await fr.locator('.v2-fx .v2-fx-card').waitFor({ state: 'detached', timeout: 60000 }).catch(() => fail.push('build fx: cleared'));
+      } else await p.waitForTimeout(500);
+      bought++;
     }
     if (round === 2) await p.screenshot({ path: `${OUT}/v2-3-buy-${W}.png` });
     await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 });

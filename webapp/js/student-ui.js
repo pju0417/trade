@@ -41,7 +41,7 @@ let advisor = null;
 let tutorial = null;      // 연습 항해 미션(tutorial-ui.js, S.room.tutorial일 때만)
 const visited = new Set(); // 이번 라운드에 열어 본 창(새로 열린 기능의 '새' 표시를 지운다)
 // 규칙 v2 화면(student2-ui.js, S.rules === 'v2')
-const v2 = createV2({ S: () => S, me: () => me, drafts, stepper: (...a) => stepper(...a), openWin: (k) => openWin(k), nationKey: () => nationKey, result: (r) => result(r), draw: () => draw(), pushToast: (t) => pushToast(t) });
+const v2 = createV2({ S: () => S, me: () => me, drafts, stepper: (...a) => stepper(...a), openWin: (k) => openWin(k), nationKey: () => nationKey, result: (r) => result(r), draw: () => draw(), pushToast: (t) => pushToast(t), world: () => world, closeWin: () => { win = null; draw(); } });
 const V2 = () => S?.rules === 'v2';
 let fun = null;           // 거래 연출·라운드 카드·배지·시상식·소리(fun-ui.js)       // 마루 선장(조언 캐릭터)
 const toasts = [];         // {id, kind, icon, title, text, actions, until, sig}

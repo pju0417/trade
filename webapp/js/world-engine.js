@@ -990,7 +990,7 @@ function createWorldMap(container, THREE, opts) {
     });
   }
   // 산업 건물(Tripo 모델): 카메라 가까이 있는 것만 원본, 나머지는 가벼운 모델(propLow)로 나눠 그린다
-  var PROP_ALL = {}, propLow = {}, propSplitAt = null;
+  var PROP_ALL = {}, propLow = {}, propSplitAt = null, PLACE = {}, PLACE_PREV = {}, propGen = 0;   // PLACE: 나라별 건물 자리(건설 연출용)
   function splitProps() {
     if (!target) return; // 카메라가 아직 없으면(처음 만들 때) 나중에 나눈다
     var R = dist > 7 ? -1 : dist * 1.2 + 1.5, R2 = R * R;
@@ -1007,7 +1007,9 @@ function createWorldMap(container, THREE, opts) {
   }
   function rebuildProps() {
     var cnt = {}; PROP_TYPES.forEach(function (t) { cnt[t] = 0; });
+    PLACE_PREV = PLACE; PLACE = {}; propGen++;
     NATIONS.forEach(function (n) {
+      var place = PLACE[n.key] = [];
       var prof = profiles[n.key], levels = prof && prof.levels ? prof.levels : {}; levels = Object.assign({}, levels);
       if (!levels[n.good]) levels[n.good] = 1;
       var si = 0, order = [n.good].concat(GOOD_KEYS.filter(function (g) { return g !== n.good; }));
@@ -1017,6 +1019,7 @@ function createWorldMap(container, THREE, opts) {
           if (cnt[t] >= PCAP) break; var sp = n.spots[si], y = meshH(sp[0], sp[1]), s = 0.85;
           var c = Math.cos(sp[2]) * s, sn = Math.sin(sp[2]) * s, e = m.instanceMatrix.array, o = cnt[t] * 16;
           e[o] = c; e[o + 1] = 0; e[o + 2] = -sn; e[o + 3] = 0; e[o + 4] = 0; e[o + 5] = s; e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = sn; e[o + 9] = 0; e[o + 10] = c; e[o + 11] = 0; e[o + 12] = sp[0]; e[o + 13] = y - 0.01; e[o + 14] = sp[1]; e[o + 15] = 1;
+          place.push({ t: t, k: cnt[t], x: sp[0], y: y - 0.01, z: sp[1], r: sp[2] });
           cnt[t]++;
         }
       });
@@ -2011,6 +2014,84 @@ function createWorldMap(container, THREE, opts) {
     }
   }
 
+  // ───────────────────────── 건설·정책 연출 (v2, 사용자 2026-12-09 '나라가 발전하는 모습이 보이면 좋겠다') ─────────────────
+  // celebrate(나라, {kind: 'industry' | 'policy', good, fly}). 점수·규칙과 상관없는 연출만 한다.
+  // 시설: 새로 생긴 산업 건물(rebuildProps가 남긴 자리 PLACE를 그 전 PLACE_PREV와 비교)을 잠깐 숨기고, 같은 모양이 땅에서 솟아오르며 흙먼지·반짝이.
+  // 정책: 수도에 금빛 기둥이 솟고 땅에 빛 고리가 퍼진다. fly면 카메라가 그 자리로 간다. 돌려주는 값 = 연출 자리 {x, z} 또는 null
+  var FX = [];
+  function sameSpot(a, b) { return a.t === b.t && Math.abs(a.x - b.x) < 1e-4 && Math.abs(a.z - b.z) < 1e-4; }
+  function setInstScale(p, s) {
+    var a = PROP_ALL[p.t]; if (!a || p.k * 16 + 15 >= a.length) return;
+    var o = p.k * 16, c = Math.cos(p.r) * s, sn = Math.sin(p.r) * s; a[o] = c; a[o + 2] = -sn; a[o + 5] = s; a[o + 8] = sn; a[o + 10] = c;
+    propSplitAt = null; splitProps();
+  }
+  function fxPoints(n, color) {
+    var g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new THREE.Color(color);
+    for (var k = 0; k < n; k++) { col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var m = new THREE.Points(g, fwMat.clone()); m.material.size = 9; m.frustumCulled = false; m.userData = { ownMat: 1 }; scene.add(m); return m;
+  }
+  function fxDispose(o) { if (!o) return; scene.remove(o); if (o.geometry && o.userData.own) o.geometry.dispose(); if (o.material && o.userData.ownMat) o.material.dispose(); }
+  function celebrate(key, opts) {
+    opts = opts || {}; var d0 = opts.delay || 0, cap = capitalOf(key), spot = null, now = PLACE[key] || [], before = PLACE_PREV[key] || [];
+    if (opts.kind !== 'policy') {
+      var want = opts.good && GOODS[opts.good] ? GOODS[opts.good].prop : null;
+      var fresh = now.filter(function (p) { return !before.some(function (q) { return sameSpot(p, q); }); });
+      fresh.sort(function (a, b) { return (b.t === want) - (a.t === want); });
+      var pick = fresh.slice(0, 1);   // 새 건물 하나만 솟게(뒤로 밀린 자리는 그대로)
+      if (!pick.length) { var same = want ? now.filter(function (p) { return p.t === want; }) : now; if (same.length) pick = [same[same.length - 1]]; }   // 새 자리가 없으면(이미 꽉 참) 마지막 건물을 다시 솟게
+      pick.forEach(function (p, i) {
+        var mesh = new THREE.Mesh(propMesh[p.t].geometry, propMesh[p.t].material); mesh.castShadow = true; mesh.rotation.y = p.r; mesh.position.set(p.x, p.y, p.z); mesh.scale.setScalar(0.0001); scene.add(mesh);
+        setInstScale(p, 0.0001);
+        var dust = fxPoints(36, 0xc9a877), spark = fxPoints(28, 0xffe08a); spark.visible = false; dust.visible = false;
+        FX.push({ kind: 'grow', t: -d0 - i * 0.35, dur: 2.2, p: p, gen: propGen, mesh: mesh, dust: dust, spark: spark });
+      });
+      if (pick.length) spot = { x: pick[0].x, z: pick[0].z };
+    }
+    if (spot) beamFx(spot.x, meshH(spot.x, spot.z), spot.z, 0.5, -d0 - 0.5, 0x9fe08a);   // 시설: 작은 초록빛 기둥·고리로 자리를 알려 준다
+    if (!spot && cap) { beamFx(cap.x, meshH(cap.x, cap.z), cap.z, 1, -d0, 0xffd76a); spot = { x: cap.x, z: cap.z }; }
+    if (spot && opts.fly) flyTo(spot.x, spot.z + 0.6, opts.dist || 7, opts.flyDur || 1.1);
+    return spot;
+  }
+  function beamFx(x, y0, z, k, t0, color) {   // 빛기둥 + 땅에 퍼지는 고리 + 올라가는 반짝이. k = 크기
+    var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * k, 0.09 * k, 1.4 * k, 14, 1, true), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.geometry.translate(0, 0.7 * k, 0); beam.position.set(x, y0, z); beam.userData = { own: 1, ownMat: 1 }; beam.scale.y = 0.001; scene.add(beam);
+    var ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, y0 + 0.02, z); ring.scale.setScalar(0.001); ring.userData = { own: 1, ownMat: 1 }; scene.add(ring);
+    var spark = fxPoints(40, 0xfff0b0); spark.visible = false;
+    FX.push({ kind: 'beam', t: t0, dur: 2.6, x: x, y: y0, z: z, k: k, beam: beam, ring: ring, spark: spark });
+  }
+  function stepFx(dt) {
+    for (var i = FX.length - 1; i >= 0; i--) {
+      var f = FX[i]; f.t += dt; if (f.t < 0) continue;
+      var u = Math.min(1, f.t / f.dur);
+      if (f.kind === 'grow') {
+        f.dust.visible = true;
+        if (f.gen !== propGen) u = 1;   // 그사이 건물을 다시 만들었으면 바로 끝낸다
+        var g = Math.min(1, f.t / 0.9), back = 1 + 2.2 * Math.pow(g - 1, 3) + 1.2 * Math.pow(g - 1, 2);   // 살짝 튀어 오르는 꼴(easeOutBack)
+        f.mesh.scale.setScalar(Math.max(0.0001, 0.85 * back)); f.mesh.position.y = f.p.y - 0.12 * (1 - g);
+        var dp = f.dust.geometry.attributes.position.array, r = 0.04 + 0.34 * (1 - Math.pow(1 - Math.min(1, f.t / 1.2), 2));
+        for (var k = 0; k < 36; k++) { var a = k / 36 * Math.PI * 2 + k * 0.37; dp[k * 3] = f.p.x + Math.cos(a) * r * (0.7 + (k % 3) * 0.15); dp[k * 3 + 1] = f.p.y + 0.02 + 0.06 * Math.sin(Math.min(1, f.t / 1.2) * Math.PI) * ((k % 4) / 4 + 0.4); dp[k * 3 + 2] = f.p.z + Math.sin(a) * r * (0.7 + (k % 3) * 0.15); }
+        f.dust.geometry.attributes.position.needsUpdate = true; f.dust.material.opacity = Math.max(0, 0.85 - f.t / 1.3);
+        if (f.t > 0.75) {
+          f.spark.visible = true; var st = (f.t - 0.75) / 1.2, sp = f.spark.geometry.attributes.position.array;
+          for (var k2 = 0; k2 < 28; k2++) { var a2 = k2 * 2.399, h2 = (k2 % 7) / 7; sp[k2 * 3] = f.p.x + Math.cos(a2) * 0.22 * st * (0.5 + h2); sp[k2 * 3 + 1] = f.p.y + 0.15 + 0.45 * st * (0.4 + h2) - 0.25 * st * st; sp[k2 * 3 + 2] = f.p.z + Math.sin(a2) * 0.22 * st * (0.5 + h2); }
+          f.spark.geometry.attributes.position.needsUpdate = true; f.spark.material.opacity = Math.max(0, 1 - st);
+        }
+        if (u >= 1) { if (f.gen === propGen) setInstScale(f.p, 0.85); scene.remove(f.mesh); fxDispose(f.dust); fxDispose(f.spark); f.dust.geometry.dispose(); f.spark.geometry.dispose(); FX.splice(i, 1); }
+      } else {
+        f.spark.visible = true; var K = f.k || 1;
+        var rise = Math.min(1, f.t / 0.7), fade = f.t < 1.6 ? 1 : Math.max(0, 1 - (f.t - 1.6) / 1.0);
+        f.beam.scale.set(1, Math.max(0.001, 1 - Math.pow(1 - rise, 3)), 1); f.beam.material.opacity = 0.55 * fade;
+        var rr = (0.15 + 1.1 * (1 - Math.pow(1 - Math.min(1, f.t / 1.8), 2))) * K; f.ring.scale.set(rr, rr, rr); f.ring.material.opacity = 0.75 * Math.max(0, 1 - f.t / 2.0);
+        var sp3 = f.spark.geometry.attributes.position.array;
+        for (var k3 = 0; k3 < 40; k3++) { var a3 = k3 * 2.399 + f.t * 0.8, h3 = ((k3 * 7) % 40) / 40, yy = (h3 * 1.4 + f.t * 0.5) % 1.4; sp3[k3 * 3] = f.x + Math.cos(a3) * (0.12 + 0.18 * h3) * K; sp3[k3 * 3 + 1] = f.y + yy * K; sp3[k3 * 3 + 2] = f.z + Math.sin(a3) * (0.12 + 0.18 * h3) * K; }
+        f.spark.geometry.attributes.position.needsUpdate = true; f.spark.material.opacity = 0.9 * fade;
+        if (u >= 1) { fxDispose(f.beam); fxDispose(f.ring); f.spark.geometry.dispose(); fxDispose(f.spark); FX.splice(i, 1); }
+      }
+    }
+  }
+
   // ───────────────────────── 게임 상태 연결 ─────────────────────────
   function setProfiles(p) { profiles = p || {}; rebuildProps(); refreshLabels(); if (terrU.uSel.value >= 0) selectNation(terrU.uSel.value); }
   function setMe(key) { me = NK[key] ? key : null; terrU.uMe.value = me ? NK[me].i : -1; refreshLabels(); refreshNatBar(); }
@@ -2104,7 +2185,7 @@ function createWorldMap(container, THREE, opts) {
       if (!_pp.ok) { l.el.style.display = 'none'; return; } l.el.style.display = 'block'; l.el.style.opacity = pOp;
       l.el.style.transform = 'translate(' + _pp.x.toFixed(1) + 'px,' + _pp.y.toFixed(1) + 'px) translate(-50%,-100%)';
     });
-    stepMood(dt);
+    stepMood(dt); if (FX.length) stepFx(dt);
     renderer.render(scene, camera);
     perf.cpu += (performance.now() - tCpu - perf.cpu) * 0.05;
     if ((hudTick += dt) > 0.15 && hasPanel) {
@@ -2160,7 +2241,7 @@ function createWorldMap(container, THREE, opts) {
     },
     // 화면 좌표: 나라 수도 위(높이 h) 점이 지금 화면 어디에 있는지 {x, y, ok}. 지도 위에 HTML 말풍선을 붙일 때 쓴다
     capitalScreen: function (key, h) { var cap = capitalOf(key); if (!cap) return null; return project(new THREE.Vector3(cap.x, meshH(cap.x, cap.z) + (h == null ? 0.6 : h), cap.z), {}); },
-    setMood: setMood, moods: function () { var o = {}; for (var k in MOOD) o[k] = MOOD[k].mood; return o; },
+    setMood: setMood, celebrate: celebrate, moods: function () { var o = {}; for (var k in MOOD) o[k] = MOOD[k].mood; return o; },
     tunnels: function () { return TUNNELS.map(function (t) { return { nation: NATIONS[t.ni].key, count: t.count, open: !!t.open, portals: t.portals }; }); },
     rivers: function () { return RIVERS.map(function (rv) { return { nation: NATIONS[rv.ni] ? NATIONS[rv.ni].key : null, pts: rv.pts, wid: rv.wid, mouth: rv.mouth }; }); },
     roads: function () { return ROADS.filter(function (r) { return r.pts; }).map(function (r) { return { w: r.w, pts: r.pts }; }); },

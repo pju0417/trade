@@ -1153,3 +1153,61 @@
   .v2-rc li { grid-template-columns: 1fr auto auto auto; }
   .v2-rc-what { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ---------------------------------------------------------------- v2 무역·개발 한 창(사용자 2026-12-09)
+   넓은 화면: 왼쪽 ① 무역 · 오른쪽 ② 개발(시설·정책), 지금 단계 쪽이 밝다. 칸마다 따로 스크롤. 좁은 화면: 위쪽 전환 버튼 */
+.hud-window.v2:has(.v2-duo) { width: min(1320px, calc(100vw - 88px - 152px)); --band: linear-gradient(180deg, #2a5f6a, #523460); }
+.hud-window.v2:has(.v2-duo) .win-body { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 10px; }
+.game .v2-duo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 12px; margin-top: 8px; }
+.game .v2-duo-col { min-height: 0; overflow: auto; padding: 0 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .16); box-shadow: inset 0 0 0 1px var(--hud-line); opacity: .78; transition: opacity .25s, box-shadow .25s; }
+.game .v2-duo-col:hover, .game .v2-duo-col:focus-within, .game .v2-duo-col.now { opacity: 1; }
+.game .v2-duo-col.now { box-shadow: inset 0 0 0 2px var(--hud-gold), 0 0 18px rgba(217, 184, 106, .18); background: rgba(255, 255, 255, .035); }
+.game .win-body h3.v2-duo-h { position: sticky; top: 0; z-index: 2; margin: 0 -10px 8px; padding: 9px 12px; background: #13303b; border-radius: 12px 12px 0 0; }
+.game .v2-duo-col.now h3.v2-duo-h { background: linear-gradient(180deg, #2b4b3a, #1b3528); }
+.game .win-body h3.v2-duo-h .ui-icon { width: 20px; height: 20px; }
+.game .v2-duo-h em { order: 3; font-style: normal; font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: var(--hud-gold); color: #2a1d06; }
+.game .v2-duo-h::after { order: 2; }
+/* 무역 칸은 좁으니 우리 나라 창고를 한 줄로 */
+.game .v2-duo .v2-swap { grid-template-columns: 1fr; }
+.game .v2-duo .v2-us { position: static; padding: 8px; }
+.game .v2-duo .v2-us ul { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.game .v2-duo .v2-us li { flex-direction: column; gap: 0; }
+.game .v2-duo .v2-us li .v2-us-name { display: none; }
+.game .v2-duo .v2-us li b { margin-left: 0; }
+.game .v2-duo .v2-cards { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+/* 좁은 화면 전환 버튼 */
+.game .v2-side-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.game .v2-side-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border-radius: 10px; border: 0; cursor: pointer;
+  font-family: var(--game-font); font-size: .95rem; color: var(--hud-muted); background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--hud-line); }
+.game .v2-side-tabs button .ui-icon { width: 18px; height: 18px; }
+.game .v2-side-tabs button[aria-pressed="true"] { color: #2a1d06; background: var(--hud-gold); box-shadow: none; }
+.game .v2-side-tabs button.now:not([aria-pressed="true"])::after { content: '지금'; font-size: .7rem; padding: 1px 6px; border-radius: 999px; background: var(--hud-good); color: #0d2316; }
+
+/* v2 건설·정책 연출(사용자 2026-12-09): 카드가 튀어 올랐다 지도 가운데로 날아가고, 지도에서 건물이 솟은 뒤 이름표 */
+.v2-fx { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.v2-fx-card { position: fixed; border-radius: 12px; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .5)); transform-origin: 50% 50%; }
+.v2-fx-card svg { display: block; width: 100%; height: 100%; }
+.v2-fx.go .v2-fx-card { animation: v2fx-card 1.35s cubic-bezier(.3, .7, .3, 1) forwards; }
+.v2-fx-stamp { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) rotate(-12deg) scale(.4); padding: 4px 12px; border-radius: 10px; opacity: 0;
+  font-family: var(--game-font); font-weight: 400; font-size: 1.5rem; color: #fff; background: #c2452d; box-shadow: 0 0 0 3px #fff, 0 6px 14px rgba(0, 0, 0, .35); }
+.v2-fx-card.policy .v2-fx-stamp { background: #6b3f86; }
+.v2-fx.go .v2-fx-stamp { animation: v2fx-stamp 1.35s ease-out forwards; }
+@keyframes v2fx-card {
+  0% { transform: scale(1); opacity: 1; }
+  22% { transform: scale(1.18) rotate(-3deg); opacity: 1; }
+  40% { transform: scale(1.12) rotate(2deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(.12) rotate(8deg); opacity: 0; }
+}
+@keyframes v2fx-stamp { 0%, 12% { opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(2); } 24%, 60% { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(1); } }
+.v2-fx-label { position: fixed; left: 50%; top: 22%; display: flex; align-items: center; gap: 10px; padding: 10px 18px 10px 12px; border-radius: 16px; opacity: 0; transform: translate(-50%, 10px);
+  color: #fff; background: linear-gradient(180deg, #2b4b3a, #1b3528); box-shadow: inset 0 0 0 2px var(--hud-gold, #d9b86a), 0 10px 26px rgba(0, 0, 0, .45); }
+.v2-fx-label.policy { background: linear-gradient(180deg, #5b3a72, #3a2450); }
+.v2-fx-label .ui-icon { width: 34px; height: 34px; }
+.v2-fx-label span { display: flex; flex-direction: column; font-size: 1rem; }
+.v2-fx-label b { font-family: var(--game-font, inherit); font-weight: 400; font-size: 1.3rem; color: var(--hud-gold, #d9b86a); }
+.v2-fx-label small { color: #e6efe9; font-size: .8rem; }
+.v2-fx.go .v2-fx-label { animation: v2fx-label 3.9s ease-out forwards; }
+@keyframes v2fx-label { 0%, 30% { opacity: 0; transform: translate(-50%, 14px) scale(.9); } 40% { opacity: 1; transform: translate(-50%, 0) scale(1.04); } 46%, 86% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
+.v2-fx.calm .v2-fx-card { display: none; }
+.v2-fx.calm .v2-fx-label { animation-duration: 3s; }
+@media (max-width: 700px) { .v2-fx-label { top: 16%; max-width: calc(100vw - 32px); } .v2-fx-label b { font-size: 1.1rem; } }
