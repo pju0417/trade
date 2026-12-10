@@ -163,6 +163,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 });
     if (round < 8) {
       await fr.locator('#hud-top', { hasText: `${round + 1}/8라운드` }).waitFor({ timeout: 15000 });
+      await fr.locator('#fun:not([hidden]) .v2-recap').waitFor({ timeout: 20000 }).catch(() => {});   // 가까이 본 지도는 검사 환경에서 그리기가 느려 결과 카드가 늦게 뜬다
       await p.waitForTimeout(400);
       const rc = fr.locator('#fun:not([hidden]) .v2-recap');
       if (round === 1) {
