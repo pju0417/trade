@@ -136,7 +136,9 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   let bought = 0;
   for (let round = 1; round <= 8; round++) {
     // 교환 단계 → 준비 완료
-    await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 });
+    await fr.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 }).catch(async (e) => {
+      console.log('dial stuck, round', round, (await fr.locator('#hud-turn').innerHTML()).slice(0, 300), '| fun:', (await fr.locator('#fun').innerHTML()).slice(0, 300), '| top:', (await fr.locator('#hud-top').innerText()).replace(/\s+/g, ' '));
+      await p.screenshot({ path: `${OUT}/v2-stuck-${W}.png` }); throw e; });
     await fr.locator('#hud-top', { hasText: '라운드 · 개발' }).waitFor({ timeout: 15000 });
     await p.waitForTimeout(400);
     if (round === 1) { check((await banner.innerText().catch(() => '')).includes('개발'), 'R1 develop banner'); await p.screenshot({ path: `${OUT}/v2-3a-devbanner-${W}.png` }); }
