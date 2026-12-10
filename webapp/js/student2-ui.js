@@ -1,6 +1,6 @@
 // 학생 화면 · 규칙 v2(자원 무역 + 카드, docs/RULES_v2_draft.md, state.rules === 'v2').
 // 지도·HUD 틀·알림·준비 다이얼은 student-ui.js가 그리고, 여기서는 v2의 위쪽 막대·메뉴·창·알림·행동만 만든다.
-//   시설·정책(cards): 시설 3단계 + 정책 + 국제기구 타일. 짓기 단계에 짓기·펼치기·찜하기
+//   시설·정책(cards): 시설 3단계 + 정책 + 국제기구 타일. 무역 단계에 목표 카드 정하기, 개발 단계에 짓기·펼치기
 //   무역(swap): 나라를 고르고 줄 것·받을 것·금화를 정해 제안. AI는 바로 답한다
 //   우리 나라(mine) · 목표(goals) · 구호(bank, 은행 자원 사고팔기는 E10부터 없음) · 기록(log) · 다른 나라(nation) · 결과(result)
 import { esc } from './dom.js';
@@ -36,9 +36,10 @@ export function createV2(ctx) {
   const bundleTxt = (cnt) => Object.entries(cnt).filter(([, q]) => q).map(([r, q]) => `${label(r)} ${q}`).join(' + ');
   const pileHtml = (cnt, coins) => `${Object.entries(cnt).filter(([, q]) => q).map(([r, q]) => `<span class="v2-chip">${icon(r)}<b>${q}</b></span>`).join('')}${coins ? coin(coins) : ''}` || '<span class="v2-none">없음</span>';
 
-  // ---------------------------------------------------------------- 장바구니·진행 표시(화면만, 규칙 그대로, 사용자 2026-12-06)
-  // 장바구니 = 무역 단계에 '이번에 지을 것' 1장을 담아 두는 화면 메모(엔진의 찜하기와 다름). 무역 창 위에 보이고,
-  // 나라를 고르면 모자란 자원을 '받을 것'에 채운다. 짓기 단계에는 담은 카드를 먼저 골라 둔다.
+  // ---------------------------------------------------------------- 목표 카드·진행 표시(화면만, 규칙 그대로, 사용자 2026-12-06, 2026-12-10 '화면이 복잡')
+  // 목표 카드 = 무역 단계에 '이번에 지을 것' 1장을 정해 두는 화면 메모(drafts 'v2-cart'). 예전 장바구니와 찜하기 버튼을 하나로 합쳤다
+  // (학생 화면에서 찜하기는 뺐다, 엔진 규칙은 그대로). 무역 창 위에 보이고, 나라를 고르면 모자란 자원을 '받을 것'에 채운다.
+  // 개발 단계에는 목표 카드를 먼저 골라 둔다.
   const cart = () => { const c = cardById(ctx.drafts['v2-cart']); return c && S().phase !== 'finished' ? c : null; };
   const cartMiss = (c) => Object.entries(c?.missing || {}).filter(([, q]) => q);
   function steps() {
@@ -46,29 +47,23 @@ export function createV2(ctx) {
     if (s.phase === 'finished') return '';
     const now = exchange() ? 1 : 2;
     const st = (i, t) => `<span class="${i === now ? 'on' : i < now ? 'done' : ''}">${t}</span>`;
-    const c = cart(), miss = cartMiss(c);
-    const todo = exchange()
-      ? (!c ? '지을 시설을 골라 <b>장바구니</b>에 담아요.' : miss.length || c.coins_short ? '모자란 자원을 <b>무역</b>으로 구해요. 다 모이면 준비 완료!' : '다 모였어요! <b>준비 완료</b>를 누르면 개발 단계예요.')
-      : s.bought_this_round ? '다 지었어요. <b>준비 완료</b>!' : '<b>1장</b>을 지어요(없으면 찜하기나 그냥 준비 완료).';
-    return `<div class="v2-steps" aria-label="이번 라운드 순서">${st(1, '① 무역')}<i>›</i>${st(2, '② 개발')}<i>›</i>${st(3, `③ 정산 · 식량 ${foodHave()}/${s.food_need}`)}</div><p class="v2-todo">${todo}</p>`;
+    return `<div class="v2-steps" aria-label="이번 라운드 순서">${st(1, '① 무역')}<i>›</i>${st(2, '② 개발')}<i>›</i>${st(3, `③ 정산 · 식량 ${foodHave()}/${s.food_need}`)}</div>`;
   }
   function cartPanel(where) {
     const s = S(), c = cart();
-    if (!c) return where === 'swap' && exchange() ? (duo() ? `<p class="v2-cart empty">장바구니가 비었어요. 오른쪽 <b>시설·정책</b>에서 지을 것을 골라 담아요.</p>`
-      : `<p class="v2-cart empty">장바구니가 비었어요. <button class="btn ghost" data-act="win" data-win="cards">시설·정책에서 담기</button></p>`) : '';
+    if (!c) return where === 'swap' && exchange() ? (duo() ? `<p class="v2-cart empty">오른쪽에서 <b>목표 카드</b>를 하나 골라요.</p>`
+      : `<p class="v2-cart empty"><button class="btn ghost" data-act="win" data-win="cards">목표 카드 고르기</button></p>`) : '';
     const price = c.price || c.cost;
     const need = Object.entries(price).filter(([, q]) => q).map(([r, q]) => {
       const miss = c.missing?.[r] || 0;
       return `<span class="v2-cost${miss ? ' miss' : ''}" title="${esc(label(r))} ${q}개 필요 · 가진 것 ${s.stock[r]}">${icon(r)}<b>${Math.min(s.stock[r], q)}/${q}</b></span>`;
     }).join('') + (c.coins ? `<span class="v2-cost coins${c.coins_short ? ' miss' : ''}">${uiIcon('coin', 'coin')}<b>${Math.min(s.coins, c.coins)}/${c.coins}</b></span>` : '');
     const ready = !cartMiss(c).length && !c.coins_short;
-    const go = where === 'swap' && swapTo() && cartMiss(c).length && exchange() ? `<button class="btn ghost" data-act="v2-fill">모자란 것 받을 것에 넣기</button>` : '';
-    return `<div class="v2-cart${ready ? ' ready' : ''}"><span class="v2-cart-tag">${uiIcon('goals')} 장바구니</span>
+    return `<div class="v2-cart${ready ? ' ready' : ''}"><span class="v2-cart-tag">${uiIcon('goals')} 목표 카드</span>
       <b class="v2-cart-name">${esc(c.name)}</b><span class="v2-cart-need">${need}</span>
-      <span class="v2-cart-st">${ready ? (buying() ? '지금 지을 수 있어요' : '다 모였어요') : `모자람: ${cartMiss(c).map(([r, q]) => `${esc(label(r))} ${q}`).join(', ')}${c.coins_short ? `${cartMiss(c).length ? ', ' : ''}금화 ${c.coins_short}` : ''}`}</span>
-      ${go}<button class="btn ghost v2-cart-x" data-act="v2-uncart" aria-label="장바구니 비우기" title="장바구니 비우기">${uiIcon('cross')}</button></div>`;
+      <span class="v2-cart-st">${ready ? (buying() ? '지금 지을 수 있어요' : '다 모였어요!') : '빨간 것을 무역으로 구해요'}</span></div>`;
   }
-  // 고른 나라에서 장바구니에 모자란 자원을 '받을 것'에 넣는다(그 나라가 가진 만큼)
+  // 고른 나라에서 목표 카드에 모자란 자원을 '받을 것'에 넣는다(그 나라가 가진 만큼)
   function fillFromCart(to) {
     const them = S().others[to]?.stock || {};
     for (const [r, q] of cartMiss(cart())) { const n = Math.min(q, them[r] || 0); if (n) ctx.drafts['sw-get-' + r] = String(n); }
@@ -97,15 +92,13 @@ export function createV2(ctx) {
   function menuItems() {
     const s = S();
     const inc = s.offers.filter(incoming).length;
-    const items = [
-      ['cards', 'goals', '시설·정책', buying(), buying() && !s.bought_this_round ? allCards().filter((c) => c.can_buy).length : 0],
-      ['swap', 'trade', '무역', exchange(), inc],
-      ['mine', 'invest', '우리 나라', false, 0],
-      ['bank', 'coin', '구호', false, 0],
-      ['goals', 'result', '목표', false, foodShort() ? 1 : 0],
-      ['log', 'log', '기록', false, 0],
-    ];
-    if (s.phase === 'finished') items.unshift(['result', 'result', '결과', true, 0]);
+    const canBuild = buying() && !s.bought_this_round ? allCards().filter((c) => c.can_buy).length : 0;
+    // 메뉴는 3~4개만(사용자 2026-12-10 '화면이 복잡'): 넓은 화면은 무역·개발 한 창이라 메뉴도 하나. 우리 나라·구호·기록·소리는 '더보기'
+    const items = duo()
+      ? [[exchange() ? 'swap' : 'cards', 'trade', '무역·개발', exchange() || buying(), inc + canBuild]]
+      : [['swap', 'trade', '무역', exchange(), inc], ['cards', 'invest', '개발', buying(), canBuild]];
+    items.push(['goals', 'result', '목표', false, foodShort() ? 1 : 0], ['more', 'log', '더보기', false, 0]);
+    if (s.phase === 'finished') return [['result', 'result', '결과', true, 0], ...items.slice(-2)];
     return items;
   }
 
@@ -132,12 +125,11 @@ export function createV2(ctx) {
   function pickPanel() {
     const s = S();
     const c = cardPick && cardById(cardPick);
-    if (!c) return `<p class="v2-tip">시설이나 정책을 누르면 짓기·찜하기·모자란 자원 구하기가 나와요.</p>`;
+    if (!c) return `<p class="v2-tip">${exchange() ? '카드를 눌러 <b>목표</b>로 정해요.' : '카드를 눌러 지어요.'}</p>`;
     const miss = Object.entries(c.missing || {}).filter(([, q]) => q);
-    const reserved = s.reserved.some((x) => x.id === c.id);
     const canBuy = c.can_buy && buying() && !s.bought_this_round && s.is_student;
     const why = !s.is_student ? 'AI가 운영 중이에요'
-      : exchange() ? '담아 두고 무역하면 ② 개발 단계에 지어요'
+      : exchange() ? '② 개발 단계에 지어요'
       : !buying() ? ''
         : s.bought_this_round ? '이번 라운드에는 이미 지었어요'
           : c.kind === 'policy' && s.policies.length >= s.rule.policy_max ? `정책은 ${s.rule.policy_max}개까지예요`
@@ -149,10 +141,8 @@ export function createV2(ctx) {
         <p><b>${esc(c.name)}</b> · 점수 ${c.points}${c.kind === 'industry' ? ` · 지으면 ${esc(label(c.prod))} 생산 라운드마다 +1, 다음 짓는 값 ${esc(label(c.prod))} 1개 할인` : ''}</p>
         ${miss.length ? `<p class="v2-miss">모자란 것: ${miss.map(([r, q]) => `${icon(r)} ${esc(label(r))} ${q}개`).join(' · ')}${c.coins_short ? ` · 금화 ${c.coins_short}` : ''}</p>` : c.coins_short ? `<p class="v2-miss">금화 ${c.coins_short}개 모자라요</p>` : '<p class="v2-ok">지금 살 수 있어요</p>'}
         <p class="v2-pick-go">
-          ${exchange() ? (ctx.drafts['v2-cart'] === c.id ? `<button class="btn ghost" data-act="v2-uncart">장바구니에서 빼기</button>` : `<button class="btn" data-act="v2-cart" data-card="${c.id}">장바구니 담기</button>`)
+          ${exchange() ? (ctx.drafts['v2-cart'] === c.id ? `<button class="btn ghost" data-act="v2-uncart">목표에서 빼기</button>` : `<button class="btn" data-act="v2-cart" data-card="${c.id}">목표로 정하기</button>`)
             : `<button class="btn" data-act="v2-buy" data-card="${c.id}" ${canBuy ? '' : 'disabled'}>${VERB(c)}</button>`}
-          ${c.kind === 'industry' && !reserved ? `<button class="btn ghost" data-act="v2-reserve" data-card="${c.id}" ${buying() && s.reserved.length < s.rule.reserve_max && s.is_student ? '' : 'disabled'} title="내 앞에 두면 다른 나라가 못 사요(${s.rule.reserve_max}장까지)">찜하기</button>` : ''}
-          ${miss.length && exchange() ? `<button class="btn ghost" data-act="v2-seek" data-card="${c.id}">무역으로 구하기</button>` : ''}
         </p>${why ? `<p class="win-note">${esc(why)}</p>` : ''}</div></div>`;
   }
   function cardsBody() {
@@ -176,7 +166,7 @@ export function createV2(ctx) {
     return `<div class="v2-side-tabs" role="group" aria-label="무역과 개발 오가기">${b('swap', `${uiIcon('trade')} ① 무역`, exchange())}${b('cards', `${uiIcon('invest')} ② 개발 · 시설·정책`, buying())}</div>`;
   }
   function duoWindow() {
-    const col = (cls, on, title, body) => `<section class="v2-duo-col ${cls}${on ? ' now' : ''}"><h3 class="v2-duo-h">${title}${on ? '<em>지금</em>' : ''}</h3>${body}</section>`;
+    const col = (cls, on, title, body) => `<section class="v2-duo-col ${cls}${on ? ' now' : ''}"><h3 class="v2-duo-h">${title}</h3>${body}</section>`;
     return ['무역 · 개발', `${steps()}${cartPanel('swap')}<div class="v2-duo">${col('trade', exchange(), `${uiIcon('trade')} ① 무역`, swapBody())}${col('build', buying(), `${uiIcon('invest')} ② 개발 · 시설·정책`, cardsBody())}</div>`];
   }
 
@@ -214,10 +204,6 @@ export function createV2(ctx) {
     const st = ctx.stepper;
     const kind = (n) => (s.students.includes(n) ? '학생' : 'AI');
     const stockChips = (stock, coins) => `${RES.filter((r) => stock[r]).map((r) => `<span class="v2-chip" title="${esc(label(r))} ${stock[r]}개">${icon(r)}<b>${stock[r]}</b></span>`).join('') || '<span class="v2-none">자원 없음</span>'}${coin(coins)}`;
-    // 왼쪽: 우리 나라
-    const us = `<aside class="v2-us"><header>${countryFlag(s.country)}<b>${esc(s.label)}</b><small>우리 나라</small></header>
-      <ul>${RES.map((r) => `<li class="${s.stock[r] ? '' : 'zero'}">${icon(r)}<span class="v2-us-name">${esc(label(r))}</span><b>${s.stock[r]}</b></li>`).join('')}
-      <li>${uiIcon('coin', 'coin')}<span class="v2-us-name">금화</span><b>${s.coins}</b></li></ul></aside>`;
     let right;
     if (!to) {
       const want = cartMiss(cart()).map(([r]) => r);
@@ -225,7 +211,7 @@ export function createV2(ctx) {
       const others = s.countries.filter((n) => n !== s.country).sort((a, b) => (want.length ? has(b) - has(a) : 0));
       right = `<h4 class="v2-them-title">${exchange() ? '무역할 나라를 골라요' : '나라들의 창고'}</h4>
         <ul class="v2-nations">${others.map((n) => `<li><button data-act="v2-to" data-to="${n}" style="--nc:${countryColor(n)}" ${exchange() ? '' : 'disabled'}>
-          <span class="v2-nat-name">${countryFlag(n)}<b>${esc(gname(n))}</b><small>${kind(n)}</small>${want.length && has(n) ? `<em class="v2-has">장바구니 자원 ${has(n)}개</em>` : ''}</span>
+          <span class="v2-nat-name">${countryFlag(n)}<b>${esc(gname(n))}</b><small>${kind(n)}</small>${want.length && has(n) ? `<em class="v2-has">목표 자원 ${has(n)}개</em>` : ''}</span>
           <span class="v2-nat-stock">${stockChips(s.others[n].stock, s.others[n].coins)}</span></button></li>`).join('')}</ul>
         ${exchange() ? '' : '<p class="win-note">무역은 무역 단계에 해요.</p>'}`;
     } else {
@@ -239,7 +225,7 @@ export function createV2(ctx) {
       const rep = reply && reply.to === to ? `<div class="nego-reply ${reply.tone}" role="status">${countryFlag(to)}<p>${esc(reply.text)}</p>${reply.tone === 'yes' ? '<span class="stamp">성사</span>' : reply.tone === 'no' ? '<span class="stamp no">거절</span>' : ''}</div>` : '';
       right = `<header class="v2-them-head"><button class="btn ghost" data-act="v2-back">← 나라 목록</button>
           <span class="v2-nat-name">${countryFlag(to)}<b>${esc(gname(to))}</b><small>${kind(to)}</small></span></header>
-        <p class="v2-nat-stock">${stockChips(them.stock, them.coins)}</p>
+        ${exchange() ? '' : `<p class="v2-nat-stock">${stockChips(them.stock, them.coins)}</p>`}
         ${exchange() ? `<div class="v2-trays">${tray('give', s.stock, '우리가 줄 것')}${tray('get', them.stock, `${esc(gname(to))}에게 받을 것`)}</div>
         <div class="v2-coins-row">${uiIcon('coin', 'coin')} 금화 <span class="v2-dir" role="group">
           <button data-act="v2-dir" data-dir="give" aria-pressed="${dir === 'give'}">우리가 줌</button><button data-act="v2-dir" data-dir="get" aria-pressed="${dir === 'get'}">상대가 줌</button></span>
@@ -249,7 +235,7 @@ export function createV2(ctx) {
         <p class="nego-go"><button class="btn ghost" data-act="v2-clear">비우기</button> <button class="btn" data-act="v2-offer">${uiIcon('mail')} 무역 제안하기</button></p>
         <p class="v2-tip">${s.students.includes(to) ? '학생 나라는 상대가 수락해야 바뀌어요.' : 'AI 나라는 바로 답해요.'}</p>` : '<p class="win-note">무역은 무역 단계에 해요.</p>'}`;
     }
-    const form = `<div class="v2-swap swap-form">${us}<section class="v2-them">${right}</section></div>`;
+    const form = `<div class="v2-swap swap-form solo"><section class="v2-them">${right}</section></div>`;
     const inc = s.offers.filter(incoming).length;
     const tab = ctx.drafts['sw-tab'] === 'got' ? 'got' : 'make';
     const tabs = `<div class="v2-tabs" role="tablist"><button role="tab" data-act="v2-tab" data-tab="make" aria-selected="${tab === 'make'}">${uiIcon('mail')} 무역 제안</button><button role="tab" data-act="v2-tab" data-tab="got" aria-selected="${tab === 'got'}">받은 제안${inc ? ` <b class="v2-tab-n">${inc}</b>` : ''}</button></div>`;
@@ -346,7 +332,7 @@ export function createV2(ctx) {
         <div class="intro-box main"><small>대표 자원</small><b>${icon(s.main)} ${esc(label(s.main))}</b></div>
         <div class="intro-box"><small>라운드마다 만드는 것</small><b>${prod.map((r) => `${icon(r)} ${esc(label(r))} ${s.production[r]}`).join('<br>')}</b></div>
         <div class="intro-box need"><small>무역으로 구할 것</small><b>${need.map((r) => `${icon(r)} ${esc(label(r))}`).join('<br>')}</b></div>
-        <div class="intro-box"><small>한 라운드</small><b>① 무역 → ② 개발 → ③ 정산</b><p>장바구니에 지을 것을 담고, 모자란 자원을 바꿔요. 끝에 식량을 먹어요</p></div>
+        <div class="intro-box"><small>한 라운드</small><b>① 무역 → ② 개발 → ③ 정산</b><p>지을 카드를 목표로 정하고, 모자란 자원을 바꿔요. 끝에 식량을 먹어요</p></div>
       </div>`;
   }
 
@@ -391,7 +377,6 @@ export function createV2(ctx) {
     if (a === 'v2-to') { if (ctx.drafts['sw-to'] !== el.dataset.to) { clearSwap(); fillFromCart(el.dataset.to); } ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.draw(); return true; }
     if (a === 'v2-cart') { ctx.drafts['v2-cart'] = el.dataset.card; cardPick = null; ctx.draw(); return true; }
     if (a === 'v2-uncart') { delete ctx.drafts['v2-cart']; ctx.draw(); return true; }
-    if (a === 'v2-fill') { const to = swapTo(); if (to) { for (const k of Object.keys(ctx.drafts)) if (/^sw-get-/.test(k)) delete ctx.drafts[k]; fillFromCart(to); } ctx.draw(); return true; }
     if (a === 'v2-back') { delete ctx.drafts['sw-to']; reply = null; ctx.draw(); return true; }
     if (a === 'v2-dir') { ctx.drafts['sw-dir'] = el.dataset.dir; ctx.draw(); return true; }
     if (a === 'v2-tab') { ctx.drafts['sw-tab'] = el.dataset.tab; ctx.draw(); return true; }
@@ -414,7 +399,6 @@ export function createV2(ctx) {
     } else if (a === 'v2-respond') r = await me.respond(Number(el.dataset.id), el.dataset.acc === '1');
     else if (a === 'v2-withdraw') r = await me.withdraw(Number(el.dataset.id));
     else if (a === 'v2-buy') { const c = cardById(el.dataset.card); r = await me.buyCard(el.dataset.card); if (r.ok) { cardPick = null; if (c) setTimeout(() => buildFx(c, el), 60); } }
-    else if (a === 'v2-reserve') { r = await me.reserveCard(el.dataset.card); if (r.ok) cardPick = null; }
     else if (a === 'v2-aid') r = await me.aid();
     else return false;
     if (r) ctx.result(r);
@@ -425,7 +409,7 @@ export function createV2(ctx) {
   // 단계가 바뀌면 화면 전체에 '1라운드 · 무역' 알림판(저절로 닫힘), 새 라운드 앞에는 지난 라운드 나라별 현황 카드(눌러서 닫음).
   // #fun 층을 쓴다(v2에서는 fun-ui가 쓰지 않음). 선장은 .fun-card가 떠 있는 동안 기다린다. 같은 탭에서 본 것은 다시 띄우지 않는다.
   const STAGE = {
-    exchange: { name: '무역', icon: 'trade', text: '다른 나라와 자원을 바꿔요. 장바구니 시설에 모자란 자원을 모아요.' },
+    exchange: { name: '무역', icon: 'trade', text: '다른 나라와 자원을 바꿔요. 목표 카드에 모자란 자원을 모아요.' },
     buy: { name: '개발', icon: 'invest', text: '시설 1곳을 짓거나 정책 1개를 펼쳐요.' },
   };
   let stageKey = null, stageQueue = [], stageTimer = null, stageRoot = null;
@@ -519,15 +503,23 @@ export function createV2(ctx) {
     fxPending = [];
   }
 
+  // 더보기(사용자 2026-12-10): 자주 안 쓰는 창을 한곳에
+  function moreWindow() {
+    const b = (k, ico, t) => `<button class="v2-more-btn" data-act="win" data-win="${k}"><span class="ico">${uiIcon(ico)}</span>${t}</button>`;
+    const snd = ctx.soundOn ? ctx.soundOn() : true;
+    return ['더보기', `<div class="v2-more">${b('mine', 'invest', '우리 나라')}${b('bank', 'coin', '구호')}${b('log', 'log', '기록')}
+      <button class="v2-more-btn" data-act="sound" aria-pressed="${snd}"><span class="ico">${uiIcon(snd ? 'sound' : 'mute')}</span>소리 ${snd ? '끄기' : '켜기'}</button></div>`];
+  }
+
   function onPhase(phase) {
     reply = null; cardPick = null;
-    if (phase === 'buy' && cart()) cardPick = cart().id;   // 짓기 단계: 장바구니 카드를 골라 둔다
+    if (phase === 'buy' && cart()) cardPick = cart().id;   // 개발 단계: 목표 카드를 골라 둔다
     return phase === 'finished' ? 'result' : 'cards';
   }
 
   return {
     top, menuItems, toasts, act, onPhase, introBody, syncSwap, advise, stage,
-    windows: { cards: cardsWindow, swap: swapWindow, mine: mineWindow, goals: goalsWindow, bank: bankWindow, log: logWindow, nation: nationWindow, result: resultWindow, intro: () => [`${S().label}에 온 걸 환영해요`, introBody()] },
+    windows: { more: moreWindow, cards: cardsWindow, swap: swapWindow, mine: mineWindow, goals: goalsWindow, bank: bankWindow, log: logWindow, nation: nationWindow, result: resultWindow, intro: () => [`${S().label}에 온 걸 환영해요`, introBody()] },
     foodShort: () => (foodShort() ? [{ good: S().stock.wheat <= S().stock.banana ? 'wheat' : 'banana', label: '식량', short: foodShort() }] : []),
   };
 }

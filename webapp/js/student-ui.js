@@ -41,7 +41,7 @@ let advisor = null;
 let tutorial = null;      // 연습 항해 미션(tutorial-ui.js, S.room.tutorial일 때만)
 const visited = new Set(); // 이번 라운드에 열어 본 창(새로 열린 기능의 '새' 표시를 지운다)
 // 규칙 v2 화면(student2-ui.js, S.rules === 'v2')
-const v2 = createV2({ S: () => S, me: () => me, drafts, stepper: (...a) => stepper(...a), openWin: (k) => openWin(k), nationKey: () => nationKey, result: (r) => result(r), draw: () => draw(), pushToast: (t) => pushToast(t), world: () => world, closeWin: () => { win = null; draw(); } });
+const v2 = createV2({ S: () => S, me: () => me, drafts, stepper: (...a) => stepper(...a), openWin: (k) => openWin(k), nationKey: () => nationKey, result: (r) => result(r), draw: () => draw(), pushToast: (t) => pushToast(t), world: () => world, closeWin: () => { win = null; draw(); }, soundOn: () => (fun ? fun.soundOn() : true) });
 const V2 = () => S?.rules === 'v2';
 let fun = null;           // 거래 연출·라운드 카드·배지·시상식·소리(fun-ui.js)       // 마루 선장(조언 캐릭터)
 const toasts = [];         // {id, kind, icon, title, text, actions, until, sig}
@@ -247,7 +247,7 @@ function drawMenu() {
   const snd = fun ? fun.soundOn() : true;
   render($('#hud-menu'), items.map(([k, ico, t, hot, badge]) => `<button data-act="win" data-win="${k}" aria-pressed="${win === k}" class="${hot ? 'hot' : ''} ${fresh(k) ? 'fresh' : ''}">
     <span class="ico">${uiIcon(ico)}</span>${t}${badge ? `<span class="badge">${badge}</span>` : fresh(k) ? '<span class="badge new">새</span>' : ''}</button>`).join('')
-    + `<button data-act="sound" class="menu-sound" aria-pressed="${snd}" aria-label="소리 ${snd ? '끄기' : '켜기'}"><span class="ico">${uiIcon(snd ? 'sound' : 'mute')}</span>소리</button>`, drafts);
+    + (V2() ? '' : `<button data-act="sound" class="menu-sound" aria-pressed="${snd}" aria-label="소리 ${snd ? '끄기' : '켜기'}"><span class="ico">${uiIcon(snd ? 'sound' : 'mute')}</span>소리</button>`), drafts);
 }
 
 // ---------------------------------------------------------------- notifications
@@ -980,11 +980,12 @@ addEventListener('resize', fitMarket);
 function drawWindow() {
   const el = $('#window');
   const W = V2() ? v2.windows : WINDOWS;
-  if (!win || !S || !W[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); return; }
+  if (!win || !S || !W[win] || (win === 'nation' && !nationKey)) { el.hidden = true; render(el, '', drafts); $('#game').classList.remove('v2-win'); return; }
   const [title, body] = W[win]();
   el.hidden = false; el.className = `hud-window win-${win}${V2() ? ' v2' : ''}`;
+  $('#game').classList.toggle('v2-win', V2());   // v2: 창이 열리면 지도 나라 막대·거래 표·확대 버튼·준비 안내를 숨긴다(화면이 복잡, 2026-12-10)
   fitMarket();
-  const emblem = win === 'nation' ? countryFlag(nationKey) : win === 'intro' ? countryFlag(S.country) : uiIcon(V2() ? ({ cards: 'goals', swap: 'trade', mine: 'invest', bank: 'coin', goals: 'result' }[win] || win) : win);
+  const emblem = win === 'nation' ? countryFlag(nationKey) : win === 'intro' ? countryFlag(S.country) : uiIcon(V2() ? ({ cards: 'goals', swap: 'trade', mine: 'invest', bank: 'coin', goals: 'result', more: 'log' }[win] || win) : win);
   render(el, `<header class="win-head"><span class="win-emblem">${emblem}</span><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="창 닫기">${uiIcon('cross')}</button></header>
     <div class="win-body">${lastMsg ? `<p class="win-note" role="status">${esc(lastMsg)}</p>` : ''}${body}</div>`, drafts);
   syncOfferForm();
@@ -1135,7 +1136,7 @@ async function act(el) {
   if (!me) return;
   if (V2() && a.startsWith('v2-') || V2() && a === 'toast' && el.dataset.do?.startsWith('v2')) { await v2.act(el); return; }
   if (a === 'win') { win = win === el.dataset.win ? null : el.dataset.win; return draw(); }
-  if (a === 'sound') { fun?.toggleSound(); return drawMenu(); }
+  if (a === 'sound') { fun?.toggleSound(); return V2() ? draw() : drawMenu(); }
   if (a === 'help') { const k = el.dataset.help; if (helpOpen.has(k)) helpOpen.delete(k); else helpOpen.add(k); return drawWindow(); }
   if (a === 'step') {
     const box = el.closest('.stepper'), input = box.querySelector('input'), lo = Number(box.dataset.min), hi = Number(box.dataset.max), st = Number(box.dataset.step) || 1;

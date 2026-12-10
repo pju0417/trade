@@ -64,7 +64,7 @@ export function adviceFor2(S, stage = 'coach') {
       T('near-' + near.id, '', coach
         ? `<b>${esc(near.name)}</b>까지 ${miss.map(([r, q]) => `${icon(r)} ${L(r)} <b>${q}개</b>`).join(', ')}만 더 있으면 돼요.${who ? ` <b>${esc(S.names[who])}</b>에 많아요.` : ''}`
         : `<b>${esc(near.name)}</b>에 무엇이 모자랄까요? 누가 가지고 있을까요?`,
-      coach ? ['장바구니에 담고 무역', 'seek:' + near.id] : ['시설·정책 보기', 'cards']);
+      coach ? ['목표로 정하고 무역', 'seek:' + near.id] : ['시설·정책 보기', 'cards']);
     }
     if (coach && !tips.length) T('ok-ex', 'happy', '무역할 것이 없으면 <b>준비 완료</b>를 눌러요.');
   }
@@ -73,10 +73,7 @@ export function adviceFor2(S, stage = 'coach') {
     if (short) R('food-late', 'warn', `식량이 <b>${short}개</b> 모자라 생활 점수가 떨어져요. 다음에는 무역 때 먼저 구해요.`);
     const nextNeed = S.food_plan[S.round + 1];
     if (nextNeed && foodMade(S) < nextNeed && !short) R('food-next', 'warn', `다음 라운드 식량은 <b>${nextNeed}개</b>인데 우리는 <b>${foodMade(S)}개</b>만 만들어요. 무역할 자원을 남겨 둬요.`);
-    const nearInd = near && near.kind === 'industry' && !S.reserved.some((x) => x.id === near.id) && S.reserved.length < S.rule.reserve_max ? near : null;
-    if (!S.bought_this_round && !buyable.length && nearInd) T('reserve', '', coach
-      ? `지금은 지을 것이 없어요. <b>${esc(nearInd.name)}</b>${jo(nearInd.name, '을', '를')} 찜해 두면 다른 나라가 못 가져가요.`
-      : '지금은 지을 것이 없어요. 찜해 둘 카드가 있나요?', ['시설·정책 보기', 'cards']);
+    if (coach && !S.bought_this_round && !buyable.length) T('none', '', '지금은 지을 것이 없어요. <b>준비 완료</b>를 누르고 다음 무역을 준비해요.');   // 학생 화면에 찜하기는 없다(2026-12-10)
     if (coach && S.bought_this_round) T('built', 'happy', '잘했어요! <b>준비 완료</b>를 눌러요.');
   }
   if (coach && !S.policies.length && S.round >= 3 && S.phase === 'exchange') T('policy', '', '정책 카드도 점수가 되고 좋은 효과가 있어요.', ['시설·정책 보기', 'cards']);
@@ -88,7 +85,7 @@ export function tour2(S, NAME) {
   return [
     { show: '', text: `안녕! 나는 <b>${NAME}</b>이야. ${esc(j(S.label, '을', '를'))} 함께 키워 보자!` },
     { show: '', target: '#hud-top .hud-stock', text: '위쪽은 <b>창고</b>야. 자원은 라운드마다 생기고, <b>12개</b>까지 둘 수 있어.' },
-    { show: 'cards', target: '#window', text: '자원을 내고 <b>시설</b>을 짓거나 <b>정책</b>을 펼치면 점수가 올라. 지을 것을 <b>장바구니</b>에 담아 둬!' },
+    { show: 'cards', target: '#window', text: '자원을 내고 <b>시설</b>을 짓거나 <b>정책</b>을 펼치면 점수가 올라. 지을 카드를 <b>목표</b>로 정해 둬!' },
     { show: 'cards', target: '#window .v2-steps', text: '라운드는 <b>① 무역 → ② 개발 → ③ 정산</b> 순서야. 지금 할 일은 여기 적혀 있어.' },
     { show: 'swap', target: '#window', text: '모자란 자원은 다른 나라와 <b>무역</b>해.' },
     { show: '', target: '#hud-top .v2-food', text: '라운드 끝에 국민이 <b>식량</b>을 먹어. 모자라면 생활 점수가 떨어져.' },

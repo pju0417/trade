@@ -108,10 +108,7 @@ class Follower(T.Brain):
             pick = max(ok, key=lambda x: (x['points'], x.get('prod') == T.MAIN[c.name], x['id']))
             g.buy(c.name, pick['id'])
             return pick
-        near = self.nearest(g, c) if self.coach(g) else None
-        if near and near['kind'] == 'industry' and near not in c.reserved and len(c.reserved) < T.RESERVE_MAX:
-            g.reserve(c.name, near['id'])
-        return None
+        return None   # 학생 화면에 찜하기가 없다(2026-12-10), 선장도 찜하기를 권하지 않는다
 
     def settle_prep(self, g, c):
         pass

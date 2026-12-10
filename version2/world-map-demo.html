@@ -1670,7 +1670,7 @@ function createWorldMap(container, THREE, opts) {
   q('fold').addEventListener('click', function () { folded = !folded; applyFold(); }); applyFold();
 
   var btnCss = 'width:44px;height:44px;font-size:22px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;padding:0;' + TH.btn;
-  var zoomBox = el('div', 'position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;pointer-events:auto;'); ui.appendChild(zoomBox);
+  var zoomBox = el('div', 'position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;pointer-events:auto;'); zoomBox.className = 'wm-zoom'; ui.appendChild(zoomBox);
   [[svgI('plus', 22), function () { zoomBy(0.45); }, '확대'], [svgI('minus', 22), function () { zoomBy(2.2); }, '축소'], [svgI('home', 22, null, 1.8), function () { flyTo(HOME[0], HOME[1], HOME[2]); }, '세계 전체 보기']].forEach(function (b) { var e = el('button', btnCss, b[0]); e.setAttribute('aria-label', b[2]); e.title = b[2]; e.addEventListener('click', b[1]); zoomBox.appendChild(e); });
 
   var legend = el('div', 'position:absolute;right:12px;top:172px;border-radius:' + (GAME ? 10 : 12) + 'px;padding:8px 10px;font-size:11px;font-weight:600;pointer-events:none;display:none;' + TH.panel); ui.appendChild(legend);

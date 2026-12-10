@@ -70,7 +70,12 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   // 넓은 화면(학생 창 가로 1100px 넘음)은 무역·개발 한 창(왼쪽 무역·오른쪽 시설·정책, 사용자 2026-12-09)
   const DUO = '무역 · 개발';
   const isCards = (t) => t === '시설·정책' || t === DUO, isSwap = (t) => t === '무역' || t === DUO;
-  if (!isCards(await title())) { await fr.locator('#hud-menu button[data-win=cards]').click(); await p.waitForTimeout(400); }
+  // 메뉴(2026-12-10): 넓은 화면은 '무역·개발' 하나(data-win = 지금 단계), 좁은 화면은 무역·개발 둘, 그리고 목표·더보기
+  const menuBtn = (k) => fr.locator(`#hud-menu button[data-win=${k}]`).count().then((n) => (n ? fr.locator(`#hud-menu button[data-win=${k}]`) : fr.locator('#hud-menu button[data-win=swap], #hud-menu button[data-win=cards]').first()));
+  check(await fr.locator('#hud-menu button').count() <= 4, 'menu has at most 4 buttons');
+  if (!isCards(await title())) { await (await menuBtn('cards')).click(); await p.waitForTimeout(400); }
+  const hidden = await frame().evaluate(() => [...document.querySelectorAll('.wm-natbar, .wm-zoom')].every((e) => getComputedStyle(e).display === 'none'));
+  check(hidden, 'window open hides nation bar and zoom buttons');
   check(isCards(await title()), 'R1 opens facility table: ' + await title());
   const duo = await title() === DUO;
   console.log('layout:', duo ? 'duo (trade left, cards right)' : 'single');
@@ -86,17 +91,19 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   check((await fr.locator('#window .v2-steps span.on').innerText()) === '① 무역', 'steps bar shows ① 무역');
   await fr.locator('#window .v2-card.t1').first().click();
   await p.waitForTimeout(300);
-  // 교환 단계: 잠긴 짓기 대신 장바구니 담기
-  check(await fr.locator('#window [data-act=v2-cart]').count() === 1 && await fr.locator('#window [data-act=v2-buy]').count() === 0, 'exchange phase offers cart, not locked build');
+  // 무역 단계: 잠긴 짓기 대신 '목표로 정하기' 하나(찜하기·무역으로 구하기 버튼 없음, 2026-12-10)
+  check(await fr.locator('#window [data-act=v2-cart]').count() === 1 && await fr.locator('#window [data-act=v2-buy], #window [data-act=v2-reserve], #window [data-act=v2-seek]').count() === 0, 'exchange phase offers only goal button');
   await fr.locator('#window [data-act=v2-cart]').click(); await p.waitForTimeout(300);
-  check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1, 'cart panel in cards window');
+  check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1 && (await fr.locator('#window .v2-cart .v2-cart-tag').innerText()).includes('목표 카드'), 'goal card panel');
+  check(await fr.locator('#window .v2-cart button, #window .v2-todo').count() === 0, 'goal panel has no buttons, no todo line');
   await p.screenshot({ path: `${OUT}/v2-1b-cart-${W}.png` });
-  await fr.locator('#window .v2-card.t1').first().click(); await p.waitForTimeout(300);
-  const seek = fr.locator('#window [data-act=v2-seek]');
-  if (await seek.count()) {
-    await seek.click(); await p.waitForTimeout(400);
-    check(isSwap(await title()), 'seek opens swap');
-    check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1, 'cart shown above swap form');
+  if (await fr.locator('#window .v2-cart .v2-cost.miss').count()) {
+    if (!isSwap(await title())) { await (await menuBtn('swap')).click(); await p.waitForTimeout(400); }
+    check(isSwap(await title()), 'swap open');
+    check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1, 'goal shown above swap form');
+    await fr.locator('#window .v2-nations button').first().click(); await p.waitForTimeout(400);   // 목표 자원이 많은 나라가 맨 위
+    check(await fr.locator('#window .v2-us').count() === 0, 'no duplicate our-country panel');
+    check(await fr.locator('#window .v2-tray.get [data-k^=sw-get-]').count() >= 0, 'trays');
     check(await fr.locator('#window .v2-tray.get [data-k^=sw-get-]').count() >= 0, 'trays');
     // 남는 바나나를 2개 준다
     await fr.locator('#window [data-act=step][data-k=sw-give-banana][data-d="1"]').click();
@@ -107,7 +114,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     await p.screenshot({ path: `${OUT}/v2-2-swap-${W}.png` });
   } else console.log('no missing resources on first card');
   // 나라 목록으로 돌아가 다른 나라 고르기
-  if (!isSwap(await title())) { await fr.locator('#hud-menu button[data-win=swap]').click(); await p.waitForTimeout(300); }
+  if (!isSwap(await title())) { await (await menuBtn('swap')).click(); await p.waitForTimeout(300); }
   if (await fr.locator('#window [data-act=v2-back]').count()) await fr.locator('#window [data-act=v2-back]').click();
   await p.waitForTimeout(300);
   check((await fr.locator('#window .v2-nations button').count()) === 8, 'nation list 8');
@@ -168,7 +175,8 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   console.log('result:', (await fr.locator('#window .win-body').innerText()).replace(/\s+/g, ' ').slice(0, 200));
   console.log('cards bought:', bought);
   await p.screenshot({ path: `${OUT}/v2-4-result-${W}.png` });
-  for (const k of ['mine', 'goals', 'bank', 'log']) { await fr.locator(`#hud-menu button[data-win=${k}]`).click(); await p.waitForTimeout(300); check((await title()).length > 0, 'window ' + k); }
+  await fr.locator('#hud-menu button[data-win=goals]').click(); await p.waitForTimeout(300); check((await title()).length > 0, 'window goals');
+  for (const k of ['mine', 'bank', 'log']) { await fr.locator('#hud-menu button[data-win=more]').click(); await p.waitForTimeout(300); await fr.locator(`#window .v2-more [data-win=${k}]`).click(); await p.waitForTimeout(300); check((await title()).length > 0 && (await title()) !== '더보기', 'more → window ' + k); }
   await p.screenshot({ path: `${OUT}/v2-5-goals-${W}.png` });
   check(bought >= 1, 'bought a card');
   check(!errs.length, 'page errors: ' + errs.join(' | '));
