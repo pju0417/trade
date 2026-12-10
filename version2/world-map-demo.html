@@ -1913,7 +1913,7 @@ function createWorldMap(container, THREE, opts) {
   var pointers = new Map(), drag = null, pinch = null, downInfo = null, lastTap = 0;
   function onDown(e) {
     if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); fly = null;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); fly = null; CAM = null;
     if (pointers.size === 1) { drag = { grab: groundAt(e.clientX, e.clientY) }; downInfo = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; }
     else if (pointers.size === 2) { var pts = Array.from(pointers.values()); pinch = { d0: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), dist0: dist, grab: groundAt((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2) }; drag = null; if (downInfo) downInfo.moved = true; }
   }
@@ -2023,7 +2023,7 @@ function createWorldMap(container, THREE, opts) {
   }
   function fxDispose(o) { if (!o) return; scene.remove(o); if (o.geometry && o.userData.own) o.geometry.dispose(); if (o.material && o.userData.ownMat) o.material.dispose(); }
   function celebrate(key, opts) {
-    opts = opts || {}; var d0 = opts.delay || 0, cap = capitalOf(key), spot = null, now = PLACE[key] || [], before = PLACE_PREV[key] || [];
+    opts = opts || {}; var d0 = opts.delay || 0, cap = capitalOf(key), spot = null, now = PLACE[key] || [], before = PLACE_PREV[key] || [], site = !!opts.site;
     if (opts.kind !== 'policy') {
       var want = opts.good && GOODS[opts.good] ? GOODS[opts.good].prop : null;
       var fresh = now.filter(function (p) { return !before.some(function (q) { return sameSpot(p, q); }); });
@@ -2034,14 +2034,77 @@ function createWorldMap(container, THREE, opts) {
         var mesh = new THREE.Mesh(propMesh[p.t].geometry, propMesh[p.t].material); mesh.castShadow = true; mesh.rotation.y = p.r; mesh.position.set(p.x, p.y, p.z); mesh.scale.setScalar(0.0001); scene.add(mesh);
         setInstScale(p, 0.0001);
         var dust = fxPoints(36, 0xc9a877), spark = fxPoints(28, 0xffe08a); spark.visible = false; dust.visible = false;
-        FX.push({ kind: 'grow', t: -d0 - i * 0.35, dur: 2.2, p: p, gen: propGen, mesh: mesh, dust: dust, spark: spark });
+        if (site) FX.push(siteFx(p, mesh, dust, spark, -d0));   // 우리 나라: 기초 → 비계·크레인 → 층층이 올라가는 건설 현장
+        else FX.push({ kind: 'grow', t: -d0 - i * 0.35, dur: 2.2, p: p, gen: propGen, mesh: mesh, dust: dust, spark: spark });
       });
       if (pick.length) spot = { x: pick[0].x, z: pick[0].z };
     }
-    if (spot) beamFx(spot.x, meshH(spot.x, spot.z), spot.z, 0.5, -d0 - 0.5, 0x9fe08a);   // 시설: 작은 초록빛 기둥·고리로 자리를 알려 준다
+    if (spot) beamFx(spot.x, meshH(spot.x, spot.z), spot.z, 0.5, -d0 - (site ? BUILD_T : 0.5), 0x9fe08a);   // 시설: 다 지으면 작은 초록빛 기둥·고리
     if (!spot && cap) { beamFx(cap.x, meshH(cap.x, cap.z), cap.z, 1, -d0, 0xffd76a); spot = { x: cap.x, z: cap.z }; }
-    if (spot && opts.fly) flyTo(spot.x, spot.z + 0.6, opts.dist || 7, opts.flyDur || 1.1);
+    if (spot && opts.fly) {
+      var n = NK[key], wide = n ? clamp((n.r || 6) * 2.2, 7, 16) : 7, close = opts.dist || 2.1;
+      if (n && opts.zoomIn) {   // 국토 전체를 먼저 보여 주고, 건설 자리로 다가간 뒤 짓는 동안 천천히 더 다가간다
+        CAM = { t: 0, steps: [
+          { at: 0, x: (n.cx + spot.x) / 2, z: (n.cz + spot.z) / 2 + 0.6, d: wide, dur: 1.2 },
+          { at: 1.5, x: spot.x, z: spot.z + 0.15, d: close, dur: 1.5 },
+          { at: 3.05, x: spot.x, z: spot.z + 0.1, d: close * 0.82, dur: BUILD_T + 0.6 }] };
+      } else flyTo(spot.x, spot.z + 0.6, opts.dist || 7, opts.flyDur || 1.1);
+    }
     return spot;
+  }
+  var CAM = null, BUILD_T = 2.6;   // 카메라 차례 이동(사용자가 지도를 만지면 멈춤), 건설 현장 길이(초)
+  function stepCam(dt) {
+    CAM.t += dt;
+    while (CAM.steps.length && CAM.t >= CAM.steps[0].at) { var s = CAM.steps.shift(); flyTo(s.x, s.z, s.d, s.dur); }
+    if (!CAM.steps.length) CAM = null;
+  }
+  function siteFx(p, mesh, dust, spark, t0) {
+    var bb = (propMesh[p.t].geometry.boundingBox || (propMesh[p.t].geometry.computeBoundingBox(), propMesh[p.t].geometry.boundingBox));
+    var H = Math.max(0.05, bb.max.y * 0.85), R = Math.max(0.03, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.85 / 2);
+    var grp = new THREE.Group(); grp.position.set(p.x, p.y, p.z); grp.rotation.y = p.r; scene.add(grp);
+    var pad = new THREE.Mesh(new THREE.BoxGeometry(R * 2.5, 0.012, R * 2.5), new THREE.MeshLambertMaterial({ color: 0xa8865a, transparent: true, opacity: 0 }));
+    pad.position.y = 0.004; pad.receiveShadow = true; grp.add(pad);
+    var w = R * 1.18, h = H * 1.12, v = [], lv = [0, 0.34, 0.67, 1];   // 비계: 네 기둥 + 층마다 띠 + 엇갈린 버팀대
+    [[-w, -w], [w, -w], [w, w], [-w, w]].forEach(function (c, k, a) {
+      var d = a[(k + 1) % 4]; v.push(c[0], 0, c[1], c[0], h, c[1]);
+      lv.forEach(function (y) { v.push(c[0], y * h, c[1], d[0], y * h, d[1]); });
+      v.push(c[0], 0, c[1], d[0], h * 0.34, d[1], c[0], h * 0.34, c[1], d[0], h * 0.67, d[1]);
+    });
+    var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    var scaf = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ color: 0xe8a33c, transparent: true, opacity: 0 })); scaf.scale.y = 0.001; grp.add(scaf);
+    var cm = new THREE.MeshLambertMaterial({ color: 0xf2c230, transparent: true, opacity: 0 }), crane = new THREE.Group(), ch = H * 1.9, cl = R * 3.2;   // 크레인: 기둥 + 돌아가는 팔 + 매단 줄
+    var mast = new THREE.Mesh(new THREE.BoxGeometry(R * 0.16, ch, R * 0.16), cm); mast.position.y = ch / 2; crane.add(mast);
+    var jib = new THREE.Group(); jib.position.y = ch; crane.add(jib);
+    var arm = new THREE.Mesh(new THREE.BoxGeometry(cl, R * 0.12, R * 0.12), cm); arm.position.x = -cl * 0.32; jib.add(arm);
+    var cw = new THREE.Mesh(new THREE.BoxGeometry(R * 0.3, R * 0.26, R * 0.26), new THREE.MeshLambertMaterial({ color: 0x6b6b6b, transparent: true, opacity: 0 })); cw.position.x = cl * 0.15; jib.add(cw);
+    var rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, -1, 0], 3));
+    var rope = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0x333333, transparent: true, opacity: 0 })); rope.position.x = -cl * 0.62; jib.add(rope);
+    crane.position.set(R * 1.75, 0, -R * 1.2); crane.scale.y = 0.001; grp.add(crane);
+    return { kind: 'site', t: t0, dur: BUILD_T + 0.8, p: p, gen: propGen, mesh: mesh, dust: dust, spark: spark, grp: grp, pad: pad, scaf: scaf, crane: crane, jib: jib, rope: rope, cmat: [cm, cw.material, rope.material], H: H, R: R };
+  }
+  function stepSite(f) {
+    var t = f.t, T = BUILD_T, ss = function (a, b, x) { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+    var show = ss(0, 0.3, t) * (1 - ss(T - 0.1, T + 0.4, t));   // 현장(기초·비계·크레인)이 나타났다가 다 지으면 사라진다
+    f.pad.material.opacity = 0.9 * show; f.scaf.material.opacity = 0.95 * show; f.cmat.forEach(function (m) { m.opacity = show; });
+    f.scaf.scale.y = Math.max(0.001, ss(0.15, 0.7, t)); f.crane.scale.y = Math.max(0.001, ss(0.05, 0.5, t));
+    f.jib.rotation.y = Math.sin(t * 2.1) * 0.9 + 0.4; f.rope.scale.y = f.H * (0.5 + 0.35 * Math.sin(t * 3.3));
+    if (t > T) { f.scaf.position.y = -f.H * 0.3 * ss(T, T + 0.4, t); f.crane.position.y = -f.H * 0.6 * ss(T, T + 0.4, t); }
+    var u = ss(0.0, 1.0, (t - 0.65) / (T - 0.85)), fl = 4, k = Math.min(fl, u * fl), sy = (Math.floor(k) + ss(0, 0.6, k - Math.floor(k))) / fl;   // 한 층씩 올라간다
+    if (t >= T) { var g = Math.min(1, (t - T) / 0.5); sy = 1 + 0.12 * Math.sin(g * Math.PI); }
+    var sx = t < 0.65 ? 0.0001 : 0.85; f.mesh.scale.set(sx * (t >= T ? sy : 1), Math.max(0.0001, 0.85 * sy), sx * (t >= T ? sy : 1));
+    f.dust.visible = t > 0.6 && t < T + 0.6;
+    var dp = f.dust.geometry.attributes.position.array;
+    for (var k2 = 0; k2 < 36; k2++) { var a = k2 / 36 * Math.PI * 2 + k2 * 0.37, ph = (t * 1.7 + (k2 % 5) / 5) % 1, r = f.R * (1.1 + 1.6 * ph); dp[k2 * 3] = f.p.x + Math.cos(a) * r; dp[k2 * 3 + 1] = f.p.y + 0.01 + f.H * 0.35 * Math.sin(ph * Math.PI) * ((k2 % 4) / 4 + 0.3); dp[k2 * 3 + 2] = f.p.z + Math.sin(a) * r; }
+    f.dust.geometry.attributes.position.needsUpdate = true; f.dust.material.opacity = 0.7;
+    if (t > T) {
+      f.spark.visible = true; var st = (t - T) / 1.0, sp = f.spark.geometry.attributes.position.array;
+      for (var k3 = 0; k3 < 28; k3++) { var a2 = k3 * 2.399, h2 = (k3 % 7) / 7; sp[k3 * 3] = f.p.x + Math.cos(a2) * f.R * 3 * st * (0.5 + h2); sp[k3 * 3 + 1] = f.p.y + f.H * (1 + 2.5 * st * (0.4 + h2)) - f.H * 2 * st * st; sp[k3 * 3 + 2] = f.p.z + Math.sin(a2) * f.R * 3 * st * (0.5 + h2); }
+      f.spark.geometry.attributes.position.needsUpdate = true; f.spark.material.opacity = Math.max(0, 1 - st);
+    }
+  }
+  function endSite(f) {
+    f.grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    scene.remove(f.grp);
   }
   function beamFx(x, y0, z, k, t0, color) {   // 빛기둥 + 땅에 퍼지는 고리 + 올라가는 반짝이. k = 크기
     var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * k, 0.09 * k, 1.4 * k, 14, 1, true), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -2055,7 +2118,11 @@ function createWorldMap(container, THREE, opts) {
     for (var i = FX.length - 1; i >= 0; i--) {
       var f = FX[i]; f.t += dt; if (f.t < 0) continue;
       var u = Math.min(1, f.t / f.dur);
-      if (f.kind === 'grow') {
+      if (f.kind === 'site') {
+        if (f.gen !== propGen) f.t = f.dur;   // 그사이 건물을 다시 만들었으면 바로 끝낸다
+        stepSite(f);
+        if (f.t >= f.dur) { if (f.gen === propGen) setInstScale(f.p, 0.85); scene.remove(f.mesh); endSite(f); fxDispose(f.dust); fxDispose(f.spark); f.dust.geometry.dispose(); f.spark.geometry.dispose(); FX.splice(i, 1); }
+      } else if (f.kind === 'grow') {
         f.dust.visible = true;
         if (f.gen !== propGen) u = 1;   // 그사이 건물을 다시 만들었으면 바로 끝낸다
         var g = Math.min(1, f.t / 0.9), back = 1 + 2.2 * Math.pow(g - 1, 3) + 1.2 * Math.pow(g - 1, 2);   // 살짝 튀어 오르는 꼴(easeOutBack)
@@ -2175,7 +2242,7 @@ function createWorldMap(container, THREE, opts) {
       if (!_pp.ok) { l.el.style.display = 'none'; return; } l.el.style.display = 'block'; l.el.style.opacity = pOp;
       l.el.style.transform = 'translate(' + _pp.x.toFixed(1) + 'px,' + _pp.y.toFixed(1) + 'px) translate(-50%,-100%)';
     });
-    stepMood(dt); if (FX.length) stepFx(dt);
+    stepMood(dt); if (CAM) stepCam(dt); if (FX.length) stepFx(dt);
     renderer.render(scene, camera);
     perf.cpu += (performance.now() - tCpu - perf.cpu) * 0.05;
     if ((hudTick += dt) > 0.15 && hasPanel) {

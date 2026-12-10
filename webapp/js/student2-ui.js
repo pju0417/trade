@@ -482,7 +482,7 @@ export function createV2(ctx) {
 
   // ---------------------------------------------------------------- 건설·정책 연출(사용자 2026-12-09 '나라가 발전하는 모습이 보이면 좋겠다', 화면만)
   // 우리가 지으면: 창을 닫고 카드가 튀어 올랐다가 지도 가운데로 날아가 사라지고, 카메라가 우리 나라로 다가가 새 건물이 땅에서 솟는다
-  // (정책은 수도에 금빛 기둥). 3.6초 뒤 원래 보던 곳으로 돌아간다. 다른 나라가 지은 것은 라운드 결과 카드를 닫은 뒤 지도에서 작게.
+  // (정책은 수도에 금빛 기둥). 연출이 끝나면 원래 보던 곳으로 돌아간다. 다른 나라가 지은 것은 라운드 결과 카드를 닫은 뒤 지도에서 작게.
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let fxLayer = null;
   function buildFx(c, fromEl) {
@@ -490,8 +490,10 @@ export function createV2(ctx) {
     const from = (fromEl?.closest('.v2-pick')?.querySelector('.v2-card') || document.querySelector(`#window .v2-card[data-card="${c.id}"]`))?.getBoundingClientRect();
     ctx.closeWin?.();
     const view = w?.getState ? w.getState() : null;
-    if (w?.celebrate) w.celebrate(s.country, { kind: c.kind, good: c.prod, fly: !calm(), dist: 7, delay: calm() ? 0 : 1.15 });
-    if (view && !calm()) setTimeout(() => ctx.world?.()?.flyTo(view.x, view.z, view.dist, 1.3), 4600);
+    // 국토 전체 → 건설 자리로 확대(1.5초씩) → 기초·비계·크레인과 함께 한 층씩 올라감(2.6초) → 원래 보던 곳으로
+    const pol = c.kind === 'policy', dur = calm() ? 3600 : pol ? 6400 : 7400;
+    if (w?.celebrate) w.celebrate(s.country, { kind: c.kind, good: c.prod, site: true, fly: !calm(), zoomIn: true, dist: pol ? 3.2 : 2.1, delay: calm() ? 0 : 3.05 });
+    if (view && !calm()) setTimeout(() => ctx.world?.()?.flyTo(view.x, view.z, view.dist, 1.4), dur - 200);
     if (!fxLayer) { fxLayer = document.createElement('div'); fxLayer.className = 'v2-fx'; document.body.appendChild(fxLayer); }
     const verb = c.kind === 'policy' ? '펼쳤어요' : '지었어요';
     const r = from && from.width ? from : { left: innerWidth / 2 - 70, top: innerHeight / 2 - 98, width: 140, height: 196 };
@@ -500,7 +502,8 @@ export function createV2(ctx) {
       <div class="v2-fx-label ${c.kind}">${uiIcon(c.kind === 'policy' ? 'goals' : 'invest')}<span><b>${esc(c.name)}</b> ${verb}!<small>${c.kind === 'industry' ? `${esc(label(c.prod))} 생산 라운드마다 +1 · ` : ''}발전 +${c.points}점</small></span></div>`;
     fxLayer.classList.remove('go'); void fxLayer.offsetWidth; fxLayer.classList.add('go');
     if (calm()) fxLayer.classList.add('calm');
-    clearTimeout(buildFx.t); buildFx.t = setTimeout(() => { fxLayer.innerHTML = ''; fxLayer.classList.remove('go', 'calm'); }, 4200);
+    fxLayer.style.setProperty('--fx-dur', `${dur / 1000}s`);
+    clearTimeout(buildFx.t); buildFx.t = setTimeout(() => { fxLayer.innerHTML = ''; fxLayer.classList.remove('go', 'calm'); }, dur);
   }
   // 라운드가 끝나 나라들이 지은 것(라운드 결과 recap): 우리 나라는 이미 연출했으니 빼고, 결과 카드를 닫으면 지도에서 차례로
   let fxRound = null, fxPending = [];
