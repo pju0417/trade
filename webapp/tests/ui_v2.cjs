@@ -132,7 +132,8 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   check((await fr.locator('#window .v2-offers li.incoming').count()) === incN - 1, 'reject removes from incoming');
   await fr.locator('#window [data-act=v2-tab][data-tab=make]').click(); await p.waitForTimeout(300);
   // 알림판·결과 카드 닫기(결과 카드는 버튼, 알림판은 눌러도 닫힘. 알림판은 저절로 닫히는 중일 수 있다)
-  const closeStage = async () => { for (let i = 0; i < 4; i++) { const b = fr.locator('#fun:not([hidden]) [data-v2s=next]:visible').last(); if (!(await b.count())) break; await b.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(250); } };
+  // 짓기 연출로 지도가 가까이 있으면 GPU 없는 검사 환경은 한 화면에 수 초가 걸려 누르기가 늦다 → 넉넉히 기다린다
+  const closeStage = async () => { for (let i = 0; i < 6; i++) { const b = fr.locator('#fun:not([hidden]) [data-v2s=next]:visible').last(); if (!(await b.count())) break; await b.click({ timeout: 12000 }).catch(() => {}); await p.waitForTimeout(400); } };
   let bought = 0;
   for (let round = 1; round <= 8; round++) {
     // 교환 단계 → 준비 완료
