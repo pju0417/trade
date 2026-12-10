@@ -168,7 +168,10 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
         await p.screenshot({ path: `${OUT}/v2-3c-recap-${W}.png` });
       }
       await closeStage();
-    } else { await p.waitForTimeout(400); check(await fr.locator('#fun:not([hidden]) .v2-recap').count() === 1, 'final round recap'); await closeStage(); }
+    } else {   // 마지막 결과 카드는 게임 끝 처리 뒤에 뜬다(느린 검사 환경에서는 몇 초)
+      await fr.locator('#fun:not([hidden]) .v2-recap').waitFor({ timeout: 20000 }).catch(() => {});
+      check(await fr.locator('#fun:not([hidden]) .v2-recap').count() === 1, 'final round recap'); await closeStage();
+    }
   }
   await fr.locator('#window .win-head h2', { hasText: '결과' }).waitFor({ timeout: 20000 });
   await p.waitForTimeout(500);
