@@ -2071,19 +2071,23 @@ function createWorldMap(container, THREE, opts) {
   function siteFx(p, mesh, dust, spark, t0) {
     var bb = (propMesh[p.t].geometry.boundingBox || (propMesh[p.t].geometry.computeBoundingBox(), propMesh[p.t].geometry.boundingBox));
     var H = Math.max(0.05, bb.max.y * 0.85), R = Math.max(0.03, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.85 / 2);
-    // 비탈에 묻히지 않게: 현장 둘레 땅 높이 중 가장 높은 곳에 판을 얹고, 판은 가장 낮은 곳까지 내려오는 받침으로
-    var hi = -1e9, lo = 1e9; for (var a = 0; a < 12; a++) { var ang = a / 12 * Math.PI * 2; [0.5, 1.0].forEach(function (m) { var hh = meshH(p.x + Math.cos(ang) * R * 1.3 * m, p.z + Math.sin(ang) * R * 1.3 * m); hi = Math.max(hi, hh); lo = Math.min(lo, hh); }); }
-    hi = Math.max(hi, meshH(p.x, p.z)); lo = Math.min(lo, meshH(p.x, p.z));
-    var top = hi + 0.006, ph = top - lo + 0.02;
+    // 비탈에 묻히지 않게: 건물 밑동은 가운데 땅 중 가장 높은 곳에, 기초 판과 비계 기둥 발은 그 자리 땅 높이를 따라간다
+    var cr = Math.cos(p.r), sr = Math.sin(p.r), top = -1e9;
+    [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { top = Math.max(top, meshH(p.x + d[0] * R * 0.6, p.z + d[1] * R * 0.6)); });
+    top += 0.004;
+    var gnd = function (lx, lz) { return meshH(p.x + lx * cr + lz * sr, p.z - lx * sr + lz * cr) - top; };   // 현장 좌표의 땅 높이(밑동 기준)
     var grp = new THREE.Group(); grp.position.set(p.x, top, p.z); grp.rotation.y = p.r; scene.add(grp);
     mesh.position.y = top;
-    var pad = new THREE.Mesh(new THREE.BoxGeometry(R * 1.8, ph, R * 1.8), new THREE.MeshLambertMaterial({ color: 0xa8865a, transparent: true, opacity: 0 }));
-    pad.position.y = -ph / 2 + 0.003; pad.receiveShadow = true; grp.add(pad);
+    var pg = new THREE.PlaneGeometry(R * 1.8, R * 1.8, 8, 8); pg.rotateX(-Math.PI / 2);
+    var pa = pg.attributes.position; for (var q = 0; q < pa.count; q++) pa.setY(q, gnd(pa.getX(q), pa.getZ(q)) + 0.006);
+    pg.computeVertexNormals();
+    var pad = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ color: 0xa8865a, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+    pad.receiveShadow = true; grp.add(pad);
     var w = R * 0.98, h = H * 1.12, v = [], lv = [0, 0.34, 0.67, 1];   // 비계: 네 기둥 + 층마다 띠 + 엇갈린 버팀대
     [[-w, -w], [w, -w], [w, w], [-w, w]].forEach(function (c, k, a) {
-      var d = a[(k + 1) % 4]; v.push(c[0], 0, c[1], c[0], h, c[1]);
-      lv.forEach(function (y) { v.push(c[0], y * h, c[1], d[0], y * h, d[1]); });
-      v.push(c[0], 0, c[1], d[0], h * 0.34, d[1], c[0], h * 0.34, c[1], d[0], h * 0.67, d[1]);
+      var d = a[(k + 1) % 4], gc = gnd(c[0], c[1]), gd = gnd(d[0], d[1]); v.push(c[0], gc, c[1], c[0], h, c[1]);   // 기둥 발은 땅까지
+      lv.forEach(function (y) { v.push(c[0], y ? y * h : gc, c[1], d[0], y ? y * h : gd, d[1]); });
+      v.push(c[0], gc, c[1], d[0], h * 0.34, d[1], c[0], h * 0.34, c[1], d[0], h * 0.67, d[1]);
     });
     var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     var scaf = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ color: 0xe8a33c, transparent: true, opacity: 0 })); scaf.scale.y = 0.001; grp.add(scaf);
@@ -2094,8 +2098,8 @@ function createWorldMap(container, THREE, opts) {
     var cw = new THREE.Mesh(new THREE.BoxGeometry(R * 0.3, R * 0.26, R * 0.26), new THREE.MeshLambertMaterial({ color: 0x6b6b6b, transparent: true, opacity: 0 })); cw.position.x = cl * 0.15; jib.add(cw);
     var rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, -1, 0], 3));
     var rope = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0x333333, transparent: true, opacity: 0 })); rope.position.x = -cl * 0.62; jib.add(rope);
-    var cx = R * 1.75, cz = -R * 1.2, cr = Math.cos(p.r), sr = Math.sin(p.r);   // 크레인 발은 그 자리 땅 높이에(묻히지 않게)
-    crane.position.set(cx, Math.max(meshH(p.x + cx * cr + cz * sr, p.z - cx * sr + cz * cr), lo) - top, cz); crane.scale.y = 0.001; grp.add(crane);
+    var cx = R * 1.75, cz = -R * 1.2;   // 크레인 발은 그 자리 땅 높이에(묻히지 않게)
+    crane.position.set(cx, gnd(cx, cz), cz); crane.scale.y = 0.001; grp.add(crane);
     return { kind: 'site', t: t0, dur: BUILD_T + 0.8, p: p, top: top, gen: propGen, mesh: mesh, dust: dust, spark: spark, grp: grp, pad: pad, scaf: scaf, crane: crane, jib: jib, rope: rope, cmat: [cm, cw.material, rope.material], H: H, R: R };
   }
   function stepSite(f) {
