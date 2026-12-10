@@ -113,6 +113,16 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     console.log('reply:', (await fr.locator('#window .nego-reply').innerText().catch(() => '(none)')).replace(/\s+/g, ' '));
     await p.screenshot({ path: `${OUT}/v2-2-swap-${W}.png` });
   } else console.log('no missing resources on first card');
+  // 위쪽 막대 자원을 누르면 가진 나라 말풍선 → 나라를 누르면 그 나라와 무역(받을 것 1개)
+  await fr.locator('#hud-top .v2-res[data-r=fuel]').click({ force: true }); await p.waitForTimeout(300);
+  const who = await frame().evaluate(() => ({ n: document.querySelectorAll('.v2-who-pop li').length, head: document.querySelector('.v2-who-pop header')?.textContent || '' }));
+  console.log('who has fuel:', JSON.stringify(who));
+  check(who.head.includes('가진 나라') && who.n >= 1, 'resource tap shows holders');
+  await p.screenshot({ path: `${OUT}/v2-2w-who-${W}.png` });
+  const whoTo = await fr.locator('.v2-who-pop [data-act=v2-who-go]').first().getAttribute('data-to');
+  await fr.locator('.v2-who-pop [data-act=v2-who-go]').first().click(); await p.waitForTimeout(400);
+  check(await fr.locator('.v2-who-pop').count() === 0 && isSwap(await title()), 'holder tap opens swap');
+  check(await fr.locator(`#window .v2-them-head [data-to], #window .v2-them-head`).first().innerText().then((t) => t.length > 0) && await fr.locator('#window input[data-k=sw-get-fuel]').inputValue() === '1', `swap with ${whoTo}, get fuel 1`);
   // 나라 목록으로 돌아가 다른 나라 고르기
   if (!isSwap(await title())) { await (await menuBtn('swap')).click(); await p.waitForTimeout(300); }
   if (await fr.locator('#window [data-act=v2-back]').count()) await fr.locator('#window [data-act=v2-back]').click();

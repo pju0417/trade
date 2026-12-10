@@ -76,8 +76,9 @@ export function createV2(ctx) {
     const res = RES.map((r) => {
       const short = FOOD.includes(r) && sh > 0;
       const tip = `${label(r)} ${s.stock[r]}개 · 라운드마다 +${s.production[r] || 0}${short ? ` · 식량 ${sh}개 모자람` : ''}`;
-      return `<div class="res${short ? ' short' : ''}" title="${esc(tip)}" aria-label="${esc(tip)}">${icon(r)}<b>${s.stock[r]}</b>${s.production[r] ? `<small>+${s.production[r]}</small>` : ''}</div>`;
+      return `<div class="res v2-res${short ? ' short' : ''}${whoRes === r ? ' on' : ''}" data-act="v2-who" data-r="${r}" role="button" tabindex="0" aria-expanded="${whoRes === r}" title="${esc(tip)} · 누르면 가진 나라" aria-label="${esc(tip)}, 누르면 가진 나라 보기">${icon(r)}<b>${s.stock[r]}</b>${s.production[r] ? `<small>+${s.production[r]}</small>` : ''}</div>`;
     }).join('');
+    if (whoRes) setTimeout(drawWho, 0);   // 위쪽 막대를 새로 그리면 말풍선 숫자·자리도 새로
     const phase = s.phase === 'finished' ? '게임 끝' : `${s.round}/${s.rounds}라운드 · ${s.phase_label}`;
     const full = s.stock_total > s.rule.cap;
     return `
@@ -87,6 +88,30 @@ export function createV2(ctx) {
     <button class="res v2-points" data-act="win" data-win="goals" title="발전 점수(시설·정책·타일) / 목표"><small>발전</small><b>${s.points}/${s.rule.target_points}</b></button>
     ${s.phase !== 'finished' ? `<div class="res settle-chip v2-food${sh ? ' warn' : ''}" title="이번 라운드 끝에 국민이 먹는 식량(밀·바나나)">${icon('wheat')}<span><small>식량 정산</small><b>${foodHave()}/${s.food_need}${sh ? ` · ${sh}개 모자라요` : ''}</b></span></div>` : ''}`;
   }
+
+  // ---------------------------------------------------------------- 자원을 가진 나라(사용자 2026-12-10, 화면만)
+  // 위쪽 막대의 자원을 누르면 그 자원을 가진 나라를 많은 순서로 작은 말풍선에 보인다(국기·이름·개수).
+  // 무역 단계에는 나라를 누르면 그 나라와의 무역 칸이 열리고 '받을 것'에 그 자원 1개가 들어간다. 다른 곳을 누르면 닫힌다.
+  let whoRes = null, whoPop = null;
+  function closeWho() { whoRes = null; if (whoPop) { whoPop.remove(); whoPop = null; } document.querySelectorAll('.v2-res.on').forEach((e) => { e.classList.remove('on'); e.setAttribute('aria-expanded', 'false'); }); }
+  function drawWho() {
+    const s = S(), r = whoRes, at = r && document.querySelector(`#hud-top .v2-res[data-r="${r}"]`);
+    if (!at || !s) { closeWho(); return; }
+    const list = s.countries.filter((n) => n !== s.country && s.others[n].stock[r] > 0).sort((a, b) => s.others[b].stock[r] - s.others[a].stock[r]);
+    const go = exchange() && s.is_student;
+    const row = (n) => `${countryFlag(n)}<span>${esc(gname(n))}</span><b>${s.others[n].stock[r]}</b>`;
+    if (!whoPop) { whoPop = document.createElement('div'); whoPop.className = 'v2-who-pop'; whoPop.setAttribute('role', 'dialog'); document.body.appendChild(whoPop); }
+    whoPop.setAttribute('aria-label', `${label(r)}을 가진 나라`);
+    whoPop.innerHTML = `<header>${icon(r)}<b>${esc(label(r))}</b> 가진 나라</header>${list.length ? `<ul>${list.map((n) => `<li>${go
+      ? `<button data-act="v2-who-go" data-to="${n}" data-r="${r}" title="${esc(gname(n))}와 무역하기">${row(n)}</button>` : `<span class="v2-who-row">${row(n)}</span>`}</li>`).join('')}</ul>`
+      : '<p>가진 나라가 없어요</p>'}`;
+    const b = at.getBoundingClientRect(), w = whoPop.offsetWidth;
+    whoPop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2))}px`;
+    whoPop.style.top = `${b.bottom + 6}px`;
+    at.classList.add('on'); at.setAttribute('aria-expanded', 'true');
+  }
+  document.addEventListener('pointerdown', (e) => { if (whoRes && !e.target.closest('.v2-who-pop, [data-act=v2-who]')) closeWho(); }, true);
+  addEventListener('resize', () => { if (whoRes) drawWho(); });
 
   // ---------------------------------------------------------------- 메뉴
   function menuItems() {
@@ -373,6 +398,12 @@ export function createV2(ctx) {
     const a = el.dataset.act;
     const me = ctx.me();
     const s = S();
+    if (a === 'v2-who') { const r = el.dataset.r; if (whoRes === r) closeWho(); else { closeWho(); whoRes = r; drawWho(); } return true; }
+    if (a === 'v2-who-go') {
+      closeWho(); clearSwap();
+      ctx.drafts['sw-to'] = el.dataset.to; ctx.drafts['sw-get-' + el.dataset.r] = '1'; ctx.drafts['sw-tab'] = 'make';
+      reply = null; ctx.openWin('swap'); return true;
+    }
     if (a === 'v2-pick') { cardPick = cardPick === el.dataset.card ? null : el.dataset.card; ctx.draw(); return true; }
     if (a === 'v2-to') { if (ctx.drafts['sw-to'] !== el.dataset.to) { clearSwap(); fillFromCart(el.dataset.to); } ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.draw(); return true; }
     if (a === 'v2-cart') { ctx.drafts['v2-cart'] = el.dataset.card; cardPick = null; ctx.draw(); return true; }
