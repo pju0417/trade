@@ -2071,9 +2071,14 @@ function createWorldMap(container, THREE, opts) {
   function siteFx(p, mesh, dust, spark, t0) {
     var bb = (propMesh[p.t].geometry.boundingBox || (propMesh[p.t].geometry.computeBoundingBox(), propMesh[p.t].geometry.boundingBox));
     var H = Math.max(0.05, bb.max.y * 0.85), R = Math.max(0.03, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.85 / 2);
-    var grp = new THREE.Group(); grp.position.set(p.x, p.y, p.z); grp.rotation.y = p.r; scene.add(grp);
-    var pad = new THREE.Mesh(new THREE.BoxGeometry(R * 1.8, 0.012, R * 1.8), new THREE.MeshLambertMaterial({ color: 0xa8865a, transparent: true, opacity: 0 }));
-    pad.position.y = 0.004; pad.receiveShadow = true; grp.add(pad);
+    // 비탈에 묻히지 않게: 현장 둘레 땅 높이 중 가장 높은 곳에 판을 얹고, 판은 가장 낮은 곳까지 내려오는 받침으로
+    var hi = -1e9, lo = 1e9; for (var a = 0; a < 12; a++) { var ang = a / 12 * Math.PI * 2; [0.5, 1.0].forEach(function (m) { var hh = meshH(p.x + Math.cos(ang) * R * 1.3 * m, p.z + Math.sin(ang) * R * 1.3 * m); hi = Math.max(hi, hh); lo = Math.min(lo, hh); }); }
+    hi = Math.max(hi, meshH(p.x, p.z)); lo = Math.min(lo, meshH(p.x, p.z));
+    var top = hi + 0.006, ph = top - lo + 0.02;
+    var grp = new THREE.Group(); grp.position.set(p.x, top, p.z); grp.rotation.y = p.r; scene.add(grp);
+    mesh.position.y = top;
+    var pad = new THREE.Mesh(new THREE.BoxGeometry(R * 1.8, ph, R * 1.8), new THREE.MeshLambertMaterial({ color: 0xa8865a, transparent: true, opacity: 0 }));
+    pad.position.y = -ph / 2 + 0.003; pad.receiveShadow = true; grp.add(pad);
     var w = R * 0.98, h = H * 1.12, v = [], lv = [0, 0.34, 0.67, 1];   // 비계: 네 기둥 + 층마다 띠 + 엇갈린 버팀대
     [[-w, -w], [w, -w], [w, w], [-w, w]].forEach(function (c, k, a) {
       var d = a[(k + 1) % 4]; v.push(c[0], 0, c[1], c[0], h, c[1]);
@@ -2089,8 +2094,9 @@ function createWorldMap(container, THREE, opts) {
     var cw = new THREE.Mesh(new THREE.BoxGeometry(R * 0.3, R * 0.26, R * 0.26), new THREE.MeshLambertMaterial({ color: 0x6b6b6b, transparent: true, opacity: 0 })); cw.position.x = cl * 0.15; jib.add(cw);
     var rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, -1, 0], 3));
     var rope = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0x333333, transparent: true, opacity: 0 })); rope.position.x = -cl * 0.62; jib.add(rope);
-    crane.position.set(R * 1.75, 0, -R * 1.2); crane.scale.y = 0.001; grp.add(crane);
-    return { kind: 'site', t: t0, dur: BUILD_T + 0.8, p: p, gen: propGen, mesh: mesh, dust: dust, spark: spark, grp: grp, pad: pad, scaf: scaf, crane: crane, jib: jib, rope: rope, cmat: [cm, cw.material, rope.material], H: H, R: R };
+    var cx = R * 1.75, cz = -R * 1.2, cr = Math.cos(p.r), sr = Math.sin(p.r);   // 크레인 발은 그 자리 땅 높이에(묻히지 않게)
+    crane.position.set(cx, Math.max(meshH(p.x + cx * cr + cz * sr, p.z - cx * sr + cz * cr), lo) - top, cz); crane.scale.y = 0.001; grp.add(crane);
+    return { kind: 'site', t: t0, dur: BUILD_T + 0.8, p: p, top: top, gen: propGen, mesh: mesh, dust: dust, spark: spark, grp: grp, pad: pad, scaf: scaf, crane: crane, jib: jib, rope: rope, cmat: [cm, cw.material, rope.material], H: H, R: R };
   }
   function stepSite(f) {
     var t = f.t, T = BUILD_T, ss = function (a, b, x) { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -2098,17 +2104,18 @@ function createWorldMap(container, THREE, opts) {
     f.pad.material.opacity = 0.9 * show; f.scaf.material.opacity = 0.95 * show; f.cmat.forEach(function (m) { m.opacity = show; });
     f.scaf.scale.y = Math.max(0.001, ss(0.15, 0.7, t)); f.crane.scale.y = Math.max(0.001, ss(0.05, 0.5, t));
     f.jib.rotation.y = Math.sin(t * 2.1) * 0.9 + 0.4; f.rope.scale.y = f.H * (0.5 + 0.35 * Math.sin(t * 3.3));
-    if (t > T) { f.scaf.position.y = -f.H * 0.3 * ss(T, T + 0.4, t); f.crane.position.y = -f.H * 0.6 * ss(T, T + 0.4, t); }
+    if (t > T) { var go = ss(T, T + 0.4, t); f.scaf.scale.y = Math.max(0.001, 1 - go); f.crane.scale.set(1 - go * 0.5, Math.max(0.001, 1 - go), 1 - go * 0.5); }   // 걷을 때 땅속으로 꺼지지 않고 접힌다
+    f.mesh.position.y = f.top + (t >= T + 0.5 ? (f.p.y - f.top) * ss(T + 0.5, T + 0.8, t) : 0);   // 다 지은 뒤 원래 건물 자리 높이로 살짝 내려앉는다
     var u = ss(0.0, 1.0, (t - 0.65) / (T - 0.85)), fl = 4, k = Math.min(fl, u * fl), sy = (Math.floor(k) + ss(0, 0.6, k - Math.floor(k))) / fl;   // 한 층씩 올라간다
     if (t >= T) { var g = Math.min(1, (t - T) / 0.5); sy = 1 + 0.12 * Math.sin(g * Math.PI); }
     var sx = t < 0.65 ? 0.0001 : 0.85; f.mesh.scale.set(sx * (t >= T ? sy : 1), Math.max(0.0001, 0.85 * sy), sx * (t >= T ? sy : 1));
     f.dust.visible = t > 0.6 && t < T + 0.6;
     var dp = f.dust.geometry.attributes.position.array;
-    for (var k2 = 0; k2 < 36; k2++) { var a = k2 / 36 * Math.PI * 2 + k2 * 0.37, ph = (t * 1.7 + (k2 % 5) / 5) % 1, r = f.R * (1.1 + 1.6 * ph); dp[k2 * 3] = f.p.x + Math.cos(a) * r; dp[k2 * 3 + 1] = f.p.y + 0.01 + f.H * 0.35 * Math.sin(ph * Math.PI) * ((k2 % 4) / 4 + 0.3); dp[k2 * 3 + 2] = f.p.z + Math.sin(a) * r; }
+    for (var k2 = 0; k2 < 36; k2++) { var a = k2 / 36 * Math.PI * 2 + k2 * 0.37, ph = (t * 1.7 + (k2 % 5) / 5) % 1, r = f.R * (1.1 + 1.6 * ph); dp[k2 * 3] = f.p.x + Math.cos(a) * r; dp[k2 * 3 + 1] = f.top + 0.01 + f.H * 0.35 * Math.sin(ph * Math.PI) * ((k2 % 4) / 4 + 0.3); dp[k2 * 3 + 2] = f.p.z + Math.sin(a) * r; }
     f.dust.geometry.attributes.position.needsUpdate = true; f.dust.material.opacity = 0.7;
     if (t > T) {
       f.spark.visible = true; var st = (t - T) / 1.0, sp = f.spark.geometry.attributes.position.array;
-      for (var k3 = 0; k3 < 28; k3++) { var a2 = k3 * 2.399, h2 = (k3 % 7) / 7; sp[k3 * 3] = f.p.x + Math.cos(a2) * f.R * 3 * st * (0.5 + h2); sp[k3 * 3 + 1] = f.p.y + f.H * (1 + 2.5 * st * (0.4 + h2)) - f.H * 2 * st * st; sp[k3 * 3 + 2] = f.p.z + Math.sin(a2) * f.R * 3 * st * (0.5 + h2); }
+      for (var k3 = 0; k3 < 28; k3++) { var a2 = k3 * 2.399, h2 = (k3 % 7) / 7; sp[k3 * 3] = f.p.x + Math.cos(a2) * f.R * 3 * st * (0.5 + h2); sp[k3 * 3 + 1] = f.top + f.H * (1 + 2.5 * st * (0.4 + h2)) - f.H * 2 * st * st; sp[k3 * 3 + 2] = f.p.z + Math.sin(a2) * f.R * 3 * st * (0.5 + h2); }
       f.spark.geometry.attributes.position.needsUpdate = true; f.spark.material.opacity = Math.max(0, 1 - st);
     }
   }
