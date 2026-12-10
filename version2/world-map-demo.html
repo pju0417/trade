@@ -2062,9 +2062,9 @@ function createWorldMap(container, THREE, opts) {
     var bb = (propMesh[p.t].geometry.boundingBox || (propMesh[p.t].geometry.computeBoundingBox(), propMesh[p.t].geometry.boundingBox));
     var H = Math.max(0.05, bb.max.y * 0.85), R = Math.max(0.03, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.85 / 2);
     var grp = new THREE.Group(); grp.position.set(p.x, p.y, p.z); grp.rotation.y = p.r; scene.add(grp);
-    var pad = new THREE.Mesh(new THREE.BoxGeometry(R * 2.5, 0.012, R * 2.5), new THREE.MeshLambertMaterial({ color: 0xa8865a, transparent: true, opacity: 0 }));
+    var pad = new THREE.Mesh(new THREE.BoxGeometry(R * 1.8, 0.012, R * 1.8), new THREE.MeshLambertMaterial({ color: 0xa8865a, transparent: true, opacity: 0 }));
     pad.position.y = 0.004; pad.receiveShadow = true; grp.add(pad);
-    var w = R * 1.18, h = H * 1.12, v = [], lv = [0, 0.34, 0.67, 1];   // 비계: 네 기둥 + 층마다 띠 + 엇갈린 버팀대
+    var w = R * 0.98, h = H * 1.12, v = [], lv = [0, 0.34, 0.67, 1];   // 비계: 네 기둥 + 층마다 띠 + 엇갈린 버팀대
     [[-w, -w], [w, -w], [w, w], [-w, w]].forEach(function (c, k, a) {
       var d = a[(k + 1) % 4]; v.push(c[0], 0, c[1], c[0], h, c[1]);
       lv.forEach(function (y) { v.push(c[0], y * h, c[1], d[0], y * h, d[1]); });
