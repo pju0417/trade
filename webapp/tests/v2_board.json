@@ -1,29 +1,30 @@
 {
  "games_per_group": 100,
  "seeds": "0..99",
+ "cap": 4,
  "board": {
-  "트로피아": 87.9,
-  "메카니아": 87.9,
-  "미네리아": 80.6,
-  "그레니아": 86.9,
-  "오일리아": 81.4,
-  "테크니아": 79.6
+  "트로피아": 88.1,
+  "메카니아": 87.5,
+  "미네리아": 80.5,
+  "그레니아": 86.7,
+  "오일리아": 82.0,
+  "테크니아": 79.9
  },
  "board_mean": 84.1,
  "board_parts": {
   "dev": 47.7,
   "life": 20.5,
-  "trade": 15.8,
+  "trade": 15.9,
   "cards": 5.1,
   "partners": 4.1
  },
  "board_board": {
-  "posts_per_student_game": 9.71,
-  "answers_per_post": 0.95,
-  "taken_per_student_game": 5.26,
-  "student_gain_per_take": 0.45
+  "posts_per_student_game": 9.7,
+  "answers_per_post": 0.96,
+  "taken_per_student_game": 5.37,
+  "student_gain_per_take": 0.47
  },
- "board_trust_end_avg_pair": 1.92,
+ "board_trust_end_avg_pair": 1.94,
  "smart": {
   "트로피아": 91.5,
   "메카니아": 88.9,
@@ -42,28 +43,28 @@
  },
  "smart_trust_end_avg_pair": 1.74,
  "smart+board": {
-  "트로피아": 91.1,
-  "메카니아": 88.8,
-  "미네리아": 85.6,
-  "그레니아": 88.9,
-  "오일리아": 84.5,
-  "테크니아": 83.1
+  "트로피아": 91.4,
+  "메카니아": 88.6,
+  "미네리아": 85.3,
+  "그레니아": 88.5,
+  "오일리아": 85.2,
+  "테크니아": 83.4
  },
- "smart+board_mean": 87.0,
+ "smart+board_mean": 87.1,
  "smart+board_parts": {
   "dev": 48.3,
-  "life": 21.1,
+  "life": 21.2,
   "trade": 17.6,
   "cards": 5.3,
   "partners": 5
  },
  "smart+board_board": {
-  "posts_per_student_game": 8.45,
-  "answers_per_post": 0.99,
-  "taken_per_student_game": 4.83,
-  "student_gain_per_take": 0.39
+  "posts_per_student_game": 8.34,
+  "answers_per_post": 1.0,
+  "taken_per_student_game": 4.82,
+  "student_gain_per_take": 0.41
  },
- "smart+board_trust_end_avg_pair": 1.86,
+ "smart+board_trust_end_avg_pair": 1.88,
  "B1": "84.1 >= 70 → 통과",
  "B2": "84.1 <= 88.2 - 5 → 실패"
 }

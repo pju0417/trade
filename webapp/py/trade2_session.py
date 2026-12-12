@@ -314,6 +314,9 @@ class Session:
         coins = a.get('coins', 0)
         if type(coins) is not int or not 0 <= coins <= 99:
             raise RuleError('금화는 0 이상 정수로 적어요.')
+        cap = a.get('cap', T.BOARD_CAP)
+        if type(cap) is not int or not 1 <= cap <= T.BOARD_CAP_MAX:
+            raise RuleError(f'가치 상한은 1~{T.BOARD_CAP_MAX}로 정해요.')
         if not need:
             raise RuleError('필요한 자원을 골라요.')
         if not give and not coins:
@@ -329,9 +332,9 @@ class Session:
         self.post_count[(who, g.r)] += 1
         self._drop_post(who)
         self.post_seq += 1
-        post = {'id': self.post_seq, 'round': g.r, 'country': who, 'need': dict(need), 'give': dict(give), 'coins': coins, 'answers': []}
+        post = {'id': self.post_seq, 'round': g.r, 'country': who, 'need': dict(need), 'give': dict(give), 'coins': coins, 'cap': cap, 'answers': []}
         self.posts[who] = post
-        for n, out, get, pay in T.board_answers(g, self.brains, who, need, give, coins, self._ai()):
+        for n, out, get, pay in T.board_answers(g, self.brains, who, need, give, coins, self._ai(), cap):
             self.offer_seq += 1
             self.offers[self.offer_seq] = {'id': self.offer_seq, 'round': g.r, 'from': n, 'to': who, 'give': dict(out), 'get': dict(get),
                                            'coins': -pay, 'status': 'pending', 'ai': True, 'post': post['id'], 'note': ''}
@@ -504,7 +507,7 @@ class Session:
                        for m, d in g.n.items() if m != n},
             'results': self.results,
             'trust': {m: g.trust[(m, n)] for m in g.n if m != n and m not in g.students} if n in g.students else {},
-            'trust_max': T.TRUST_MAX,
+            'trust_max': T.TRUST_MAX, 'board_cap': T.BOARD_CAP, 'board_cap_max': T.BOARD_CAP_MAX,
             'post': self.posts.get(n), 'posts_left': T.BOARD_POSTS - self.post_count[(n, g.r)],
             'board': [dict(p) for m, p in self.posts.items() if m != n],
         })

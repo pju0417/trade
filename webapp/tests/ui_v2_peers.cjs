@@ -63,6 +63,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   await tr.locator('#window [data-act=v2-tab][data-tab=board]').click(); await p.waitForTimeout(300);
   const peer = tr.locator('#window .v2-peer.help:has([data-to=Grainia])');
   check(await peer.count() === 1, 'Tropia sees Grainia post (can help)');
+  check((await peer.innerText()).includes('가치 4까지'), 'peer post shows value cap');
   check((await tr.locator('#window [data-act=v2-tab][data-tab=board]').innerText()).includes('1'), 'board tab badge');
   await p.screenshot({ path: `${OUT}/peers-1-board-${W}.png` });
   await peer.locator('[data-act=v2-peer]').click(); await p.waitForTimeout(400);

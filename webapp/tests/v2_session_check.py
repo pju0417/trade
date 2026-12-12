@@ -96,13 +96,16 @@ for seed in range(60):
                 gv = rng.choice(have)
                 need = rng.choice([r for r in T.RES if r != gv])
                 before = Counter(s5.g.trust)
-                r = s5.apply({'type': 'post', 'country': who, 'need': {need: rng.randint(1, 2)}, 'give': {gv: v['stock'][gv]}, 'coins': rng.randint(0, 2)})
+                cap = rng.randint(1, 8)
+                r = s5.apply({'type': 'post', 'country': who, 'need': {need: rng.randint(1, 2)}, 'give': {gv: v['stock'][gv]}, 'coins': rng.randint(0, 2), 'cap': cap})
                 for i in (s5.posts.get(who) or {}).get('answers', []):
                     o = s5.offers[i]; n5 += 1
                     tr = before[(o['from'], who)]
                     recv = T.worth(o['get']) - o['coins'] + (1 if s5.g.n[who].has('fair') and o['get'] else 0)
                     V = T.worth(o['give'])
                     need_v = max(-(-V // 2), math.ceil((0.85 if s5.g.n[who].has('pact') else 1) * V - 1e-9) - tr)
+                    if T.worth(o['get']) - o['coins'] > cap:
+                        bad5.append((seed, 'cap', o, cap))
                     if recv < need_v or o['coins'] > 0 or tr == 0 and not s5.g.n[who].has('pact') and recv < V:
                         bad5.append((seed, o, tr))
                     low5 += recv < T.worth(o['give'])

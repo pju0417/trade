@@ -23,9 +23,9 @@ A, B = ['Tropia', 'Mechania', 'Mineria'], ['Grainia', 'Oilia', 'Technia']
 
 
 class Board(T.Brain):
-    def __init__(self, direct=False):
+    def __init__(self, direct=False, cap=None):
         super().__init__(smart=True)
-        self.direct = direct
+        self.direct, self.cap = direct, cap
         self.posts = {}
         self.stat = Counter()
 
@@ -40,7 +40,7 @@ class Board(T.Brain):
                 self.posts[g.r] = self.posts.get(g.r, 0) + 1
                 self.stat['posts'] += 1
                 ais = [n for n in order if n not in g.students]
-                ans = T.board_answers(g, brains, c.name, need, +give, self.spare_coins(g, c), ais)
+                ans = T.board_answers(g, brains, c.name, need, +give, self.spare_coins(g, c), ais, self.cap)
                 self.stat['answers'] += len(ans)
                 for n, out, get, pay in ans:
                     still = Counter(dict(self.wants(g, c)))
@@ -78,8 +78,9 @@ def run(make):
 
 
 mean = lambda x: round(st.mean(x), 1)
-res, out = {}, {'games_per_group': N, 'seeds': f'0..{N - 1}'}
-for tag, make in (('board', lambda: Board()), ('smart', lambda: T.Brain(smart=True)), ('smart+board', lambda: Board(direct=True))):
+CAP = int(os.environ.get('BOARD_CAP', T.BOARD_CAP))   # E19: 게시판 가치 상한(0이면 상한 없음 = E18)
+res, out = {}, {'games_per_group': N, 'seeds': f'0..{N - 1}', 'cap': CAP}
+for tag, make in (('board', lambda: Board(cap=CAP or None)), ('smart', lambda: T.Brain(smart=True)), ('smart+board', lambda: Board(direct=True, cap=CAP or None))):
     per, parts, stat = run(make)
     res[tag] = per
     out[tag] = {T.NAME_KO[n]: mean(per[n]) for n in A + B}

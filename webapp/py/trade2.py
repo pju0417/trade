@@ -27,6 +27,8 @@ TARGET_POINTS = 12                    # 나라 목표 점수(잠정)
 TRUST_MAX = 3
 BOARD_ANSWERS = 3                     # 무역 게시판: 등록 1번에 답하는 AI 나라 수
 BOARD_POSTS = 3                       # 학생 한 명이 한 라운드에 게시판에 올릴 수 있는 횟수
+BOARD_CAP = 4                         # 게시판 '줄 수 있는 것' 가치 상한 기본값(학생이 1~BOARD_CAP_MAX로 바꿈, 사용자 2026-12-12)
+BOARD_CAP_MAX = 10
 RESERVE_MAX, POLICY_MAX = 2, 3
 SHOW = 3                              # 단계마다 펼치는 카드 수
 TILES_SHOWN, TILE_POINTS = 4, 3
@@ -559,8 +561,8 @@ class Brain:
             return max(math.ceil(V / 2), math.ceil((1 - pact) * V - 1e-9) - g.trust[(c.name, other)])
         return (self.accept - pact) * V
 
-    def board_answer(self, g, c, other, need, give, coins_max):
-        """무역 게시판: other(학생)가 need를 찾고 give·금화 coins_max까지 내놓았다. 이 나라가 답할 제안
+    def board_answer(self, g, c, other, need, give, coins_max, cap=None):
+        """무역 게시판: other(학생)가 need를 찾고 give·금화 coins_max까지 내놓았다(cap: 학생이 낼 자원 가치 + 금화 상한). 이 나라가 답할 제안
         (우리가 줄 것, 우리가 받을 것, 학생이 낼 금화) 또는 None. answer()가 받는 제안 중 학생에게 가장 덜 드는 것."""
         if not self.trade_on:
             return None
@@ -576,7 +578,7 @@ class Brain:
             get, left = Counter(), Counter(avail)
             recv = lambda: worth(get) + (fair if get else 0)
             for r in sorted(left, key=lambda x: (x not in wants, -VALUE[x], x)):   # 넘치지 않게 큰 것부터(원하는 것 먼저)
-                while left[r] and recv() + VALUE[r] <= target:
+                while left[r] and recv() + VALUE[r] <= target and (cap is None or worth(get) + VALUE[r] <= cap):
                     get[r] += 1; left[r] -= 1
             coins = max(0, target - recv())
             if coins and coins > cmax:                       # 금화로 못 맞추면 가장 싼 자원 하나를 더
@@ -584,7 +586,8 @@ class Brain:
                 if extra:
                     r = min(extra, key=lambda x: (VALUE[x], x))
                     get[r] += 1; coins = max(0, target - recv())
-            if (get or coins) and coins <= cmax and self.answer(g, c, other, get, out, coins):
+            if (get or coins) and coins <= cmax and (cap is None or worth(get) + coins <= cap) \
+                    and self.answer(g, c, other, get, out, coins):
                 return +out, +get, coins
             r = min(out, key=lambda x: (VALUE[x], x))      # 맞출 수 없으면 우리가 줄 것을 줄여 본다
             out[r] -= 1
@@ -669,13 +672,13 @@ class Brain:
             g.aid(c.name)
 
 
-def board_answers(g, brains, who, need, give, coins, ais):
+def board_answers(g, brains, who, need, give, coins, ais, cap=None):
     """무역 게시판: who가 need를 찾고 give·금화 coins까지 내놓았을 때 AI 나라들(ais 순서)의 답.
     [(AI 나라, 그 나라가 줄 것, 받을 것, 학생이 낼 금화)], 필요한 것을 많이 채우는 것 먼저, 같으면 학생에게 덜 드는 것, BOARD_ANSWERS개까지."""
     need, give = Counter(need), Counter(give)
     found = []
     for i, n in enumerate(ais):
-        ans = brains[n].board_answer(g, g.n[n], who, need, give, coins)
+        ans = brains[n].board_answer(g, g.n[n], who, need, give, coins, cap)
         if ans:
             out, get, pay = ans
             found.append((-sum(min(out[r], need[r]) * VALUE[r] for r in out), worth(get) + pay, i, n, out, get, pay))

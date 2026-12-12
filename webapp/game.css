@@ -1259,3 +1259,7 @@
 .game .v2-peer.help { box-shadow: inset 0 0 0 1px rgba(120, 200, 140, .55); }
 .game .v2-peer > .btn { margin-left: auto; }
 .game .v2-has.post { background: rgba(120, 170, 255, .25); }
+.game .v2-tray h5 small { color: var(--hud-muted); font-size: .75rem; margin-left: 4px; }
+.game .v2-cap { font-style: normal; font-size: .75rem; padding: 1px 6px; border-radius: 999px; background: rgba(233, 196, 106, .2); color: var(--hud-gold); margin-left: 4px; }
+.game .v2-cap-row { padding-top: 6px; border-top: 1px dashed rgba(255, 255, 255, .15); }
+.game .v2-cap-row b { font-weight: 400; font-family: var(--game-font); }

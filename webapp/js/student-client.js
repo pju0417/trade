@@ -63,7 +63,7 @@ export class StudentClient {
   // 규칙 v2(자원 교환 + 카드, state.rules === 'v2'): give/get = {자원: 개수}, coins = 우리가 줄 금화(음수면 상대가 줌)
   trade2(to, give, get, coins = 0) { return this.send({ type: 'offer', to, give, get, coins }); }   // 교환 단계
   // 무역 게시판(2026-12-12): 필요한 것·줄 수 있는 것(+금화)을 올리면 AI 나라가 '받은 제안'으로 답한다(신뢰도 기준)
-  post(need, give, coins = 0) { return this.send({ type: 'post', need, give, coins }); }
+  post(need, give, coins = 0, cap = 4) { return this.send({ type: 'post', need, give, coins, cap }); }   // 개수는 모두 '○개까지', cap = 줄 수 있는 가치 상한
   unpost() { return this.send({ type: 'unpost' }); }
   buyCard(card) { return this.send({ type: 'buy', card }); }                                      // 카드 사기 단계
   reserveCard(card) { return this.send({ type: 'reserve', card }); }                              // 카드 사기 단계, 2장까지

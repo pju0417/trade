@@ -105,6 +105,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     check(await fr.locator('#window [data-act=v2-tab][data-tab=board][aria-selected=true]').count() === 1 && await fr.locator('#window .v2-trays.board').count() === 1, 'board tab first');
     const pre = await frame().evaluate(() => [...document.querySelectorAll('#window input[data-k^=bd-need-]')].filter((i) => Number(i.value) > 0).map((i) => i.dataset.k));
     check(pre.length >= 1, `board need prefilled ${pre}`);
+    check(await fr.locator('#window input[data-k=bd-cap]').inputValue() === '4', 'board value cap default 4');
     const gv = await frame().evaluate(() => document.querySelector('#window [data-act=step][data-k^=bd-give-][data-d="1"]')?.dataset.k);
     if (gv) { await fr.locator(`#window [data-act=step][data-k=${gv}][data-d="1"]`).click(); await fr.locator(`#window [data-act=step][data-k=${gv}][data-d="1"]`).click(); }
     await fr.locator('#window [data-act=step][data-k=bd-coins][data-d="1"]').click();

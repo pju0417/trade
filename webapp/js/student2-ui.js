@@ -254,7 +254,8 @@ export function createV2(ctx) {
       const n = qty('bd-need-' + r), g = Math.min(qty('bd-give-' + r), s.stock[r]);
       if (n) need[r] = n; else if (g) give[r] = g;
     }
-    return { need, give, coins: Math.min(qty('bd-coins'), s.coins) };
+    const cap = ctx.drafts['bd-cap'] === undefined ? (s.board_cap || 4) : Math.max(1, qty('bd-cap'));
+    return { need, give, coins: Math.min(qty('bd-coins'), s.coins), cap };
   }
   function boardBody() {
     const s = S(), st = ctx.stepper, p = s.post;
@@ -263,20 +264,21 @@ export function createV2(ctx) {
     const ans = p ? s.offers.filter((o) => o.post === p.id) : [];
     const wait = ans.filter((o) => o.status === 'pending').length;
     const mine = p ? `<div class="v2-post"><span class="v2-cart-tag">${uiIcon('bell')} 올린 글</span>
-        <span class="v2-deal"><small>필요해요</small>${pileHtml(p.need, 0)}<span class="deal-x">${uiIcon('trade')}</span><small>줄 수 있어요</small>${pileHtml(p.give, p.coins)}</span>
+        <span class="v2-deal"><small>필요해요</small>${pileHtml(p.need, 0)}<span class="deal-x">${uiIcon('trade')}</span><small>줄 수 있어요</small>${pileHtml(p.give, p.coins)}<em class="v2-cap">가치 ${p.cap}까지</em></span>
         <span class="v2-post-st">${ans.length ? `답 ${ans.length}개${wait ? ` · 기다리는 답 ${wait}개` : ''}` : '답한 나라가 없어요'}</span>
         <span class="v2-post-go">${wait ? `<button class="btn" data-act="v2-tab" data-tab="got">${uiIcon('mail')} 답 보기</button>` : ''}<button class="btn ghost" data-act="v2-unpost">내리기</button></span></div>` : '';
-    const { need } = boardDraft();
+    const { need, cap } = boardDraft();
     const row = (side, r, max) => `<li>${icon(r)}<span class="v2-tray-name">${esc(label(r))}<small>${side === 'give' ? `${s.stock[r]}개 · ` : ''}가치 ${s.values[r]}</small></span>
       ${st(`bd-${side}-${r}`, { min: 0, max, value: qty(`bd-${side}-${r}`), label: `${label(r)} ${side === 'need' ? '필요한' : '줄 수 있는'} 개수` })}</li>`;
     const needRows = RES.map((r) => row('need', r, 9)).join('');
     const giveRows = RES.filter((r) => s.stock[r] && !need[r]).map((r) => row('give', r, s.stock[r])).join('') || '<li class="v2-none">줄 자원이 없어요</li>';
     const left = s.posts_left ?? 0;
-    return `${mine}${peersHtml()}<div class="v2-trays board"><div class="v2-tray need"><h5>필요한 것</h5><ul>${needRows}</ul></div>
-        <div class="v2-tray give"><h5>줄 수 있는 것</h5><ul>${giveRows}</ul>
-        <div class="v2-coins-row">${uiIcon('coin', 'coin')} 금화도 ${st('bd-coins', { min: 0, max: s.coins, value: qty('bd-coins'), label: '줄 수 있는 금화' })}</div></div></div>
+    return `${mine}${peersHtml()}<div class="v2-trays board"><div class="v2-tray need"><h5>필요한 것 <small>○개까지</small></h5><ul>${needRows}</ul></div>
+        <div class="v2-tray give"><h5>줄 수 있는 것 <small>○개까지</small></h5><ul>${giveRows}</ul>
+        <div class="v2-coins-row">${uiIcon('coin', 'coin')} 금화도 ${st('bd-coins', { min: 0, max: s.coins, value: qty('bd-coins'), label: '줄 수 있는 금화' })}</div>
+        <div class="v2-coins-row v2-cap-row"><b>모두 합해 가치</b> ${st('bd-cap', { min: 1, max: s.board_cap_max || 10, value: cap, label: '줄 수 있는 가치 상한' })} <b>까지</b></div></div></div>
       <p class="nego-go"><button class="btn" data-act="v2-post" ${left > 0 ? '' : 'disabled'}>${uiIcon('bell')} ${p ? '다시 올리기' : '게시판에 올리기'}</button> <small class="v2-post-left">남은 횟수 ${left}</small></p>
-      <p class="v2-tip">AI 나라가 제안을 보내요. <span class="v2-trust"><i class="on">${HEART}</i></span> 신뢰가 쌓이면 AI가 더 봐줘요.</p>`;
+      <p class="v2-tip">상대가 이 안에서 가치를 맞춰 제안해요. <span class="v2-trust"><i class="on">${HEART}</i></span> 신뢰가 쌓이면 AI가 더 봐줘요.</p>`;
   }
   // 학생끼리 게시판 보기(사용자 2026-12-12): 다른 학생의 글 → '제안 만들기'를 누르면 그 학생과 직접 무역 칸이 채워진다
   const canHelp = (p) => Object.entries(p.need).reduce((t, [r, q]) => t + Math.min(q, S().stock[r] || 0), 0);
@@ -286,7 +288,7 @@ export function createV2(ctx) {
     if (!list.length) return '';
     const rows = list.slice().sort((a, b) => canHelp(b) - canHelp(a)).map((p) => `<li class="v2-peer${canHelp(p) ? ' help' : ''}">
         <span class="v2-nat-name">${countryFlag(p.country)}<b>${esc(gname(p.country))}</b><small>학생</small></span>
-        <span class="v2-deal"><small>필요해요</small>${pileHtml(p.need, 0)}<span class="deal-x">${uiIcon('trade')}</span><small>줄 수 있어요</small>${pileHtml(p.give, p.coins)}</span>
+        <span class="v2-deal"><small>필요해요</small>${pileHtml(p.need, 0)}<span class="deal-x">${uiIcon('trade')}</span><small>줄 수 있어요</small>${pileHtml(p.give, p.coins)}<em class="v2-cap">가치 ${p.cap}까지</em></span>
         ${canHelp(p) ? `<button class="btn" data-act="v2-peer" data-to="${p.country}">${uiIcon('mail')} 제안 만들기</button>` : '<small class="v2-none">우리에게 없는 자원이에요</small>'}</li>`).join('');
     return `<div class="v2-peers"><h5>다른 학생의 글</h5><ul>${rows}</ul></div>`;
   }
@@ -296,7 +298,7 @@ export function createV2(ctx) {
     clearSwap();
     const give = {};
     for (const [r, q] of Object.entries(p.need)) { const n = Math.min(q, s.stock[r] || 0); if (n) give[r] = n; }
-    const V = worth(give), them = s.others[to]?.stock || {};
+    const V = Math.min(worth(give), p.cap || Infinity), them = s.others[to]?.stock || {};   // 받을 것은 그 학생의 가치 상한까지
     const get = {};
     let got = 0;
     for (const r of Object.keys(p.give).sort((a, b) => s.values[b] - s.values[a])) {
@@ -500,8 +502,8 @@ export function createV2(ctx) {
     if (a === 'v2-dir') { ctx.drafts['sw-dir'] = el.dataset.dir; ctx.draw(); return true; }
     if (a === 'v2-tab') { ctx.drafts['sw-tab'] = el.dataset.tab; ctx.draw(); return true; }
     if (a === 'v2-post') {
-      const { need, give, coins } = boardDraft();
-      const r = await me.post(need, give, coins);
+      const { need, give, coins, cap } = boardDraft();
+      const r = await me.post(need, give, coins, cap);
       if (r.ok && r.answers) ctx.drafts['sw-tab'] = 'got';
       ctx.result(r); return true;
     }
