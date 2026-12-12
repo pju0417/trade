@@ -272,11 +272,42 @@ export function createV2(ctx) {
     const needRows = RES.map((r) => row('need', r, 9)).join('');
     const giveRows = RES.filter((r) => s.stock[r] && !need[r]).map((r) => row('give', r, s.stock[r])).join('') || '<li class="v2-none">줄 자원이 없어요</li>';
     const left = s.posts_left ?? 0;
-    return `${mine}<div class="v2-trays board"><div class="v2-tray need"><h5>필요한 것</h5><ul>${needRows}</ul></div>
+    return `${mine}${peersHtml()}<div class="v2-trays board"><div class="v2-tray need"><h5>필요한 것</h5><ul>${needRows}</ul></div>
         <div class="v2-tray give"><h5>줄 수 있는 것</h5><ul>${giveRows}</ul>
         <div class="v2-coins-row">${uiIcon('coin', 'coin')} 금화도 ${st('bd-coins', { min: 0, max: s.coins, value: qty('bd-coins'), label: '줄 수 있는 금화' })}</div></div></div>
       <p class="nego-go"><button class="btn" data-act="v2-post" ${left > 0 ? '' : 'disabled'}>${uiIcon('bell')} ${p ? '다시 올리기' : '게시판에 올리기'}</button> <small class="v2-post-left">남은 횟수 ${left}</small></p>
       <p class="v2-tip">AI 나라가 제안을 보내요. <span class="v2-trust"><i class="on">${HEART}</i></span> 신뢰가 쌓이면 AI가 더 봐줘요.</p>`;
+  }
+  // 학생끼리 게시판 보기(사용자 2026-12-12): 다른 학생의 글 → '제안 만들기'를 누르면 그 학생과 직접 무역 칸이 채워진다
+  const canHelp = (p) => Object.entries(p.need).reduce((t, [r, q]) => t + Math.min(q, S().stock[r] || 0), 0);
+  const peerPosts = () => (S().board || []).filter((p) => p.country !== S().country);
+  function peersHtml() {
+    const list = peerPosts();
+    if (!list.length) return '';
+    const rows = list.slice().sort((a, b) => canHelp(b) - canHelp(a)).map((p) => `<li class="v2-peer${canHelp(p) ? ' help' : ''}">
+        <span class="v2-nat-name">${countryFlag(p.country)}<b>${esc(gname(p.country))}</b><small>학생</small></span>
+        <span class="v2-deal"><small>필요해요</small>${pileHtml(p.need, 0)}<span class="deal-x">${uiIcon('trade')}</span><small>줄 수 있어요</small>${pileHtml(p.give, p.coins)}</span>
+        ${canHelp(p) ? `<button class="btn" data-act="v2-peer" data-to="${p.country}">${uiIcon('mail')} 제안 만들기</button>` : '<small class="v2-none">우리에게 없는 자원이에요</small>'}</li>`).join('');
+    return `<div class="v2-peers"><h5>다른 학생의 글</h5><ul>${rows}</ul></div>`;
+  }
+  function fillFromPeer(to) {   // 그 학생이 필요한 것을 우리가 가진 만큼 주고, 그 학생이 줄 수 있는 것을 같은 가치까지 받는다
+    const s = S(), p = peerPosts().find((x) => x.country === to);
+    if (!p) return;
+    clearSwap();
+    const give = {};
+    for (const [r, q] of Object.entries(p.need)) { const n = Math.min(q, s.stock[r] || 0); if (n) give[r] = n; }
+    const V = worth(give), them = s.others[to]?.stock || {};
+    const get = {};
+    let got = 0;
+    for (const r of Object.keys(p.give).sort((a, b) => s.values[b] - s.values[a])) {
+      let n = Math.min(p.give[r], them[r] || 0);
+      while (n > 0 && got + s.values[r] <= V) { get[r] = (get[r] || 0) + 1; got += s.values[r]; n--; }
+    }
+    for (const [r, q] of Object.entries(give)) ctx.drafts['sw-give-' + r] = String(q);
+    for (const [r, q] of Object.entries(get)) ctx.drafts['sw-get-' + r] = String(q);
+    const c = Math.min(p.coins || 0, V - got, s.others[to]?.coins || 0);
+    if (c > 0) { ctx.drafts['sw-coins'] = String(c); ctx.drafts['sw-dir'] = 'get'; }
+    ctx.drafts['sw-to'] = to; ctx.drafts['sw-tab'] = 'make';
   }
   function swapBody() {
     const s = S();
@@ -291,7 +322,7 @@ export function createV2(ctx) {
       const others = s.countries.filter((n) => n !== s.country).sort((a, b) => (want.length ? has(b) - has(a) : 0));
       right = `<h4 class="v2-them-title">${exchange() ? '무역할 나라를 골라요' : '나라들의 창고'}</h4>
         <ul class="v2-nations">${others.map((n) => `<li><button data-act="v2-to" data-to="${n}" style="--nc:${countryColor(n)}" ${exchange() ? '' : 'disabled'}>
-          <span class="v2-nat-name">${countryFlag(n)}<b>${esc(gname(n))}</b><small>${kind(n)}</small>${hearts(n)}${want.length && has(n) ? `<em class="v2-has">목표 자원 ${has(n)}개</em>` : ''}</span>
+          <span class="v2-nat-name">${countryFlag(n)}<b>${esc(gname(n))}</b><small>${kind(n)}</small>${hearts(n)}${peerPosts().some((p) => p.country === n) ? '<em class="v2-has post">게시판 글</em>' : ''}${want.length && has(n) ? `<em class="v2-has">목표 자원 ${has(n)}개</em>` : ''}</span>
           <span class="v2-nat-stock">${stockChips(s.others[n].stock, s.others[n].coins)}</span></button></li>`).join('')}</ul>
         ${exchange() ? '' : '<p class="win-note">무역은 무역 단계에 해요.</p>'}`;
     } else {
@@ -319,7 +350,7 @@ export function createV2(ctx) {
     const inc = s.offers.filter(incoming).length;
     const tab = swapTab();
     const tb = (k, t) => `<button role="tab" data-act="v2-tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`;
-    const tabs = `<div class="v2-tabs" role="tablist">${s.is_student ? tb('board', `${uiIcon('bell')} 게시판`) : ''}${tb('make', `${uiIcon('mail')} 직접 무역`)}${tb('got', `받은 제안${inc ? ` <b class="v2-tab-n">${inc}</b>` : ''}`)}</div>`;
+    const tabs = `<div class="v2-tabs" role="tablist">${s.is_student ? tb('board', `${uiIcon('bell')} 게시판${peerPosts().filter(canHelp).length ? ` <b class="v2-tab-n">${peerPosts().filter(canHelp).length}</b>` : ''}`) : ''}${tb('make', `${uiIcon('mail')} 직접 무역`)}${tb('got', `받은 제안${inc ? ` <b class="v2-tab-n">${inc}</b>` : ''}`)}</div>`;
     if (tab === 'board') return tabs + boardBody();
     if (tab === 'make') return tabs + form;
     const list = s.offers.slice().reverse().sort((a, b) => Number(incoming(b)) - Number(incoming(a))).map((o) => {
@@ -474,6 +505,7 @@ export function createV2(ctx) {
       if (r.ok && r.answers) ctx.drafts['sw-tab'] = 'got';
       ctx.result(r); return true;
     }
+    if (a === 'v2-peer') { fillFromPeer(el.dataset.to); reply = null; ctx.draw(); return true; }
     if (a === 'v2-unpost') { ctx.result(await me.unpost()); return true; }
     if (a === 'v2-clear') { clearSwap(); reply = null; ctx.draw(); return true; }
     if (a === 'v2-swap-with') { ctx.drafts['sw-tab'] = 'make'; ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.openWin('swap'); return true; }
