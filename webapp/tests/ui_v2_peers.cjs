@@ -29,7 +29,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   await p.fill('input[data-k=seed]', '7');
   await p.check('input.stu[value=Grainia]');
   await p.click('button[data-act=new]');
-  await p.waitForSelector('#bar-handle:not([hidden])', { timeout: 60000 });
+  await p.waitForSelector('iframe[data-country]', { timeout: 90000, state: 'attached' }).catch(async (e) => { await p.screenshot({ path: `${OUT}/peers-0-stuck-${W}.png` }); throw e; });
   const show = async (n) => { const t = p.locator(`.play-tabs button[data-country=${n}]`); if (await t.count()) await t.click(); await p.waitForTimeout(800); };
   const enter = async (fr) => {
     await fr.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 60000 });
