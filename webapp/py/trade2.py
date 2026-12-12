@@ -5,6 +5,7 @@
 행동은 모두 Game의 메서드(trade, buy, reserve, aid, bank_buy, bank_sell)로 하고, 실패하면 RuleError를 낸다.
 """
 from collections import Counter, deque
+import math
 import random
 
 RES = ('banana', 'wheat', 'fuel', 'ore', 'machine', 'electronics')
@@ -19,6 +20,13 @@ CAP = 12                              # 창고 한도(자원 수)
 BANK_MARKUP, BANK_BUY_PER_ROUND, BANK_SELL = 2, 1, 1
 BANK_OPEN = False                     # E10(사용자 2026-12-05): 은행에서 자원을 사고팔지 않는다. 자원은 나라끼리 교환만. 창고 넘침 정산(1금화)은 그대로
 TARGET_POINTS = 12                    # 나라 목표 점수(잠정)
+# 신뢰도(사용자 2026-12-12): AI 나라와 학생 나라 사이. 그 둘이 무역한 라운드마다 +1(라운드에 한 번), 최대 3.
+# AI가 학생 제안을 받는 기준 = 받을 가치 >= 줄 가치 - 신뢰도(1칸에 가치 1), 단 줄 가치의 절반(올림) 아래로는 안 내려감.
+# 신뢰도 0이면 가치가 같거나 높을 때만 받고, 신뢰가 쌓일수록 학생에게 유리한 제안도 받는다(무역 협정은 줄 가치 x 0.85에서 뺌).
+# 학생이 없거나 AI끼리·학생끼리는 예전 그대로(Brain.accept).
+TRUST_MAX = 3
+BOARD_ANSWERS = 3                     # 무역 게시판: 등록 1번에 답하는 AI 나라 수
+BOARD_POSTS = 3                       # 학생 한 명이 한 라운드에 게시판에 올릴 수 있는 횟수
 RESERVE_MAX, POLICY_MAX = 2, 3
 SHOW = 3                              # 단계마다 펼치는 카드 수
 TILES_SHOWN, TILE_POINTS = 4, 3
@@ -200,6 +208,8 @@ class Game:
         self.phase = None
         self.log = []                 # {'round','type',...}
         self.used_foreign = Counter() # 만든 나라 -> 다른 나라 카드 값으로 쓰인 개수
+        self.trust = Counter()        # (AI 나라, 학생 나라) -> 신뢰도 0~TRUST_MAX
+        self.trust_round = {}         # (AI 나라, 학생 나라) -> 마지막으로 신뢰도가 오른 라운드
 
     # ---- 진행
     def start_round(self):
@@ -311,6 +321,10 @@ class Game:
                 A.stock[r].append(self._pop(B, r, own_first=True))
         A.coins -= coins; B.coins += coins
         A.partners.add(b); B.partners.add(a); A.trades += 1; B.trades += 1
+        if (a in self.students) != (b in self.students):
+            k = (b, a) if a in self.students else (a, b)
+            if self.trust_round.get(k) != self.r and self.trust[k] < TRUST_MAX:
+                self.trust[k] += 1; self.trust_round[k] = self.r
         self.log.append({'round': self.r, 'type': 'trade', 'a': a, 'b': b, 'give': dict(give), 'get': dict(get), 'coins': coins})
 
     def buy(self, who, card_id):
@@ -534,10 +548,48 @@ class Brain:
             return False
         o = g.n[other]
         recv = worth(give) + coins + (1 if o.has('fair') and give else 0)
-        th = self.accept - (0.15 if o.has('pact') else 0)
         if coins < 0 and c.coins + coins < 4:
             return False
-        return recv >= th * worth(get)
+        return recv >= self.need_value(g, c, other, worth(get)) - 1e-9
+
+    def need_value(self, g, c, other, V):
+        """우리가 가치 V를 줄 때 other에게서 받아야 하는 가치. AI가 학생을 상대하면 신뢰도에 따라, 아니면 accept 비율. 무역 협정은 -0.15."""
+        pact = 0.15 if g.n[other].has('pact') else 0
+        if other in g.students and c.name not in g.students:
+            return max(math.ceil(V / 2), math.ceil((1 - pact) * V - 1e-9) - g.trust[(c.name, other)])
+        return (self.accept - pact) * V
+
+    def board_answer(self, g, c, other, need, give, coins_max):
+        """무역 게시판: other(학생)가 need를 찾고 give·금화 coins_max까지 내놓았다. 이 나라가 답할 제안
+        (우리가 줄 것, 우리가 받을 것, 학생이 낼 금화) 또는 None. answer()가 받는 제안 중 학생에게 가장 덜 드는 것."""
+        if not self.trade_on:
+            return None
+        sur = self.surplus(g, c)
+        out = Counter({r: min(q, sur[r]) for r, q in need.items() if min(q, sur[r]) > 0})
+        O = g.n[other]
+        avail = Counter({r: min(q, O.count(r)) for r, q in give.items() if r not in need and min(q, O.count(r)) > 0})
+        cmax = max(0, min(coins_max, O.coins))
+        fair = 1 if O.has('fair') else 0
+        wants = {r for r, _ in self.wants(g, c)}
+        while out:
+            target = math.ceil(self.need_value(g, c, other, worth(out)) - 1e-9)
+            get, left = Counter(), Counter(avail)
+            recv = lambda: worth(get) + (fair if get else 0)
+            for r in sorted(left, key=lambda x: (x not in wants, -VALUE[x], x)):   # 넘치지 않게 큰 것부터(원하는 것 먼저)
+                while left[r] and recv() + VALUE[r] <= target:
+                    get[r] += 1; left[r] -= 1
+            coins = max(0, target - recv())
+            if coins and coins > cmax:                       # 금화로 못 맞추면 가장 싼 자원 하나를 더
+                extra = [r for r in left if left[r]]
+                if extra:
+                    r = min(extra, key=lambda x: (VALUE[x], x))
+                    get[r] += 1; coins = max(0, target - recv())
+            if (get or coins) and coins <= cmax and self.answer(g, c, other, get, out, coins):
+                return +out, +get, coins
+            r = min(out, key=lambda x: (VALUE[x], x))      # 맞출 수 없으면 우리가 줄 것을 줄여 본다
+            out[r] -= 1
+            out = +out
+        return None
 
     # 교환 단계: 모자란 것을 남는 것으로 바꾸자고 제안
     def propose(self, g, c, brains, order):
@@ -615,6 +667,20 @@ class Brain:
         if self.smart and c.count('banana') + c.count('wheat') >= food_need(g.r) + 2 + (2 if g.r < ROUNDS else 0) \
                 and (c.has('aidhub') or any(t['need'] == 'policy2aid2' for t in g.tiles)):
             g.aid(c.name)
+
+
+def board_answers(g, brains, who, need, give, coins, ais):
+    """무역 게시판: who가 need를 찾고 give·금화 coins까지 내놓았을 때 AI 나라들(ais 순서)의 답.
+    [(AI 나라, 그 나라가 줄 것, 받을 것, 학생이 낼 금화)], 필요한 것을 많이 채우는 것 먼저, 같으면 학생에게 덜 드는 것, BOARD_ANSWERS개까지."""
+    need, give = Counter(need), Counter(give)
+    found = []
+    for i, n in enumerate(ais):
+        ans = brains[n].board_answer(g, g.n[n], who, need, give, coins)
+        if ans:
+            out, get, pay = ans
+            found.append((-sum(min(out[r], need[r]) * VALUE[r] for r in out), worth(get) + pay, i, n, out, get, pay))
+    found.sort(key=lambda x: x[:3])
+    return [(n, out, get, pay) for *_, n, out, get, pay in found[:BOARD_ANSWERS]]
 
 
 def play_round(g, brains):

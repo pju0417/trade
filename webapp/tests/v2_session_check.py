@@ -5,6 +5,7 @@ S3 화면 상태(view·teacher_view)가 JSON으로 바뀐다.
 실행: PYTHONDONTWRITEBYTECODE=1 python3 webapp/tests/v2_session_check.py
 """
 import json
+from collections import Counter
 import os
 import random
 import sys
@@ -37,10 +38,14 @@ for seed in range(300):
         for _ in range(rng.randint(3, 12)):
             n = rng.choice(studs)
             v = s.view(n)
-            kind = rng.choice(['offer', 'offer', 'respond', 'withdraw', 'buy', 'buy', 'reserve', 'aid', 'bank_buy', 'bank_sell'])
+            kind = rng.choice(['offer', 'offer', 'post', 'unpost', 'respond', 'withdraw', 'buy', 'buy', 'reserve', 'aid', 'bank_buy', 'bank_sell'])
             to = rng.choice([m for m in s.g.n if m != n])
             r1, r2 = rng.sample(T.RES, 2)
-            if kind == 'offer':
+            if kind == 'post':
+                a = {'type': 'post', 'need': {r1: rng.randint(1, 3)}, 'give': {r2: rng.randint(0, 3)}, 'coins': rng.randint(0, 3)}
+            elif kind == 'unpost':
+                a = {'type': 'unpost'}
+            elif kind == 'offer':
                 a = {'type': 'offer', 'to': to, 'give': {r1: rng.randint(0, 2)}, 'get': {r2: rng.randint(1, 2)}, 'coins': rng.randint(-2, 3)}
             elif kind in ('respond', 'withdraw'):
                 ids = [o['id'] for o in v['offers']] or [0]
@@ -74,6 +79,42 @@ bad4 = [s4.apply({'type': 'offer', 'country': 'Tropia', 'to': 'Grainia', 'give':
 print('S4 금화만 주는 제안:', 'ok' if r4['ok'] and not any(bad4) else 'FAIL', r4.get('msg'))
 if not r4['ok'] or any(bad4):
     fail.append(f'S4 coin-only {r4} {bad4}')
+# S5 무역 게시판(사용자 2026-12-12): AI 답은 신뢰도 기준을 지킨다(신뢰도 0이면 학생이 주는 가치 >= 받는 가치), 신뢰도는 라운드에 한 번만 오른다
+import math
+import random as _r
+n5, bad5, low5, trust_max = 0, [], 0, 0
+for seed in range(60):
+    rng = _r.Random(seed)
+    s5 = Session(seed, ['Tropia', 'Mineria'])
+    while s5.phase != 'finished':
+        if s5.phase == 'exchange':
+            for who in ('Tropia', 'Mineria'):
+                v = s5.view(who)
+                have = [r for r in T.RES if v['stock'][r]]
+                if not have:
+                    continue
+                gv = rng.choice(have)
+                need = rng.choice([r for r in T.RES if r != gv])
+                before = Counter(s5.g.trust)
+                r = s5.apply({'type': 'post', 'country': who, 'need': {need: rng.randint(1, 2)}, 'give': {gv: v['stock'][gv]}, 'coins': rng.randint(0, 2)})
+                for i in (s5.posts.get(who) or {}).get('answers', []):
+                    o = s5.offers[i]; n5 += 1
+                    tr = before[(o['from'], who)]
+                    recv = T.worth(o['get']) - o['coins'] + (1 if s5.g.n[who].has('fair') and o['get'] else 0)
+                    V = T.worth(o['give'])
+                    need_v = max(-(-V // 2), math.ceil((0.85 if s5.g.n[who].has('pact') else 1) * V - 1e-9) - tr)
+                    if recv < need_v or o['coins'] > 0 or tr == 0 and not s5.g.n[who].has('pact') and recv < V:
+                        bad5.append((seed, o, tr))
+                    low5 += recv < T.worth(o['give'])
+                if s5.posts.get(who, {}).get('answers') and rng.random() < .7:
+                    s5.apply({'type': 'respond', 'country': who, 'offer': s5.posts[who]['answers'][0], 'accept': True})
+        s5.apply({'type': 'advance'})
+    trust_max = max(trust_max, max(s5.g.trust.values() or [0]))
+    if any(q > T.TRUST_MAX for q in s5.g.trust.values()) or any(q > s5.g.r for q in s5.g.trust.values()):
+        bad5.append((seed, 'trust', dict(s5.g.trust)))
+print(f'S5 게시판 답 {n5}개, 기준 어김 {len(bad5)}, 학생에게 유리한 답 {low5}, 최대 신뢰도 {trust_max}')
+if bad5 or not n5:
+    fail.append(f'S5 board {bad5[:3]}')
 if fail:
     print('\n'.join(fail[:20]))
     sys.exit(1)

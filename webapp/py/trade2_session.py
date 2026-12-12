@@ -42,6 +42,9 @@ class Session:
         self.log = []
         self.offers = {}
         self.offer_seq = 0
+        self.posts = {}            # 학생 -> 이번 라운드 무역 게시판 글 {id, round, need, give, coins, answers}
+        self.post_count = Counter()  # (학생, 라운드) -> 올린 횟수
+        self.post_seq = 0
         self.results = None
         self.phase = None
         self.round_log_start = 0
@@ -83,6 +86,7 @@ class Session:
         for o in self.offers.values():
             if o['status'] == 'pending':
                 o['status'] = 'expired'
+        self.posts = {}
         g.end_trade()
         self.phase = 'buy'
 
@@ -126,6 +130,7 @@ class Session:
         if who not in self.g.students:
             raise RuleError('학생이 맡은 나라가 아니에요.')
         h = {'offer': self._offer, 'respond': self._respond, 'withdraw': self._withdraw,
+             'post': self._post, 'unpost': self._unpost,
              'buy': self._buy, 'reserve': self._reserve, 'aid': self._aid,
              'bank_buy': self._bank_buy, 'bank_sell': self._bank_sell}.get(t)
         if h is None:
@@ -235,9 +240,8 @@ class Session:
         if coins < 0 and c.coins + coins < 4:
             return '우리도 금화가 모자라요.'
         o = g.n[other]
-        th = b.accept - (0.15 if o.has('pact') else 0)
         recv = T.worth(give) + coins + (1 if o.has('fair') and give else 0)
-        more = max(1, math.ceil(th * T.worth(get) - recv - 1e-9))
+        more = max(1, math.ceil(b.need_value(g, c, other, T.worth(get)) - recv - 1e-9))
         return f'금화 {more}개를 더 주면 할게요.'
 
     def _ai_offers(self):
@@ -301,6 +305,54 @@ class Session:
             self.brains[o['from']].choose(self.g, self.g.n[o['from']])
         nm = T.NAME_KO[o['from']]
         return {'msg': f'{nm}{josa(nm, "과", "와")} 바꿨어요.', 'accepted': True}
+
+    # 무역 게시판(사용자 2026-12-12): 학생이 필요한 것·줄 수 있는 것을 올리면 AI 나라가 제안으로 답한다(신뢰도 기준)
+    def _post(self, who, a):
+        self._need('exchange')
+        g = self.g
+        need, give = self._bundle(a.get('need'), '필요한 것'), self._bundle(a.get('give'), '줄 수 있는 것')
+        coins = a.get('coins', 0)
+        if type(coins) is not int or not 0 <= coins <= 99:
+            raise RuleError('금화는 0 이상 정수로 적어요.')
+        if not need:
+            raise RuleError('필요한 자원을 골라요.')
+        if not give and not coins:
+            raise RuleError('줄 수 있는 자원이나 금화를 골라요.')
+        if set(need) & set(give):
+            raise RuleError('같은 자원을 찾으면서 줄 수는 없어요.')
+        me = g.n[who]
+        for r, q in give.items():
+            if me.count(r) < q:
+                raise RuleError(f'우리 창고에 {T.KO[r]}{josa(T.KO[r], "이", "가")} 모자라요.')
+        if self.post_count[(who, g.r)] >= T.BOARD_POSTS:
+            raise RuleError(f'게시판에는 한 라운드에 {T.BOARD_POSTS}번까지 올려요.')
+        self.post_count[(who, g.r)] += 1
+        self._drop_post(who)
+        self.post_seq += 1
+        post = {'id': self.post_seq, 'round': g.r, 'country': who, 'need': dict(need), 'give': dict(give), 'coins': coins, 'answers': []}
+        self.posts[who] = post
+        for n, out, get, pay in T.board_answers(g, self.brains, who, need, give, coins, self._ai()):
+            self.offer_seq += 1
+            self.offers[self.offer_seq] = {'id': self.offer_seq, 'round': g.r, 'from': n, 'to': who, 'give': dict(out), 'get': dict(get),
+                                           'coins': -pay, 'status': 'pending', 'ai': True, 'post': post['id'], 'note': ''}
+            post['answers'].append(self.offer_seq)
+        k = len(post['answers'])
+        return {'msg': f'{k}개 나라가 답했어요. 받은 제안을 봐요.' if k else '지금은 답한 나라가 없어요. 줄 것을 늘려 보거나 직접 무역해요.',
+                'post': post['id'], 'answers': k}
+
+    def _drop_post(self, who):
+        old = self.posts.pop(who, None)
+        if old:
+            for i in old['answers']:
+                if self.offers[i]['status'] == 'pending':
+                    self.offers[i]['status'] = 'cancelled'
+
+    def _unpost(self, who, a):
+        self._need('exchange')
+        if who not in self.posts:
+            raise RuleError('올린 글이 없어요.')
+        self._drop_post(who)
+        return {'msg': '게시판 글을 내렸어요.'}
 
     def _withdraw(self, who, a):
         o = self.offers.get(a.get('offer'))
@@ -451,6 +503,10 @@ class Session:
                            'cards': len(d.cards), 'policies': [p['key'] for p in d.policies]}
                        for m, d in g.n.items() if m != n},
             'results': self.results,
+            'trust': {m: g.trust[(m, n)] for m in g.n if m != n and m not in g.students} if n in g.students else {},
+            'trust_max': T.TRUST_MAX,
+            'post': self.posts.get(n), 'posts_left': T.BOARD_POSTS - self.post_count[(n, g.r)],
+            'board': [dict(p) for m, p in self.posts.items() if m != n],
         })
         return v
 
