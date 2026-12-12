@@ -101,6 +101,28 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     if (!isSwap(await title())) { await (await menuBtn('swap')).click(); await p.waitForTimeout(400); }
     check(isSwap(await title()), 'swap open');
     check(await fr.locator('#window .v2-cart .v2-cart-name').count() === 1, 'goal shown above swap form');
+    // 무역 게시판(2026-12-12): 무역 창은 게시판 탭부터, 필요한 것에 목표 카드의 모자란 자원이 미리 들어 있다
+    check(await fr.locator('#window [data-act=v2-tab][data-tab=board][aria-selected=true]').count() === 1 && await fr.locator('#window .v2-trays.board').count() === 1, 'board tab first');
+    const pre = await frame().evaluate(() => [...document.querySelectorAll('#window input[data-k^=bd-need-]')].filter((i) => Number(i.value) > 0).map((i) => i.dataset.k));
+    check(pre.length >= 1, `board need prefilled ${pre}`);
+    const gv = await frame().evaluate(() => document.querySelector('#window [data-act=step][data-k^=bd-give-][data-d="1"]')?.dataset.k);
+    if (gv) { await fr.locator(`#window [data-act=step][data-k=${gv}][data-d="1"]`).click(); await fr.locator(`#window [data-act=step][data-k=${gv}][data-d="1"]`).click(); }
+    await fr.locator('#window [data-act=step][data-k=bd-coins][data-d="1"]').click();
+    await p.screenshot({ path: `${OUT}/v2-1c-board-${W}.png` });
+    await fr.locator('#window [data-act=v2-post]').click(); await p.waitForTimeout(900);
+    const posted = await frame().evaluate(() => ({ tab: document.querySelector('#window [data-act=v2-tab][aria-selected=true]')?.dataset.tab, ans: document.querySelectorAll('#window .v2-offers .tag.board').length,
+      toast: (document.querySelector('#toasts')?.textContent || '').replace(/\s+/g, ' ').slice(0, 80) }));
+    console.log('board post:', JSON.stringify(posted));
+    check(posted.ans === 0 || posted.tab === 'got', 'post answers shown in got tab');
+    await p.screenshot({ path: `${OUT}/v2-1d-board-got-${W}.png` });
+    if (posted.ans) {
+      await fr.locator('#window .v2-offers li:has(.tag.board) [data-act=v2-respond][data-acc="1"]').first().click(); await p.waitForTimeout(600);
+    }
+    await fr.locator('#window [data-act=v2-tab][data-tab=board]').click(); await p.waitForTimeout(300);
+    check(await fr.locator('#window .v2-post').count() === 1, 'my post shown on board');
+    await fr.locator('#window [data-act=v2-tab][data-tab=make]').click(); await p.waitForTimeout(300);
+    check(await fr.locator('#window .v2-nations .v2-trust').count() >= 1, 'trust hearts in nation list');
+    if (posted.ans) check(await fr.locator('#window .v2-nations .v2-trust i.on').count() >= 1, 'trust rose after board trade');
     await fr.locator('#window .v2-nations button').first().click(); await p.waitForTimeout(400);   // 목표 자원이 많은 나라가 맨 위
     check(await fr.locator('#window .v2-us').count() === 0, 'no duplicate our-country panel');
     check(await fr.locator('#window .v2-tray.get [data-k^=sw-get-]').count() >= 0, 'trays');

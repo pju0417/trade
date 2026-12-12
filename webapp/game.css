@@ -1239,3 +1239,16 @@
 .v2-who-pop li span { flex: 1; }
 .v2-who-pop li b { font-family: var(--game-font, inherit); font-weight: 400; font-size: 1.1rem; color: var(--hud-gold, #d9b86a); }
 .v2-who-pop p { margin: 4px 2px; color: var(--hud-muted, #a9b8b1); }
+
+/* v2 무역 게시판·신뢰도 (2026-12-12) */
+.game .v2-trust { display: inline-flex; gap: 1px; margin-left: 4px; vertical-align: middle; }
+.game .v2-trust i { display: inline-flex; width: 13px; height: 13px; }
+.game .v2-trust svg { width: 100%; height: 100%; fill: rgba(255, 255, 255, .18); }
+.game .v2-trust i.on svg { fill: #ff7a8a; }
+.game .v2-tray.need h5 { color: #ffb4a8; }
+.game .v2-tray .v2-coins-row { margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.game .v2-post { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin: 0 0 8px; border-radius: 12px; background: rgba(120, 170, 255, .1); box-shadow: inset 0 0 0 1px rgba(120, 170, 255, .45); }
+.game .v2-post-st { color: var(--hud-muted); font-size: .85rem; }
+.game .v2-post-go { margin-left: auto; display: inline-flex; gap: 6px; }
+.game .v2-post-left { color: var(--hud-muted); }
+.game .v2-offers .tag.board { background: rgba(120, 170, 255, .25); }

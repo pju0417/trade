@@ -223,6 +223,61 @@ export function createV2(ctx) {
     if (duo()) return duoWindow();
     return ['무역', `${sideTabs('swap')}${steps()}${cartPanel('swap')}${swapBody()}`];
   }
+  // 신뢰도(사용자 2026-12-12): AI 나라와 무역한 라운드마다 1칸, 3칸까지. 칸마다 AI가 가치 1만큼 봐준다
+  const HEART = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14s-5.5-3.4-5.5-7.2C2.5 4.6 4 3.2 5.7 3.2c1 0 1.8.5 2.3 1.3.5-.8 1.3-1.3 2.3-1.3 1.7 0 3.2 1.4 3.2 3.6C13.5 10.6 8 14 8 14z"/></svg>';
+  function hearts(n) {
+    const s = S(), k = s.trust?.[n];
+    if (k === undefined) return '';
+    const max = s.trust_max || 3;
+    return `<span class="v2-trust" title="신뢰도 ${k}/${max}${k ? ` · 가치 ${k}만큼 봐줘요` : ' · 가치가 같아야 받아요'}" aria-label="신뢰도 ${k}">${Array.from({ length: max }, (_, i) => `<i class="${i < k ? 'on' : ''}">${HEART}</i>`).join('')}</span>`;
+  }
+  function swapTab() {
+    const t = ctx.drafts['sw-tab'];
+    if (t === 'got' || t === 'make') return t;
+    return S().is_student && exchange() ? 'board' : 'make';
+  }
+  // 무역 게시판: 필요한 것(목표 카드에 모자란 것·식량이 미리 채워짐)과 줄 수 있는 것(+금화)을 올리면 AI 나라가 '받은 제안'으로 답한다
+  function boardPrefill() {   // 학생이 '필요한 것'을 고치기 전까지는 목표 카드(+식량)를 따라간다
+    const s = S(), key = `${s.round}`;
+    if (ctx.drafts['bd-round'] !== key) { for (const k of Object.keys(ctx.drafts)) if (/^bd-/.test(k)) delete ctx.drafts[k]; ctx.drafts['bd-round'] = key; }
+    if (ctx.drafts['bd-edit']) return;
+    for (const k of Object.keys(ctx.drafts)) if (/^bd-need-/.test(k)) delete ctx.drafts[k];
+    const need = {};
+    for (const [r, q] of cartMiss(cart())) need[r] = q;
+    const fs = foodShort();
+    if (fs) { const f = FOOD.slice().sort((a, b) => s.stock[a] - s.stock[b])[0]; need[f] = (need[f] || 0) + fs; }
+    for (const [r, q] of Object.entries(need)) ctx.drafts['bd-need-' + r] = String(q);
+  }
+  function boardDraft() {
+    const need = {}, give = {}, s = S();
+    for (const r of RES) {
+      const n = qty('bd-need-' + r), g = Math.min(qty('bd-give-' + r), s.stock[r]);
+      if (n) need[r] = n; else if (g) give[r] = g;
+    }
+    return { need, give, coins: Math.min(qty('bd-coins'), s.coins) };
+  }
+  function boardBody() {
+    const s = S(), st = ctx.stepper, p = s.post;
+    if (!exchange()) return '<p class="win-note">게시판은 무역 단계에 써요.</p>';
+    boardPrefill();
+    const ans = p ? s.offers.filter((o) => o.post === p.id) : [];
+    const wait = ans.filter((o) => o.status === 'pending').length;
+    const mine = p ? `<div class="v2-post"><span class="v2-cart-tag">${uiIcon('bell')} 올린 글</span>
+        <span class="v2-deal"><small>필요해요</small>${pileHtml(p.need, 0)}<span class="deal-x">${uiIcon('trade')}</span><small>줄 수 있어요</small>${pileHtml(p.give, p.coins)}</span>
+        <span class="v2-post-st">${ans.length ? `답 ${ans.length}개${wait ? ` · 기다리는 답 ${wait}개` : ''}` : '답한 나라가 없어요'}</span>
+        <span class="v2-post-go">${wait ? `<button class="btn" data-act="v2-tab" data-tab="got">${uiIcon('mail')} 답 보기</button>` : ''}<button class="btn ghost" data-act="v2-unpost">내리기</button></span></div>` : '';
+    const { need } = boardDraft();
+    const row = (side, r, max) => `<li>${icon(r)}<span class="v2-tray-name">${esc(label(r))}<small>${side === 'give' ? `${s.stock[r]}개 · ` : ''}가치 ${s.values[r]}</small></span>
+      ${st(`bd-${side}-${r}`, { min: 0, max, value: qty(`bd-${side}-${r}`), label: `${label(r)} ${side === 'need' ? '필요한' : '줄 수 있는'} 개수` })}</li>`;
+    const needRows = RES.map((r) => row('need', r, 9)).join('');
+    const giveRows = RES.filter((r) => s.stock[r] && !need[r]).map((r) => row('give', r, s.stock[r])).join('') || '<li class="v2-none">줄 자원이 없어요</li>';
+    const left = s.posts_left ?? 0;
+    return `${mine}<div class="v2-trays board"><div class="v2-tray need"><h5>필요한 것</h5><ul>${needRows}</ul></div>
+        <div class="v2-tray give"><h5>줄 수 있는 것</h5><ul>${giveRows}</ul>
+        <div class="v2-coins-row">${uiIcon('coin', 'coin')} 금화도 ${st('bd-coins', { min: 0, max: s.coins, value: qty('bd-coins'), label: '줄 수 있는 금화' })}</div></div></div>
+      <p class="nego-go"><button class="btn" data-act="v2-post" ${left > 0 ? '' : 'disabled'}>${uiIcon('bell')} ${p ? '다시 올리기' : '게시판에 올리기'}</button> <small class="v2-post-left">남은 횟수 ${left}</small></p>
+      <p class="v2-tip">AI 나라가 제안을 보내요. <span class="v2-trust"><i class="on">${HEART}</i></span> 신뢰가 쌓이면 AI가 더 봐줘요.</p>`;
+  }
   function swapBody() {
     const s = S();
     const to = swapTo();
@@ -236,7 +291,7 @@ export function createV2(ctx) {
       const others = s.countries.filter((n) => n !== s.country).sort((a, b) => (want.length ? has(b) - has(a) : 0));
       right = `<h4 class="v2-them-title">${exchange() ? '무역할 나라를 골라요' : '나라들의 창고'}</h4>
         <ul class="v2-nations">${others.map((n) => `<li><button data-act="v2-to" data-to="${n}" style="--nc:${countryColor(n)}" ${exchange() ? '' : 'disabled'}>
-          <span class="v2-nat-name">${countryFlag(n)}<b>${esc(gname(n))}</b><small>${kind(n)}</small>${want.length && has(n) ? `<em class="v2-has">목표 자원 ${has(n)}개</em>` : ''}</span>
+          <span class="v2-nat-name">${countryFlag(n)}<b>${esc(gname(n))}</b><small>${kind(n)}</small>${hearts(n)}${want.length && has(n) ? `<em class="v2-has">목표 자원 ${has(n)}개</em>` : ''}</span>
           <span class="v2-nat-stock">${stockChips(s.others[n].stock, s.others[n].coins)}</span></button></li>`).join('')}</ul>
         ${exchange() ? '' : '<p class="win-note">무역은 무역 단계에 해요.</p>'}`;
     } else {
@@ -249,7 +304,7 @@ export function createV2(ctx) {
       };
       const rep = reply && reply.to === to ? `<div class="nego-reply ${reply.tone}" role="status">${countryFlag(to)}<p>${esc(reply.text)}</p>${reply.tone === 'yes' ? '<span class="stamp">성사</span>' : reply.tone === 'no' ? '<span class="stamp no">거절</span>' : ''}</div>` : '';
       right = `<header class="v2-them-head"><button class="btn ghost" data-act="v2-back">← 나라 목록</button>
-          <span class="v2-nat-name">${countryFlag(to)}<b>${esc(gname(to))}</b><small>${kind(to)}</small></span></header>
+          <span class="v2-nat-name">${countryFlag(to)}<b>${esc(gname(to))}</b><small>${kind(to)}</small>${hearts(to)}</span></header>
         ${exchange() ? '' : `<p class="v2-nat-stock">${stockChips(them.stock, them.coins)}</p>`}
         ${exchange() ? `<div class="v2-trays">${tray('give', s.stock, '우리가 줄 것')}${tray('get', them.stock, `${esc(gname(to))}에게 받을 것`)}</div>
         <div class="v2-coins-row">${uiIcon('coin', 'coin')} 금화 <span class="v2-dir" role="group">
@@ -262,8 +317,10 @@ export function createV2(ctx) {
     }
     const form = `<div class="v2-swap swap-form solo"><section class="v2-them">${right}</section></div>`;
     const inc = s.offers.filter(incoming).length;
-    const tab = ctx.drafts['sw-tab'] === 'got' ? 'got' : 'make';
-    const tabs = `<div class="v2-tabs" role="tablist"><button role="tab" data-act="v2-tab" data-tab="make" aria-selected="${tab === 'make'}">${uiIcon('mail')} 무역 제안</button><button role="tab" data-act="v2-tab" data-tab="got" aria-selected="${tab === 'got'}">받은 제안${inc ? ` <b class="v2-tab-n">${inc}</b>` : ''}</button></div>`;
+    const tab = swapTab();
+    const tb = (k, t) => `<button role="tab" data-act="v2-tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`;
+    const tabs = `<div class="v2-tabs" role="tablist">${s.is_student ? tb('board', `${uiIcon('bell')} 게시판`) : ''}${tb('make', `${uiIcon('mail')} 직접 무역`)}${tb('got', `받은 제안${inc ? ` <b class="v2-tab-n">${inc}</b>` : ''}`)}</div>`;
+    if (tab === 'board') return tabs + boardBody();
     if (tab === 'make') return tabs + form;
     const list = s.offers.slice().reverse().sort((a, b) => Number(incoming(b)) - Number(incoming(a))).map((o) => {
       const mine = o.from === s.country;
@@ -272,7 +329,7 @@ export function createV2(ctx) {
           : `<button class="btn" data-act="v2-respond" data-id="${o.id}" data-acc="1">수락</button><button class="btn ghost" data-act="v2-respond" data-id="${o.id}" data-acc="0">거절</button>`) : '';
       const give = mine ? o.give : o.get, get = mine ? o.get : o.give;
       const coinsOut = mine ? Math.max(0, o.coins) : Math.max(0, -o.coins), coinsIn = mine ? Math.max(0, -o.coins) : Math.max(0, o.coins);
-      return `<li class="row ${incoming(o) ? 'incoming' : ''}"><div class="name">${countryFlag(mine ? o.to : o.from)} <b>${esc(gname(mine ? o.to : o.from))}</b> ${incoming(o) ? '<span class="tag">나에게 온 제안</span>' : ''}
+      return `<li class="row ${incoming(o) ? 'incoming' : ''}"><div class="name">${countryFlag(mine ? o.to : o.from)} <b>${esc(gname(mine ? o.to : o.from))}</b>${hearts(mine ? o.to : o.from)} ${o.post ? '<span class="tag board">게시판 답</span>' : incoming(o) ? '<span class="tag">나에게 온 제안</span>' : ''}
         <span class="v2-deal"><small>줄 것</small>${pileHtml(give, coinsOut)}<span class="deal-x">${uiIcon('trade')}</span><small>받을 것</small>${pileHtml(get, coinsIn)}</span>
         <small>${o.round}라운드 · ${OFFER_STATUS[o.status] || o.status}${o.note ? ' · ' + esc(o.note) : ''}</small></div><div class="controls">${btn}</div></li>`;
     }).join('');
@@ -389,7 +446,7 @@ export function createV2(ctx) {
   // 선장 조언 버튼: 'swap' | 'swap:got' | 'seek:카드'
   function advise(a) {
     if (a.startsWith('seek:')) return seek(a.slice(5));
-    ctx.drafts['sw-tab'] = a === 'swap:got' ? 'got' : 'make';
+    if (a === 'swap:got') ctx.drafts['sw-tab'] = 'got'; else delete ctx.drafts['sw-tab'];   // 'swap'은 게시판부터
     if (a === 'swap:got') delete ctx.drafts['sw-to'];
     reply = null; ctx.openWin('swap'); return true;
   }
@@ -411,6 +468,13 @@ export function createV2(ctx) {
     if (a === 'v2-back') { delete ctx.drafts['sw-to']; reply = null; ctx.draw(); return true; }
     if (a === 'v2-dir') { ctx.drafts['sw-dir'] = el.dataset.dir; ctx.draw(); return true; }
     if (a === 'v2-tab') { ctx.drafts['sw-tab'] = el.dataset.tab; ctx.draw(); return true; }
+    if (a === 'v2-post') {
+      const { need, give, coins } = boardDraft();
+      const r = await me.post(need, give, coins);
+      if (r.ok && r.answers) ctx.drafts['sw-tab'] = 'got';
+      ctx.result(r); return true;
+    }
+    if (a === 'v2-unpost') { ctx.result(await me.unpost()); return true; }
     if (a === 'v2-clear') { clearSwap(); reply = null; ctx.draw(); return true; }
     if (a === 'v2-swap-with') { ctx.drafts['sw-tab'] = 'make'; ctx.drafts['sw-to'] = el.dataset.to; reply = null; ctx.openWin('swap'); return true; }
     if (a === 'v2-seek') return seek(el.dataset.card);

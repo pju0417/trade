@@ -1144,6 +1144,7 @@ async function act(el) {
     v = Math.max(lo, Math.min(hi, v + st * Number(el.dataset.d))); input.value = v; drafts[el.dataset.k] = String(v);
     if (el.closest('.offer-form')) syncNegoHints();
     if (el.closest('.swap-form')) v2?.syncSwap();
+    if (/^bd-need-/.test(el.dataset.k)) { drafts['bd-edit'] = '1'; return drawWindow(); }   // v2 게시판: 필요한 자원은 '줄 수 있는 것'에서 빠진다
     return;
   }
   if (a === 'close') { win = null; return draw(); }
