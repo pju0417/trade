@@ -239,7 +239,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
     root.classList.toggle('spot', !!on);
   }
   // 조언 버튼이 여는 창 = 강조할 곳
-  const TARGET = (a) => !a ? null : a.startsWith('swap') || a.startsWith('seek') ? '#hud-menu [data-win=swap]' : a.startsWith('market') ? '#hud-menu [data-win=market]' : a.startsWith('trade') ? '#hud-menu [data-win=trade]'
+  const TARGET = (a) => !a ? null : a.startsWith('swap') || a.startsWith('seek') || a.startsWith('board:') ? '#hud-menu [data-win=swap]' : a.startsWith('market') ? '#hud-menu [data-win=market]' : a.startsWith('trade') ? '#hud-menu [data-win=trade]'
     : a === 'globe' ? '#hud-globe .globe-btn, #hud-menu [data-win=globe]' : `#hud-menu [data-win=${a}]`;
   const cardOpen = () => !!document.querySelector('#fun:not([hidden]) .fun-card');
   function draw() {
