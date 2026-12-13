@@ -1174,7 +1174,7 @@
 .game .v2-duo .v2-us li { flex-direction: column; gap: 0; }
 .game .v2-duo .v2-us li .v2-us-name { display: none; }
 .game .v2-duo .v2-us li b { margin-left: 0; }
-.game .v2-duo .v2-cards { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.game .v2-duo .v2-cards { grid-template-columns: repeat(auto-fit, minmax(118px, 200px)); }   /* 단계마다 3장: 빈 칸을 접어 카드를 크게(수업 검사 2026-12-13) */
 /* 좁은 화면 전환 버튼 */
 .game .v2-side-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .game .v2-side-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border-radius: 10px; border: 0; cursor: pointer;

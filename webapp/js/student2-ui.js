@@ -276,7 +276,7 @@ export function createV2(ctx) {
     return `${mine}${peersHtml()}<div class="v2-trays board"><div class="v2-tray need"><h5>필요한 것 <small>○개까지</small></h5><ul>${needRows}</ul></div>
         <div class="v2-tray give"><h5>줄 수 있는 것 <small>○개까지</small></h5><ul>${giveRows}</ul>
         <div class="v2-coins-row">${uiIcon('coin', 'coin')} 금화도 ${st('bd-coins', { min: 0, max: s.coins, value: qty('bd-coins'), label: '줄 수 있는 금화' })}</div>
-        <div class="v2-coins-row v2-cap-row"><b>모두 합해 가치</b> ${st('bd-cap', { min: 1, max: s.board_cap_max || 10, value: cap, label: '줄 수 있는 가치 상한' })} <b>까지</b></div></div></div>
+        <div class="v2-coins-row v2-cap-row"><b>가치 합 최대</b> ${st('bd-cap', { min: 1, max: s.board_cap_max || 10, value: cap, label: '줄 수 있는 가치 상한' })}</div></div></div>
       <p class="nego-go"><button class="btn" data-act="v2-post" ${left > 0 ? '' : 'disabled'}>${uiIcon('bell')} ${p ? '다시 올리기' : '게시판에 올리기'}</button> <small class="v2-post-left">남은 횟수 ${left}</small></p>
       <p class="v2-tip">상대가 이 안에서 가치를 맞춰 제안해요. <span class="v2-trust"><i class="on">${HEART}</i></span> 신뢰가 쌓이면 AI가 더 봐줘요.</p>`;
   }
