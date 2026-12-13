@@ -74,15 +74,26 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   const links = await host.evaluate(() => Object.fromEntries([...document.querySelectorAll('a[href*="student.html"]')].map((a) => { const u = new URL(a.href); u.searchParams.set('pin', a.closest('tr').querySelector('.pin').textContent.trim()); return [u.searchParams.get('country'), u.href]; })));
   console.log('links', Object.keys(links));
   await shot(host, {path: `${OUT}/t1-room.png`, fullPage: true });
-  // 방 단계가 바뀔 때마다 기록(누가 넘겼는지): 학생 화면의 S.room 정보를 읽는다
+  // 방 단계는 교사 화면 방 카드에서 읽는다('3R 무역'). 단계가 바뀔 때마다 기록
+  const hostKey = async () => (await host.locator('.room-card .room-phase').first().innerText().catch(() => '')).trim();
   const phaseLog = []; let lastKey = '';
-  const pollPhase = async () => { for (const p of Object.values(S)) { const k = await p.evaluate(() => { const t = document.querySelector('#hud-top')?.innerText || ''; const m = t.match(/(\d+)\/8라운드 · (\S+)/); return m ? m[1] + ':' + m[2] : ''; }).catch(() => ''); if (k) { if (k !== lastKey) { phaseLog.push(`${new Date().toISOString().slice(11, 19)} ${k}`); lastKey = k; } break; } } };
+  const pollPhase = async () => { const k = await hostKey(); if (k && k !== lastKey) { phaseLog.push(`${new Date().toISOString().slice(11, 19)} ${k}`); lastKey = k; } };
+  // 이 PC(GPU 없음)에서 3D 지도 3개가 동시에 돌면 화면이 수십 초씩 밀린다 → 지금 조작하는 학생 탭만 깨우고 나머지는 얼려 둔다
+  // (얼린 탭은 수업 중 화면을 안 보는 학생과 같다. 깨우면 밀린 메시지를 받아 지금 단계로 따라온다)
+  const cdp = {};
+  const focus = async (n) => {
+    for (const [k, c] of Object.entries(cdp)) if (k !== n) await c.send('Page.setWebLifecycleState', { state: 'frozen' }).catch(() => {});
+    await cdp[n].send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {});
+    const want = await hostKey(); const m = want.match(/(\d+)R (\S+)/);
+    if (m) await S[n].locator('#hud-top', { hasText: `${m[1]}/8라운드 · ${m[2]}` }).waitFor({ timeout: 60000 }).catch(() => note(n, `screen did not catch up to '${want}'`));
+    await S[n].waitForTimeout(400);
+  };
   // ── 학생 3명 접속
   const S = {};
   for (const [n, [w, h]] of Object.entries(STU)) {
     const p = await ctx.newPage(); hook(p, n); await p.setViewportSize({ width: w, height: h });
     await p.goto(links[n].replace(/^https?:\/\/[^/]+/, 'http://test.local'));
-    S[n] = p;
+    S[n] = p; cdp[n] = await ctx.newCDPSession(p);
   }
   for (const [n, p] of Object.entries(S)) {
     await p.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 120000 }).catch(async (e) => { await shot(p, {path: `${OUT}/stuck-join-${n}.png` }); console.log('join stuck', n, p.url(), (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300), log.errors.slice(0, 5)); throw e; });
@@ -112,12 +123,13 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   const top = async (p) => (await p.locator('#hud-top').innerText().catch(() => '')).replace(/\s+/g, ' ');
 
   // 1라운드는 선생님이 넘김(설정 '첫 라운드는 선생님이'): 모두 준비했는데 단계가 그대로면 교사가 '모두 넘기기'
-  const teacherNext = async (want) => { phaseLog.push(`${new Date().toISOString().slice(11, 19)} teacher? want ${want}`); await host.waitForTimeout(1500); const p0 = Object.values(S)[0]; if ((await top(p0)).includes(want)) return; const bt = host.locator('button[data-act=advall]'); if (await bt.count()) { await bt.first().click().catch(() => {}); log.rounds.push({ teacherAdvanced: want }); phaseLog.push(`${new Date().toISOString().slice(11, 19)} TEACHER CLICK`); } };
+  const teacherNext = async (want) => { await host.waitForTimeout(2500); if ((await hostKey()).includes(want)) return; const bt = host.locator('button[data-act=advall]'); if (await bt.count()) { await bt.first().click().catch(() => {}); log.rounds.push({ teacherAdvanced: want }); phaseLog.push(`${new Date().toISOString().slice(11, 19)} TEACHER CLICK`); } };
   const poller = setInterval(() => { pollPhase().catch(() => {}); }, 700);
   for (let round = 1; round <= ROUNDS; round++) {
     console.log('round', round);
     // ── 무역 단계
     for (const [n, p] of Object.entries(S)) {
+      await focus(n);
       await closeFun(p); await closeAdv(p, n, `R${round} trade`);
       const t0 = await top(p); if (!t0.includes(`${round}/8라운드`) || !t0.includes('무역')) note(n, `R${round} trade: top bar '${t0.slice(0, 60)}'`);
       await openSwap(p);
@@ -137,6 +149,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
     // 받은 제안 하나 수락(학생 제안 먼저), 그 뒤 준비 완료
     const accepted = {};
     for (const [n, p] of Object.entries(S)) {
+      await focus(n);
       await closeFun(p); await closeAdv(p, n, `R${round} offers`);
       await openSwap(p);
       await p.locator('#window [data-act=v2-tab][data-tab=got]').click({ timeout: 5000, force: true }).catch(() => {});
@@ -155,6 +168,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
     }
     // 다른 학생이 보낸 제안 수락 기회 한 번 더
     for (const [n, p] of Object.entries(S)) {
+      await focus(n);
       await openSwap(p); await p.locator('#window [data-act=v2-tab][data-tab=got]').click({ force: true }).catch(() => {}); await p.waitForTimeout(300);
       const li = p.locator('#window .v2-offers li.incoming').filter({ hasNotText: '게시판 답' }).first();
       if (await li.count()) { const acc = li.locator('[data-act=v2-respond][data-acc="1"]:not([disabled])'); if (await acc.count()) { await acc.click({ force: true }); await p.waitForTimeout(600); accepted[n + ' peer-accept'] = 'yes'; } }
@@ -165,10 +179,11 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
       await p.waitForTimeout(300);
     }
     if (round === 1) { await host.waitForTimeout(800); await shot(host, {path: `${OUT}/t2-r1-trade.png`, fullPage: true }); }
-    await teacherNext('개발');
+    await teacherNext(`${round}R 개발`);
     // ── 개발 단계
     const built = {};
     for (const [n, p] of Object.entries(S)) {
+      await focus(n);
       await p.locator('#hud-top', { hasText: '개발' }).waitFor({ timeout: 30000 }).catch(async () => { note(n, `R${round} develop phase did not start: '${(await top(p)).slice(40, 110)}' host: ${(await host.locator('.room-card').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120)}`); await shot(p, { path: `${OUT}/nodev-r${round}-${n}.png` }); });
       await p.waitForTimeout(600);
       if (round === 1) { await shot(p, {path: `${OUT}/r1d-devbanner-${n}.png` }); }
@@ -191,9 +206,10 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
       await p.locator('.turn-dial[data-on="1"]').click({ timeout: 20000 }).catch(async () => { note(n, `R${round} develop: ready dial not clickable`); await shot(p, {path: `${OUT}/stuck-dev-r${round}-${n}.png` }); });
       await p.waitForTimeout(300);
     }
-    await teacherNext(round < 8 ? `${round + 1}/8라운드` : '결과');
+    await teacherNext(round < 8 ? `${round + 1}R` : '끝');
     // 다음 라운드 결과 카드
     for (const [n, p] of Object.entries(S)) {
+      await focus(n);
       await p.locator('#fun:not([hidden]) .v2-recap').waitFor({ timeout: 40000 }).catch(() => note(n, `R${round} no recap card`));
       if (round === 1 || round === ROUNDS) { await shot(p, {path: `${OUT}/r${round}g-recap-${n}.png` }); await vis(p, n, `R${round} recap`); }
       await closeFun(p);
@@ -205,6 +221,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   }
   // ── 결과
   for (const [n, p] of Object.entries(S)) {
+    await focus(n);
     await p.locator('#window .win-head h2', { hasText: '결과' }).waitFor({ timeout: 30000 }).catch(() => note(n, 'result window not shown'));
     await p.waitForTimeout(800);
     log[n + '_result'] = (await p.locator('#window .win-body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
