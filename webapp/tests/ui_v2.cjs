@@ -51,13 +51,19 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
   while (await tourNext.count() && steps < 10) {
     const txt = (await fr.locator('#advisor .advisor-bubble p').innerText()).replace(/\s+/g, ' ');
     console.log('tour', steps + 1, txt);
-    if (steps === 4) check(await fr.locator('#window .v2-trays.board').count() === 1, 'tour step 5 opens board');
-    if (steps === 2 || steps === 4 || steps === 5) await p.screenshot({ path: `${OUT}/v2-0-tour${steps + 1}-${W}.png` });
+    if (steps === 3) check(await fr.locator('#window .v2-trays.board').count() === 1, 'tour step 4 opens board');
+    if (steps === 2 || steps === 3) await p.screenshot({ path: `${OUT}/v2-0-tour${steps + 1}-${W}.png` });
     await tourNext.click({ force: true }); await p.waitForTimeout(400); steps++;
   }
-  check(steps === 9, 'v2 tour 9 steps: ' + steps);
+  check(steps === 5, 'v2 tour 5 steps: ' + steps);
   await p.waitForTimeout(800);
-  // 안내가 끝나면 선장이 지금 조언을 연다
+  // 안내가 끝나면 선장은 새 기능 소개(처음 온 제안)만 저절로 연다(사용자 2026-12-13). 다른 조언은 얼굴을 눌러 본다
+  const auto1 = (await fr.locator('#advisor .advisor-bubble p').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  console.log('auto after tour:', auto1);
+  check(!auto1 || /받은 제안/.test(auto1), 'after tour only a new-feature intro opens by itself');
+  if (auto1) await fr.locator('#advisor [data-adv=close]').click({ force: true });
+  await p.waitForTimeout(400);
+  await fr.locator('#advisor .advisor-face').click({ force: true }); await p.waitForTimeout(300);
   const tip = (await fr.locator('#advisor .advisor-bubble p').innerText().catch(() => '')).replace(/\s+/g, ' ');
   console.log('advice:', tip, '| buttons:', (await fr.locator('#advisor .advisor-actions').innerText().catch(() => '')).replace(/\s+/g, ' '));
   check(tip.length > 0, 'advisor shows v2 advice after tour');

@@ -198,6 +198,11 @@ export function createAdvisor({ root, storageKey, onAction }) {
   };
   let S = null, tips = [], all = [], manual = false, idx = 0, open = false, seen = new Set(), steps = null, step = 0, shown = -1, lastPhase = null, lastRound = null, autoRound = null, waitCard = null, highlighted = null;
   const muted = () => store.get('trade-advisor-muted') === '1';
+  // 새 기능 소개(한 번만): 'unlock-…'(v1 기능 열기)·'new-…'(v2 처음 나온 기능). 소개한 것은 이 기기·이 나라에 남긴다
+  const isIntro = (x) => x.id.startsWith('unlock-') || x.id.startsWith('new-');
+  const introKey = storageKey + ':intro';
+  const introDone = () => { try { return new Set(JSON.parse(store.get(introKey) || '[]')); } catch (e) { return new Set(); } };
+  const markIntro = (id) => { const d = introDone(); d.add(id); store.set(introKey, JSON.stringify([...d])); };
   root.className = 'advisor';
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-adv]'); if (!b) return;
@@ -212,7 +217,7 @@ export function createAdvisor({ root, storageKey, onAction }) {
     else if (a === 'mute') { store.set('trade-advisor-muted', muted() ? '0' : '1'); open = false; }
     draw();
   });
-  function endTour() { steps = null; shown = -1; store.set(storageKey, 'done'); open = true; idx = 0; if (S) onAction(PHASE_WIN[S.phase] || 'market'); }
+  function endTour() { steps = null; shown = -1; store.set(storageKey, 'done'); open = false; idx = 0; if (S) onAction(PHASE_WIN[S.phase] || 'market'); }
   // 선장이 말할 때: 화면을 어둡게 하고 선장과 가리키는 곳만 밝게(스포트라이트)
   const LIFT = '.hud-menu, .hud-top, .hud-turn, .hud-globe, .hud-window, .advisor';
   let lifted = null;
@@ -273,7 +278,9 @@ export function createAdvisor({ root, storageKey, onAction }) {
     all = adviceFor(S, stage === 'quiet' ? 'hint' : stage);
     auto = stage === 'quiet' ? all.filter((t) => t.type === 'rule') : all;
     const asked = level === 'alerts' ? auto : all;
-    tips = manual ? (asked.length ? asked : [{ id: 'self', type: 'strategy', mood: 'happy', text: '이번에는 여러분이 스스로 정해 볼 차례예요. 목표 창에서 우리 나라 상황을 살펴봐요.', action: ['목표 보기', 'goals'] }]) : auto;
+    const done = introDone();
+    const keep = (t) => !(t.id.startsWith('new-') && done.has(t.id) && !(open && tips[idx]?.id === t.id));
+    tips = manual ? (asked.filter(keep).length ? asked.filter(keep) : [{ id: 'self', type: 'strategy', mood: 'happy', text: '이번에는 여러분이 스스로 정해 볼 차례예요. 목표 창에서 우리 나라 상황을 살펴봐요.', action: ['목표 보기', 'goals'] }]) : auto.filter(keep);
     if (idx >= tips.length) idx = 0;
   }
   const api = {
@@ -287,22 +294,15 @@ export function createAdvisor({ root, storageKey, onAction }) {
         if (cardOpen()) { clearTimeout(waitCard); waitCard = setTimeout(() => api.update(S), 700); return draw(); }   // 라운드 카드·단계 알림판이 닫힌 뒤에 안내
         steps = tour(S); step = 0;
       }
-      // 저절로 여는 때(2026-12-01 줄임): 새 경고가 생겼을 때만, 같은 경고는 한 라운드에 한 번.
-      // 코치 단계에서는 각 단계의 첫 조언도 연다. 전략 힌트는 선장 얼굴의 '!'로만 알린다.
-      // 거래 단계 '모자라요'는 주민 요청 카드가 이미 보여 주므로 저절로 열지 않는다. 라운드 카드가 떠 있으면 기다린다.
+      // 저절로 여는 때(사용자 2026-12-13 '선장 설명이 귀찮다'): 새 기능이 처음 나올 때만(v1 'unlock-', v2 'new-').
+      // 한 번 소개한 기능은 이 기기에서 다시 저절로 열지 않는다(introKey). 경고·전략 조언은 선장 얼굴의 '!'로만 알리고, 누르면 본다.
       const key = `${S.round}:${S.phase}`;
       if (S.round !== lastRound) { seen = new Set(); lastRound = S.round; }
-      const newPhase = key !== lastPhase;
-      if (newPhase) { lastPhase = key; manual = false; open = false; idx = 0; }
-      const coachNow = stageFor(level, S.round, S.rules) === 'coach';
-      const loud = (x) => x.mood === 'warn' && !(S.phase === 'trading' && x.id.startsWith('short-'));
-      const fresh = tips.filter((x) => !seen.has(x.id));
-      // 새 기능 소개는 늘 한 번 연다. 코치 단계가 아니면 그 밖에 저절로 여는 것은 라운드당 한 번(나머지는 얼굴의 '!')
-      const intro = fresh.find((x) => x.id.startsWith('unlock-'));
-      const pick = intro || (coachNow ? (fresh.find(loud) || (newPhase ? fresh[0] : null)) : (autoRound !== S.round ? fresh.find(loud) : null));
-      if (!steps && !muted() && !open && pick) {
+      if (key !== lastPhase) { lastPhase = key; manual = false; open = false; idx = 0; }
+      const intro = tips.find((x) => isIntro(x) && !introDone().has(x.id));
+      if (!steps && !muted() && !open && intro) {
         if (cardOpen()) { clearTimeout(waitCard); waitCard = setTimeout(() => api.update(S), 700); } // 라운드 카드를 닫은 뒤에
-        else { open = true; idx = Math.max(0, tips.indexOf(pick)); autoRound = S.round; }
+        else { open = true; idx = Math.max(0, tips.indexOf(intro)); markIntro(intro.id); }
       }
       draw();
     },

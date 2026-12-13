@@ -43,6 +43,11 @@ async function game(b, level) {
   const tour = [];
   for (let i = 0; i < 7; i++) { tour.push(await g.bubble()); await g.fr.locator('[data-adv=tour-next]').click(); await g.p.waitForTimeout(200); }
   check('normal: tour has 7 steps', tour.filter(Boolean).length === 7);
+  // 안내 뒤에는 새 기능 소개만 저절로 열린다(사용자 2026-12-13). 소개를 닫고 선장을 눌러 조언을 본다
+  const auto1 = await g.bubble();
+  check('normal R1: after tour only a new-feature intro opens', !auto1 || /새 기능/.test(auto1), auto1.slice(0, 80));
+  if (auto1) await g.fr.locator('[data-adv=close]').click();
+  await g.fr.locator('.advisor-face').click({ force: true }); await g.p.waitForTimeout(200);
   let tips = await g.allTips();
   check('normal R1: coach example for selling', tips.some((t) => /절반쯤 팔아|제안이 와요/.test(t)), tips.join(' | ').slice(0, 160));
   await g.fr.locator('[data-adv=close]').click();
@@ -71,6 +76,8 @@ async function game(b, level) {
   await g.close();
   // ---- many
   g = await game(b, 'many'); await g.fr.locator('[data-adv=tour-skip]').click(); await g.toRound(4); await g.p.waitForTimeout(800);
+  if (await g.fr.locator('[data-adv=close]').count()) await g.fr.locator('[data-adv=close]').click();
+  await g.fr.locator('.advisor-face').click({ force: true }); await g.p.waitForTimeout(200);
   tips = await g.allTips();
   check('many R4: still coach examples', tips.some((t) => /절반쯤 팔아|제안이 와요/.test(t)), tips.join(' | ').slice(0, 160));
   await g.close();
