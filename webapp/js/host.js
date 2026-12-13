@@ -248,7 +248,7 @@ export class RoomHost {
     const left = (t) => (t === null ? null : Math.max(0, paused ? t : t - now));
     const need = this.required();
     return {
-      code: this.code, mode: this.mode(), paused, stage: this.stage,
+      code: this.code, mode: this.mode(), paused, stage: this.stage, last_advance: this.lastAdvance ? this.lastAdvance.reason : null,
       ready: need.filter((n) => this.ready.has(n)), need,
       countdown_ms: left(this.countdownAt), deadline_ms: left(this.deadline),
       phase_seconds: this.cls.settings.timer[this.view ? this.view.phase : ''] || null,

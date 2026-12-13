@@ -74,6 +74,9 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   const links = await host.evaluate(() => Object.fromEntries([...document.querySelectorAll('a[href*="student.html"]')].map((a) => { const u = new URL(a.href); u.searchParams.set('pin', a.closest('tr').querySelector('.pin').textContent.trim()); return [u.searchParams.get('country'), u.href]; })));
   console.log('links', Object.keys(links));
   await shot(host, {path: `${OUT}/t1-room.png`, fullPage: true });
+  // 방 단계가 바뀔 때마다 기록(누가 넘겼는지): 학생 화면의 S.room 정보를 읽는다
+  const phaseLog = []; let lastKey = '';
+  const pollPhase = async () => { for (const p of Object.values(S)) { const k = await p.evaluate(() => { const t = document.querySelector('#hud-top')?.innerText || ''; const m = t.match(/(\d+)\/8라운드 · (\S+)/); return m ? m[1] + ':' + m[2] : ''; }).catch(() => ''); if (k) { if (k !== lastKey) { phaseLog.push(`${new Date().toISOString().slice(11, 19)} ${k}`); lastKey = k; } break; } } };
   // ── 학생 3명 접속
   const S = {};
   for (const [n, [w, h]] of Object.entries(STU)) {
@@ -109,7 +112,8 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   const top = async (p) => (await p.locator('#hud-top').innerText().catch(() => '')).replace(/\s+/g, ' ');
 
   // 1라운드는 선생님이 넘김(설정 '첫 라운드는 선생님이'): 모두 준비했는데 단계가 그대로면 교사가 '모두 넘기기'
-  const teacherNext = async (want) => { await host.waitForTimeout(1500); const p0 = Object.values(S)[0]; if ((await top(p0)).includes(want)) return; const bt = host.locator('button[data-act=advall]'); if (await bt.count()) { await bt.first().click().catch(() => {}); log.rounds.push({ teacherAdvanced: want }); } };
+  const teacherNext = async (want) => { phaseLog.push(`${new Date().toISOString().slice(11, 19)} teacher? want ${want}`); await host.waitForTimeout(1500); const p0 = Object.values(S)[0]; if ((await top(p0)).includes(want)) return; const bt = host.locator('button[data-act=advall]'); if (await bt.count()) { await bt.first().click().catch(() => {}); log.rounds.push({ teacherAdvanced: want }); phaseLog.push(`${new Date().toISOString().slice(11, 19)} TEACHER CLICK`); } };
+  const poller = setInterval(() => { pollPhase().catch(() => {}); }, 700);
   for (let round = 1; round <= ROUNDS; round++) {
     console.log('round', round);
     // ── 무역 단계
@@ -117,7 +121,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
       await closeFun(p); await closeAdv(p, n, `R${round} trade`);
       const t0 = await top(p); if (!t0.includes(`${round}/8라운드`) || !t0.includes('무역')) note(n, `R${round} trade: top bar '${t0.slice(0, 60)}'`);
       await openSwap(p);
-      await p.locator('#window [data-act=v2-tab][data-tab=board]').click({ timeout: 5000, force: true }).catch(() => note(n, `R${round} no board tab`));
+      await p.locator('#window [data-act=v2-tab][data-tab=board]').click({ timeout: 5000, force: true }).catch(async () => { note(n, `R${round} no board tab: window '${(await p.locator('#window').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 100)}'`); await shot(p, { path: `${OUT}/noboard-r${round}-${n}.png` }); });
       await p.waitForTimeout(300);
       if (round === 1 || round === 5) { await shot(p, {path: `${OUT}/r${round}a-board-${n}.png` }); await vis(p, n, `R${round} board`); }
       // 줄 것: 가장 많은 자원 1개(+필요하면)
@@ -209,6 +213,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   await host.waitForTimeout(1500);
   await shot(host, {path: `${OUT}/t4-result.png`, fullPage: true });
   log.teacher_result = (await host.locator('.host-results').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 600);
+  clearInterval(poller); log.phaseLog = phaseLog; console.log('phases', phaseLog.join(' | '));
   fs.writeFileSync(`${OUT}/class.json`, JSON.stringify(log, null, 1));
   console.log('issues', log.issues.length, 'errors', log.errors.length);
   await b.close();
