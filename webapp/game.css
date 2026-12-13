@@ -1148,7 +1148,7 @@
 .v2-rc-food, .v2-rc-trade { display: inline-flex; align-items: center; gap: 3px; font-size: .82rem; white-space: nowrap; }
 .v2-rc-food .resource-icon, .v2-rc-trade .ui-icon { width: 18px; height: 18px; }
 .v2-rc-food.bad { color: var(--hud-bad); }
-.v2-rc-go { text-align: center; margin: 12px 0 0; }
+.v2-rc-go { text-align: center; margin: 12px 0 0; position: sticky; bottom: -16px; padding: 10px 0 14px; background: linear-gradient(180deg, transparent, var(--hud-bg) 40%); z-index: 1; }   /* 휴대폰: 나라 9개가 길어도 시작 버튼은 늘 보이게(수업 검사 2026-12-13) */
 @media (max-width: 600px) {
   .v2-rc li { grid-template-columns: 1fr auto auto auto; }
   .v2-rc-what { grid-column: 1 / -1; grid-row: 2; }
