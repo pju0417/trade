@@ -28,7 +28,10 @@ async function vis(page, who, tag) {
         const b = e.getBoundingClientRect();
         if (b.right > W + 1 || b.bottom > H + 1 || b.left < -1 || b.top < -1) { const sc = e.closest('.win-body, .scroll, [style*=overflow], .v2-duo-col, .v2-nations, .v2-offers'); if (!sc) out.offscreen.push(name(e) + ` [${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.right)},${Math.round(b.bottom)}]`); }
         else if (e.closest('#window') && b.width > 8) {
-          const x = b.left + b.width / 2, y = b.top + b.height / 2, hit = document.elementFromPoint(x, y);
+          const x = b.left + b.width / 2, y = b.top + b.height / 2;
+          let clip = false; for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const o = getComputedStyle(a); if (/auto|scroll|hidden/.test(o.overflowY + o.overflowX)) { const r = a.getBoundingClientRect(); if (y < r.top || y > r.bottom || x < r.left || x > r.right) { clip = true; break; } } }
+          if (clip) continue;   // 스크롤 칸 밖(스크롤하면 보임)
+          const hit = document.elementFromPoint(x, y);
           if (hit && hit !== e && !e.contains(hit) && !hit.contains(e) && !hit.closest('.advisor-dim')) out.covered.push(name(e) + ' ← ' + name(hit));
         }
       }
@@ -46,6 +49,7 @@ async function vis(page, who, tag) {
   return r;
 }
 
+const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.issues.push('screenshot timeout ' + o.path.split('/').pop()));
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1366, height: 900 } });
@@ -63,13 +67,13 @@ async function vis(page, who, tag) {
   await host.selectOption('[data-k=rules]', 'v2'); await host.waitForTimeout(300);
   await host.fill('[data-k=rooms]', '1'); await host.selectOption('[data-k=mode]', 'ready');
   for (const box of await host.locator('input.stu').all()) { const v = await box.getAttribute('value'); if ((v in STU) !== await box.isChecked()) await box.click(); }
-  await host.screenshot({ path: `${OUT}/t0-setup.png`, fullPage: true });
+  await shot(host, {path: `${OUT}/t0-setup.png`, fullPage: true });
   await host.click('button[data-act=new]');
   await host.waitForSelector('.room-card', { timeout: 90000 }); await host.waitForTimeout(800);
   await host.click('button[data-act=sel] >> nth=0'); await host.waitForTimeout(3000);
   const links = await host.evaluate(() => Object.fromEntries([...document.querySelectorAll('a[href*="student.html"]')].map((a) => { const u = new URL(a.href); u.searchParams.set('pin', a.closest('tr').querySelector('.pin').textContent.trim()); return [u.searchParams.get('country'), u.href]; })));
   console.log('links', Object.keys(links));
-  await host.screenshot({ path: `${OUT}/t1-room.png`, fullPage: true });
+  await shot(host, {path: `${OUT}/t1-room.png`, fullPage: true });
   // ── 학생 3명 접속
   const S = {};
   for (const [n, [w, h]] of Object.entries(STU)) {
@@ -78,9 +82,8 @@ async function vis(page, who, tag) {
     S[n] = p;
   }
   for (const [n, p] of Object.entries(S)) {
-    await p.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 120000 }).catch(async (e) => { await p.screenshot({ path: `${OUT}/stuck-join-${n}.png` }); console.log('join stuck', n, p.url(), (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300), log.errors.slice(0, 5)); throw e; });
-    await p.screenshot({ path: `${OUT}/s0-intro-${n}.png` });
-    await vis(p, n, 'intro');
+    await p.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 120000 }).catch(async (e) => { await shot(p, {path: `${OUT}/stuck-join-${n}.png` }); console.log('join stuck', n, p.url(), (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300), log.errors.slice(0, 5)); throw e; });
+    await shot(p, {path: `${OUT}/s0-intro-${n}.png` });
     await p.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 120000 });
     await p.waitForTimeout(1500);
     const banner = await p.locator('#fun:not([hidden]) .v2-banner').count();
@@ -89,7 +92,7 @@ async function vis(page, who, tag) {
     // 첫 안내를 끝까지 읽는다(첫 학생만 단계마다 찍기)
     for (let i = 0; i < 8; i++) {
       const nx = p.locator('#advisor [data-adv=tour-next]'); if (!(await nx.count())) break;
-      if (n === 'Tropia' || n === 'Mechania') { await p.screenshot({ path: `${OUT}/s1-tour${i + 1}-${n}.png` }); await vis(p, n, `tour${i + 1}`); }
+      if (n === 'Tropia' || n === 'Mechania') { await shot(p, {path: `${OUT}/s1-tour${i + 1}-${n}.png` }); await vis(p, n, `tour${i + 1}`); }
       await nx.click({ force: true }); await p.waitForTimeout(500);
     }
     await p.locator('[data-adv=tour-skip]').click({ force: true, timeout: 2000 }).catch(() => {});
@@ -115,7 +118,7 @@ async function vis(page, who, tag) {
       await openSwap(p);
       await p.locator('#window [data-act=v2-tab][data-tab=board]').click({ timeout: 5000 }).catch(() => note(n, `R${round} no board tab`));
       await p.waitForTimeout(300);
-      if (round === 1 || round === 5) { await p.screenshot({ path: `${OUT}/r${round}a-board-${n}.png` }); await vis(p, n, `R${round} board`); }
+      if (round === 1 || round === 5) { await shot(p, {path: `${OUT}/r${round}a-board-${n}.png` }); await vis(p, n, `R${round} board`); }
       // 줄 것: 가장 많은 자원 1개(+필요하면)
       const give = await p.evaluate(() => { const a = [...document.querySelectorAll('#window [data-act=step][data-k^=bd-give-][data-d="1"]:not([disabled])')]; return a.map((x) => x.dataset.k); });
       if (give.length) for (let i = 0; i < 2; i++) await p.locator(`#window [data-act=step][data-k=${give[(round + i) % give.length]}][data-d="1"]`).click().catch(() => {});
@@ -124,7 +127,7 @@ async function vis(page, who, tag) {
       const post = p.locator('#window [data-act=v2-post]:not([disabled])');
       if (await post.count()) { await post.click(); await p.waitForTimeout(900); }
       else note(n, `R${round} post button disabled`);
-      if (round === 1) { await p.screenshot({ path: `${OUT}/r1b-answers-${n}.png` }); await vis(p, n, 'R1 answers'); }
+      if (round === 1) { await shot(p, {path: `${OUT}/r1b-answers-${n}.png` }); await vis(p, n, 'R1 answers'); }
     }
     // 받은 제안 하나 수락(학생 제안 먼저), 그 뒤 준비 완료
     const accepted = {};
@@ -137,7 +140,7 @@ async function vis(page, who, tag) {
       const k = await inc.count();
       let li = inc.filter({ hasNotText: '게시판 답' }).first(); if (!(await li.count())) li = inc.first();
       if (k) { const txt = (await li.innerText()).replace(/\s+/g, ' ').slice(0, 80); const acc = li.locator('[data-act=v2-respond][data-acc="1"]:not([disabled])'); if (await acc.count()) { await acc.click(); await p.waitForTimeout(700); accepted[n] = txt; } }
-      if (round === 1) { await p.screenshot({ path: `${OUT}/r1c-got-${n}.png` }); await vis(p, n, 'R1 got'); }
+      if (round === 1) { await shot(p, {path: `${OUT}/r1c-got-${n}.png` }); await vis(p, n, 'R1 got'); }
       // 다른 학생 글에 제안 만들기(1라운드·4라운드)
       if (round === 1 || round === 4) {
         await p.locator('#window [data-act=v2-tab][data-tab=board]').click().catch(() => {}); await p.waitForTimeout(300);
@@ -153,21 +156,21 @@ async function vis(page, who, tag) {
       await p.keyboard.press('Escape').catch(() => {});
       const close = p.locator('#window [data-act=close], #window .win-close'); if (await close.count()) await close.first().click().catch(() => {});
       await p.waitForTimeout(300);
-      await p.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 }).catch(async () => { note(n, `R${round} trade: ready dial not clickable`); await p.screenshot({ path: `${OUT}/stuck-r${round}-${n}.png` }); });
+      await p.locator('.turn-dial[data-on="1"]').click({ timeout: 15000 }).catch(async () => { note(n, `R${round} trade: ready dial not clickable`); await shot(p, {path: `${OUT}/stuck-r${round}-${n}.png` }); });
       await p.waitForTimeout(300);
     }
-    if (round === 1) { await host.waitForTimeout(800); await host.screenshot({ path: `${OUT}/t2-r1-trade.png`, fullPage: true }); }
+    if (round === 1) { await host.waitForTimeout(800); await shot(host, {path: `${OUT}/t2-r1-trade.png`, fullPage: true }); }
     await teacherNext('개발');
     // ── 개발 단계
     const built = {};
     for (const [n, p] of Object.entries(S)) {
       await p.locator('#hud-top', { hasText: '개발' }).waitFor({ timeout: 30000 }).catch(() => note(n, `R${round} develop phase did not start`));
       await p.waitForTimeout(600);
-      if (round === 1) { await p.screenshot({ path: `${OUT}/r1d-devbanner-${n}.png` }); }
+      if (round === 1) { await shot(p, {path: `${OUT}/r1d-devbanner-${n}.png` }); }
       await closeFun(p); await closeAdv(p, n, `R${round} develop`);
       if (!(await p.locator('#window .v2-card').count())) await menu(p, 'cards');
       await p.waitForTimeout(300);
-      if (round === 1 || round === 6) { await p.screenshot({ path: `${OUT}/r${round}e-dev-${n}.png` }); await vis(p, n, `R${round} develop`); }
+      if (round === 1 || round === 6) { await shot(p, {path: `${OUT}/r${round}e-dev-${n}.png` }); await vis(p, n, `R${round} develop`); }
       const can = p.locator('#window .v2-card.can');
       if (await can.count()) {
         await can.first().click(); await p.waitForTimeout(200);
@@ -175,35 +178,35 @@ async function vis(page, who, tag) {
         if (await buy.count()) {
           await buy.click(); built[n] = true;
           await p.waitForTimeout(1200);
-          if (round <= 2) await p.screenshot({ path: `${OUT}/r${round}f-buildfx-${n}.png` });
+          if (round <= 2) await shot(p, {path: `${OUT}/r${round}f-buildfx-${n}.png` });
           await p.locator('.v2-fx .v2-fx-card').waitFor({ state: 'detached', timeout: 60000 }).catch(() => {});
         }
       }
       const close = p.locator('#window [data-act=close], #window .win-close'); if (await close.count()) await close.first().click().catch(() => {});
-      await p.locator('.turn-dial[data-on="1"]').click({ timeout: 20000 }).catch(async () => { note(n, `R${round} develop: ready dial not clickable`); await p.screenshot({ path: `${OUT}/stuck-dev-r${round}-${n}.png` }); });
+      await p.locator('.turn-dial[data-on="1"]').click({ timeout: 20000 }).catch(async () => { note(n, `R${round} develop: ready dial not clickable`); await shot(p, {path: `${OUT}/stuck-dev-r${round}-${n}.png` }); });
       await p.waitForTimeout(300);
     }
     await teacherNext(round < 8 ? `${round + 1}/8라운드` : '결과');
     // 다음 라운드 결과 카드
     for (const [n, p] of Object.entries(S)) {
       await p.locator('#fun:not([hidden]) .v2-recap').waitFor({ timeout: 40000 }).catch(() => note(n, `R${round} no recap card`));
-      if (round === 1 || round === ROUNDS) { await p.screenshot({ path: `${OUT}/r${round}g-recap-${n}.png` }); await vis(p, n, `R${round} recap`); }
+      if (round === 1 || round === ROUNDS) { await shot(p, {path: `${OUT}/r${round}g-recap-${n}.png` }); await vis(p, n, `R${round} recap`); }
       await closeFun(p);
     }
     const rinfo = { round, accepted, built: Object.keys(built) };
     for (const [n, p] of Object.entries(S)) rinfo[n] = (await top(p)).slice(0, 90);
     log.rounds.push(rinfo); console.log(JSON.stringify(rinfo));
-    if (round === 4) await host.screenshot({ path: `${OUT}/t3-r4.png`, fullPage: true });
+    if (round === 4) await shot(host, {path: `${OUT}/t3-r4.png`, fullPage: true });
   }
   // ── 결과
   for (const [n, p] of Object.entries(S)) {
     await p.locator('#window .win-head h2', { hasText: '결과' }).waitFor({ timeout: 30000 }).catch(() => note(n, 'result window not shown'));
     await p.waitForTimeout(800);
     log[n + '_result'] = (await p.locator('#window .win-body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
-    await p.screenshot({ path: `${OUT}/z-result-${n}.png` }); await vis(p, n, 'result');
+    await shot(p, {path: `${OUT}/z-result-${n}.png` }); await vis(p, n, 'result');
   }
   await host.waitForTimeout(1500);
-  await host.screenshot({ path: `${OUT}/t4-result.png`, fullPage: true });
+  await shot(host, {path: `${OUT}/t4-result.png`, fullPage: true });
   log.teacher_result = (await host.locator('.host-results').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 600);
   fs.writeFileSync(`${OUT}/class.json`, JSON.stringify(log, null, 1));
   console.log('issues', log.issues.length, 'errors', log.errors.length);

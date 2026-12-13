@@ -146,9 +146,10 @@ function dashboard() {
     <section class="panel">${h2('invest', '진행 설정')}<div class="fields">
      <label>진행 방식 <select data-k="d_mode">${Object.entries(MODE).map(([k, t]) => `<option value="${k}" ${k === S.settings.mode ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
      <label>첫 라운드 <select data-k="d_first"><option value="yes" ${S.settings.firstRoundTeacher ? 'selected' : ''}>1라운드는 선생님이 넘김</option><option value="no" ${S.settings.firstRoundTeacher ? '' : 'selected'}>1라운드도 같은 방식</option></select></label>
-     <label>판매 (초) <input data-k="d_tl" type="number" value="${S.settings.timer.listing}"></label>
+     ${S.rooms.some((r) => r.view.rules === 'v2') ? `<label>무역 (초) <input data-k="d_tx" type="number" value="${S.settings.timer.exchange}"></label>
+     <label>개발 (초) <input data-k="d_tb" type="number" value="${S.settings.timer.buy}"></label>` : `<label>판매 (초) <input data-k="d_tl" type="number" value="${S.settings.timer.listing}"></label>
      <label>거래 (초) <input data-k="d_tt" type="number" value="${S.settings.timer.trading}"></label>
-     <label>투자 (초) <input data-k="d_ti" type="number" value="${S.settings.timer.invest}"></label>
+     <label>투자 (초) <input data-k="d_ti" type="number" value="${S.settings.timer.invest}"></label>`}
      <label>선장 도움 <select data-k="d_adv">${Object.entries(ADVISOR).map(([k, t]) => `<option value="${k}" ${k === S.settings.advisor ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
      <button data-act="settings">적용</button></div><p><small>설정을 바꾸면 지금 단계의 시간을 처음부터 다시 셉니다.</small></p></section>
     ${drafts.showPins ? pinsHtml() : ''}
@@ -273,7 +274,7 @@ async function act(el) {
   else if (a === 'resume-all') { await cls.resume(); lastMsg = '다시 시작했어요.'; }
   else if (a === 'settings') {
     await cls.setSettings({ mode: drafts.d_mode || S.settings.mode, firstRoundTeacher: (drafts.d_first || (S.settings.firstRoundTeacher ? 'yes' : 'no')) !== 'no',
-      timer: { listing: num(drafts.d_tl ?? S.settings.timer.listing), trading: num(drafts.d_tt ?? S.settings.timer.trading), invest: num(drafts.d_ti ?? S.settings.timer.invest) }, advisor: drafts.d_adv || S.settings.advisor });
+      timer: { listing: num(drafts.d_tl ?? S.settings.timer.listing), trading: num(drafts.d_tt ?? S.settings.timer.trading), invest: num(drafts.d_ti ?? S.settings.timer.invest), exchange: num(drafts.d_tx ?? S.settings.timer.exchange), buy: num(drafts.d_tb ?? S.settings.timer.buy) }, advisor: drafts.d_adv || S.settings.advisor });
     lastMsg = '진행 방식을 바꿨어요.';
   } else if (a === 'sel') { selected = selected === el.dataset.code ? null : el.dataset.code; }
   else if (a === 'print-pins') { window.print(); return; }
