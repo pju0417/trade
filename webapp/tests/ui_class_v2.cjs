@@ -165,7 +165,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
     // ── 개발 단계
     const built = {};
     for (const [n, p] of Object.entries(S)) {
-      await p.locator('#hud-top', { hasText: '개발' }).waitFor({ timeout: 30000 }).catch(() => note(n, `R${round} develop phase did not start`));
+      await p.locator('#hud-top', { hasText: '개발' }).waitFor({ timeout: 30000 }).catch(async () => { note(n, `R${round} develop phase did not start: '${(await top(p)).slice(40, 110)}' host: ${(await host.locator('.room-card').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120)}`); await shot(p, { path: `${OUT}/nodev-r${round}-${n}.png` }); });
       await p.waitForTimeout(600);
       if (round === 1) { await shot(p, {path: `${OUT}/r1d-devbanner-${n}.png` }); }
       await closeFun(p); await closeAdv(p, n, `R${round} develop`);
