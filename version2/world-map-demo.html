@@ -952,7 +952,10 @@ function createWorldMap(container, THREE, opts) {
       var a = r() * Math.PI * 2, d = 2.6 + r() * 5.5, x = pt.x + Math.cos(a) * d - pt.sx * 1.5, z = pt.z + Math.sin(a) * d - pt.sz * 1.5;
       if (nationAt(x, z) !== n.i || landAt(x, z) < 0.06 || riverAt(x, z, 0.3) || heightAt(x, z) > 0.75 || !farFromSettle(x, z, 0.5)) continue;
       if (t < 2600 && !farFromFarms(x, z)) continue; // 처음에는 밭 둘레도 피한다(자리가 모자라면 풀어 준다)
-      var ok = true; for (var s = 0; s < spots.length; s++) if (Math.hypot(spots[s][0] - x, spots[s][1] - z) < 0.55) { ok = false; break; }
+      var hmin = 1e9, hmax = -1e9; for (var a8 = 0; a8 < 8; a8++) { var h8 = heightAt(x + Math.cos(a8 * Math.PI / 4) * 0.45, z + Math.sin(a8 * Math.PI / 4) * 0.45); if (h8 < hmin) hmin = h8; if (h8 > hmax) hmax = h8; }
+      if (hmin < 0.03 || hmax - hmin > 0.16) continue; // 낭떠러지·가파른 비탈은 고르지 않는다
+      var nearAp = false; for (var ai = 0; ai < AIRPORTS.length; ai++) if (Math.hypot(AIRPORTS[ai].x - x, AIRPORTS[ai].z - z) < RWL + 0.5) nearAp = true; if (nearAp) continue; // 공항 활주로 위는 피한다
+      var ok = true; for (var s = 0; s < spots.length; s++) if (Math.hypot(spots[s][0] - x, spots[s][1] - z) < 0.8) { ok = false; break; }
       if (!ok) continue; spots.push([x, z, r() * Math.PI * 2]);
       FOR[cellIdx(x, z)] = 0;
     }
@@ -968,6 +971,29 @@ function createWorldMap(container, THREE, opts) {
       }
     });
   });
+  // 건물 자리 고르기(사용자 2026-12-13 '땅을 평탄화하고 그 위에 짓자'): 자리마다 둘레 땅의 평균 높이로 평평하게 깎거나 돋우고(반지름 0.42, 가까운 자리끼리는 가장 가까운 자리 높이), 0.75까지 원래 땅과 부드럽게 잇는다.
+  // 지형 메시보다 뒤에 정해지므로 높이(HG)를 고친 뒤 메시 꼭짓점·법선을 다시 계산한다. 뒤에 놓는 집·나무·길은 새 높이를 쓴다
+  (function () {
+    var R0 = 0.42, R1 = 0.75, all = [], keep = HOUSES.map(function (h) { return [h.x, h.z, 0.3]; }).concat(AIRPORTS.map(function (ap) { return [ap.x, ap.z, RWL + 0.4]; }));
+    NATIONS.forEach(function (n) { n.spots.forEach(function (sp) {
+      var h = 0, c = 0; for (var a = 0; a < 8; a++) { h += heightAt(sp[0] + Math.cos(a * Math.PI / 4) * 0.18, sp[1] + Math.sin(a * Math.PI / 4) * 0.18); c++; }
+      all.push([sp[0], sp[1], Math.max(0.03, (h + heightAt(sp[0], sp[1]) * 2) / (c + 2))]);
+    }); });
+    var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, NH = new Float32Array(HG);
+    for (var j = 0; j < FH; j++) for (var i = 0; i < FW; i++) {
+      var k = j * FW + i; if (HG[k] <= 0.01) continue;
+      var x = -WX + (i + 0.5) * CELL, z = -WZ + (j + 0.5) * CELL, bd = R1, bh = 0;
+      for (var q = 0; q < all.length; q++) { var dx = all[q][0] - x, dz = all[q][1] - z; if (dx > R1 || dx < -R1 || dz > R1 || dz < -R1) continue; var d = Math.hypot(dx, dz); if (d < bd) { bd = d; bh = all[q][2]; } } // 가장 가까운 자리 높이로
+      if (bd >= R1) continue; var W = 1 - sstep(R0, R1, bd);
+      for (q = 0; q < keep.length && W > 0; q++) { var kd = Math.hypot(keep[q][0] - x, keep[q][1] - z); if (kd < keep[q][2] + 0.25) W *= sstep(keep[q][2], keep[q][2] + 0.25, kd); } // 이미 놓인 집·공항 둘레는 그대로
+      if (W <= 0) continue; NH[k] = lerp(HG[k], bh, W);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    HG.set(NH);
+    var pos = terrGeo.attributes.position, pa = pos.array;
+    for (var v = 0; v < pos.count; v++) { var px = pa[v * 3], pz = pa[v * 3 + 2]; if (px < x0 - CELL || px > x1 + CELL || pz < z0 - CELL || pz > z1 + CELL) continue; pa[v * 3 + 1] = heightAt(px, pz); }
+    pos.needsUpdate = true; terrGeo.computeVertexNormals();
+  })();
   natTex.needsUpdate = true;
   var COUNT_MAIN = [0, 3, 6, 10, 15], COUNT_OTHER = [0, 1, 3, 5, 8];
   // 터널: 나라의 산업 중 하나라도 TUNNEL_LEVEL 레벨에 오르면 산을 넘던 길이 터널로 바뀐다
@@ -995,7 +1021,7 @@ function createWorldMap(container, THREE, opts) {
     });
     propSplitAt = { x: target.x, z: target.z, d: dist };
   }
-  // 건물 바닥 높이: 비탈에서 묻히지 않게 바닥(조금 넓게) 아홉 점 중 가장 높은 땅에 앉히고, 낮은 쪽은 돌 축대(PAD)로 받친다
+  // 건물 바닥 높이: 고른 땅 위, 바닥(조금 넓게) 아홉 점 중 가장 높은 곳에 앉힌다(비탈에 묻히지 않게)
   var PROP_BOX = {}; PROP_TYPES.forEach(function (t) { var g = PROP_GEO[t]; g.computeBoundingBox(); PROP_BOX[t] = g.boundingBox.clone(); });
   function propFoot(t, x, z, ry, s) {
     var bb = PROP_BOX[t], c = Math.cos(ry), sn = Math.sin(ry), hi = -1e9, lo = 1e9, k = s * 1.1;
@@ -1005,9 +1031,8 @@ function createWorldMap(container, THREE, opts) {
     return { hi: hi, lo: lo };
   }
   function propY(t, x, z, ry) { return propFoot(t, x, z, ry, 0.85).hi - 0.004; }
-  var padMesh = (function () { var g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); var m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0x9d9486 }), PCAP * PROP_TYPES.length); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = true; m.visible = false; scene.add(m); return m; })();
   function rebuildProps() {
-    var cnt = {}, pads = 0, pe = padMesh.instanceMatrix.array; PROP_TYPES.forEach(function (t) { cnt[t] = 0; });
+    var cnt = {}; PROP_TYPES.forEach(function (t) { cnt[t] = 0; });
     PLACE_PREV = PLACE; PLACE = {}; propGen++;
     NATIONS.forEach(function (n) {
       var place = PLACE[n.key] = [];
@@ -1021,18 +1046,11 @@ function createWorldMap(container, THREE, opts) {
           var c = Math.cos(sp[2]) * s, sn = Math.sin(sp[2]) * s, e = m.instanceMatrix.array, o = cnt[t] * 16;
           e[o] = c; e[o + 1] = 0; e[o + 2] = -sn; e[o + 3] = 0; e[o + 4] = 0; e[o + 5] = s; e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = sn; e[o + 9] = 0; e[o + 10] = c; e[o + 11] = 0; e[o + 12] = sp[0]; e[o + 13] = y - 0.01; e[o + 14] = sp[1]; e[o + 15] = 1;
           place.push({ t: t, k: cnt[t], x: sp[0], y: y - 0.01, z: sp[1], r: sp[2] });
-          var ft = propFoot(t, sp[0], sp[1], sp[2], 0.85), bb = PROP_BOX[t], ph = y - ft.lo + 0.02;
-          if (ph > 0.025) { // 축대: 건물 바닥보다 조금 넓은 돌판, 가장 낮은 땅까지
-            var pw = (bb.max.x - bb.min.x) * s * 1.12, pd = (bb.max.z - bb.min.z) * s * 1.12, cx = (bb.min.x + bb.max.x) / 2 * s, cz = (bb.min.z + bb.max.z) / 2 * s, co = Math.cos(sp[2]), si2 = Math.sin(sp[2]), po = pads * 16;
-            pe[po] = co * pw; pe[po + 1] = 0; pe[po + 2] = -si2 * pw; pe[po + 3] = 0; pe[po + 4] = 0; pe[po + 5] = ph; pe[po + 6] = 0; pe[po + 7] = 0; pe[po + 8] = si2 * pd; pe[po + 9] = 0; pe[po + 10] = co * pd; pe[po + 11] = 0;
-            pe[po + 12] = sp[0] + cx * co + cz * si2; pe[po + 13] = y - 0.01 - ph; pe[po + 14] = sp[1] - cx * si2 + cz * co; pe[po + 15] = 1; pads++;
-          }
           cnt[t]++;
         }
       });
     });
     PROP_TYPES.forEach(function (t) { propMesh[t].count = cnt[t]; propMesh[t].instanceMatrix.needsUpdate = true; PROP_ALL[t] = propMesh[t].instanceMatrix.array.slice(0, cnt[t] * 16); });
-    padMesh.count = pads; padMesh.instanceMatrix.needsUpdate = true;
     propSplitAt = null; splitProps();
     updateTunnels();
   }
@@ -2250,7 +2268,7 @@ function createWorldMap(container, THREE, opts) {
     updateTrees(z);
     if (growT < 1) growT = Math.min(1, growT + dt * 2.2); growU.value = sstep(0, 1, growT);
     var propVis = z < 0.63; // 항구·산업 건물도 마을 집과 같은 거리에서 함께 보인다(따로 튀어나오지 않게)
-    PROP_TYPES.forEach(function (t) { propMesh[t].visible = propVis; if (propLow[t]) propLow[t].visible = propVis; }); padMesh.visible = propVis;
+    PROP_TYPES.forEach(function (t) { propMesh[t].visible = propVis; if (propLow[t]) propLow[t].visible = propVis; });
     if (propVis && (!propSplitAt || Math.hypot(target.x - propSplitAt.x, target.z - propSplitAt.z) > 0.4 + dist * 0.15 || Math.abs(Math.log(dist / propSplitAt.d)) > 0.15)) splitProps();
     ports.forEach(function (p) {
       var dx = p.n.port.x - target.x, dz = p.n.port.z - target.z; p.g.visible = propVis && dx * dx + dz * dz < Math.pow(dist * 2.2 + 4, 2);
@@ -2324,14 +2342,14 @@ function createWorldMap(container, THREE, opts) {
         if (!ok) out.roadDangling.push([+x.toFixed(2), +z.toFixed(2)]);
       });
       // 산업 건물: 바닥 네 귀퉁이 중 가장 높은 땅이 건물 높이의 25%보다 위면 묻힌 것
-      out.propBuried = []; var pad = out.propPad = [];
+      out.propBuried = []; out.propFloat = [];
       NATIONS.forEach(function (n) { n.spots.forEach(function (sp) { PROP_TYPES.forEach(function (t) {
         var bb = PROP_BOX[t], s = 0.85, y = propY(t, sp[0], sp[1], sp[2]);
         var c = Math.cos(sp[2]), sn = Math.sin(sp[2]), hs = [];
         [[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.min.x, bb.max.z], [bb.max.x, bb.max.z]].forEach(function (q) { var lx = q[0] * s, lz = q[1] * s; hs.push(meshH(sp[0] + lx * c + lz * sn, sp[1] - lx * sn + lz * c)); });
         var hi = Math.max.apply(null, hs), lo = Math.min.apply(null, hs), H = (bb.max.y - bb.min.y) * s;
         if (hi - (y + bb.min.y * s) > H * 0.25) out.propBuried.push([n.key, t, +sp[0].toFixed(2), +sp[1].toFixed(2), +((hi - y) / H).toFixed(2)]);
-        if (y + bb.min.y * s - lo > 0.03) out.propPad.push([n.key, t, +sp[0].toFixed(2), +sp[1].toFixed(2), +(y - lo).toFixed(3)]); // 축대로 받침(문제 아님)
+        if (y + bb.min.y * s - lo > 0.03) out.propFloat.push([n.key, t, +sp[0].toFixed(2), +sp[1].toFixed(2), +(y - lo).toFixed(3)]);
       }); }); });
       return out;
     },
