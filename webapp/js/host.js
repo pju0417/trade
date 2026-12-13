@@ -111,7 +111,9 @@ export class RoomHost {
       return this._queue(async () => { await this._publishOne(country); return { ok: true, msg: '접속했어요.' }; });
     }
     if (action.type === 'ready') {
-      return this._queue(() => this._setReady(country, !!action.ready)).then(async (r) => {
+      // 'at' = 학생 화면이 보던 단계(라운드:단계). 그사이 단계가 바뀌었으면 새 단계에 준비로 세지 않는다(단계를 건너뛰지 않게)
+      return this._queue(async () => (action.at && this.view && action.at !== `${this.view.round}:${this.view.phase}`
+        ? { ok: false, msg: '단계가 바뀌었어요. 화면을 보고 다시 눌러 주세요.' } : this._setReady(country, !!action.ready))).then(async (r) => {
         remember(r); await this._schedulePublish();
         // 기다림 0초: 다음 시계(0.5초)를 기다리지 않고 바로 넘긴다
         if (this.countdownAt !== null && this.cls.settings.countdownSec === 0) this.tick(this.cls.now());

@@ -4,6 +4,7 @@
 //   T3 after a reload (restore), the remaining time and ready marks of the same phase come back
 //   T5 a teacher click made on a stale screen (the room already moved on by itself) is dropped
 //   T6 the teacher clicks during the ready countdown: the countdown must not advance a second time
+//   T7 a 'ready' click from a screen that still shows the previous phase is not counted for the new phase
 //   T4 defaults fit the lesson plan (round time at most 5 minutes)
 import assert from 'assert/strict';
 import { ClassHost, DEFAULT_SETTINGS } from '../js/host.js';
@@ -108,6 +109,16 @@ assert.equal(room2.stage, st0 + 1, 'countdown after a teacher click does not ski
 assert.equal(`${room2.view.round}:${room2.view.phase}`, p1);
 viewDelay = 0;
 console.log('T6 ok: teacher click during the ready countdown advances once');
+
+// T7: the student screen still shows the old phase when 'ready' is pressed; the room has moved on → not counted
+await cls2.setSettings({ mode: 'teacher' });
+const tok2 = room2.tokens.Tropia, oldKey = `${room2.view.round}:${room2.view.phase}`;
+await cls2.advance(room2.code);
+const stale = await room2.studentAction({ id: 'r7a', country: 'Tropia', token: tok2, action: { type: 'ready', ready: true, at: oldKey } });
+assert.equal(stale.ok, false); assert.deepEqual(room2.info().ready, [], 'stale ready not counted');
+const fresh = await room2.studentAction({ id: 'r7b', country: 'Tropia', token: tok2, action: { type: 'ready', ready: true, at: `${room2.view.round}:${room2.view.phase}` } });
+assert.equal(fresh.ok, true); assert.deepEqual(room2.info().ready, ['Tropia']);
+console.log('T7 ok: stale ready click is not counted for the next phase');
 
 // T4: default timer fits the plan (≤ 5 min per round)
 const t = DEFAULT_SETTINGS.timer;

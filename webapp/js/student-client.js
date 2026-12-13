@@ -72,7 +72,8 @@ export class StudentClient {
   bankSell(res) { return this.send({ type: 'bank_sell', res }); }                                 // 1금화
 
   // progress: "ready" for the next phase (shared by everyone playing this country)
-  ready(on = true) { return this.send({ type: 'ready', ready: !!on }); }
+  // at: 이 화면이 보던 단계('라운드:단계'). 서버가 이미 다음 단계면 거절한다
+  ready(on = true, at = null) { return this.send({ type: 'ready', ready: !!on, ...(at ? { at } : {}) }); }
 
   // investment phase
   invest(good) { return this.send({ type: 'invest', good }); }

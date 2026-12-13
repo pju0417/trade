@@ -1235,7 +1235,7 @@ async function act(el) {
     r = await me.counter(num(el.dataset.id), num(d('co-' + el.dataset.id)));
   } else if (a === 'respond') r = await me.respond(num(el.dataset.id), el.dataset.acc === '1');
   else if (a === 'withdraw') r = await me.withdraw(num(el.dataset.id));
-  else if (a === 'ready') { r = await me.ready(el.dataset.on === '1'); if (r?.ok) { draw(); r = null; } } // 준비 표시는 다이얼이 보여 준다(알림 없음)
+  else if (a === 'ready') { r = await me.ready(el.dataset.on === '1', S ? `${S.round}:${S.phase}` : null); if (r?.ok) { draw(); r = null; } } // 준비 표시는 다이얼이 보여 준다(알림 없음)
   else if (a === 'invest') r = await me.invest(el.dataset.good);
   else if (a === 'take') r = await me.contractTake(num(el.dataset.id));
   else if (a === 'deliver') { r = await me.contractDeliver(num(el.dataset.id), num(d('dq-' + el.dataset.id))); if (r.ok) delete drafts['dq-' + el.dataset.id]; }
