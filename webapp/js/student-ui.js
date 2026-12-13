@@ -154,6 +154,7 @@ async function ensureWorld() {
       panel: false, political: false, theme: 'game', card: false, me: S.country, flagBase: new URL('../assets/flags/', import.meta.url).href, natBar: !matchMedia('(max-width: 700px)').matches,
       onSelect: (key) => { if (key && key !== S?.country) openNation(key); },
     });
+    $('#world').__wm = world;   // 화면 검사용(카메라 위치 읽기)
     world.update(S);
     // Start like a strategy game: our country in the middle, neighbours and their cards around it.
     const home = world.nations?.find((n) => n.key === S.country);
@@ -243,7 +244,7 @@ function drawMenu() {
     ['goals', 'goals', '목표', false, shortages().length],
     ['log', 'log', '기록', false, 0],
   ];
-  if (S.phase === 'finished') items.unshift(['result', 'result', '결과', true, 0]);
+  if (S.phase === 'finished' && !V2()) items.unshift(['result', 'result', '결과', true, 0]); // v2는 menuItems가 넣음
   const snd = fun ? fun.soundOn() : true;
   render($('#hud-menu'), items.map(([k, ico, t, hot, badge]) => `<button data-act="win" data-win="${k}" aria-pressed="${win === k}" class="${hot ? 'hot' : ''} ${fresh(k) ? 'fresh' : ''}">
     <span class="ico">${uiIcon(ico)}</span>${t}${badge ? `<span class="badge">${badge}</span>` : fresh(k) ? '<span class="badge new">새</span>' : ''}</button>`).join('')

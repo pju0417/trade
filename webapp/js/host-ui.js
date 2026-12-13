@@ -120,12 +120,12 @@ function dashboard() {
     const readyPct = info.need.length ? Math.round(info.ready.length / info.need.length * 100) : 0;
     return `<article class="room-card phase-${v.phase}">
       <header><span class="room-no">${i + 1}</span><h3>${i + 1}번 방</h3><span class="tag">${esc(r.code)}</span></header>
-      <div class="room-main"><span class="phase-emblem">${uiIcon({ exchange: 'trading', buy: 'invest' }[v.phase] || v.phase)}</span><div><p class="room-phase" data-last="${esc(info.last_advance || '')}" data-stage="${info.stage}">${v.round}R ${v.phase_label && v.phase !== 'invest' ? esc(v.phase_label) : PHASE[v.phase]}</p><p class="room-mode">${esc(MODE[info.mode])}</p></div></div>
+      <div class="room-main"><span class="phase-emblem">${uiIcon({ exchange: 'trading', buy: 'invest' }[v.phase] || v.phase)}</span><div><p class="room-phase" data-last="${esc(info.last_advance || '')}" data-stage="${info.stage}">${v.round}R ${v.phase_label && v.phase !== 'invest' ? esc(v.phase_label) : PHASE[v.phase]}</p><p class="room-mode">${v.phase === 'finished' ? '아래에서 결과를 보세요' : esc(MODE[info.mode])}</p></div></div>
       ${v.event ? `<p class="room-event" title="${esc(v.event.text)}">${goodIcon(v.event.good)} 사건: <b>${esc(v.event.title)}</b>${v.event.page ? ` <small>${esc(v.event.page)}</small>` : ''} ${v.event.country ? '· ' + esc(KO[v.event.country] || v.event.country) : ''}</p>` : ''}
       ${v.pollution ? `<p class="room-event">지구 오염 <b>${Math.round(v.pollution.level)}</b>/100 · ${['깨끗', '주의', '위기'][v.pollution.stage]}</p>` : ''}
       <ol class="round-pips" aria-label="${v.round}라운드 / ${v.rounds || 9}라운드">${pips}</ol>
       <dl class="metrics"><div><dt>남은 시간</dt><dd class="clock" data-room="${esc(r.code)}" data-time="deadline_ms"></dd></div>
-      <div><dt>준비한 나라</dt><dd>${info.ready.length}/${info.need.length}<span class="ready-bar"><i style="width:${readyPct}%"></i></span></dd></div>
+      <div><dt>준비한 나라</dt><dd>${v.phase === 'finished' ? '–' : `${info.ready.length}/${info.need.length}<span class="ready-bar"><i style="width:${readyPct}%"></i></span>`}</dd></div>
       <div><dt>접속</dt><dd>${r.online.length}대</dd></div><div><dt>기다리는 제안</dt><dd>${v.pending_offers}개</dd></div></dl>
       <p class="clock next-clock" data-room="${esc(r.code)}" data-time="countdown_ms"></p>
       <div class="actions">${v.phase === 'finished' ? '' : `<button data-act="adv" data-code="${esc(r.code)}" data-stage="${info.stage}">${uiIcon('check')} 이 방 다음 단계</button>`}

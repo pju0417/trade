@@ -187,6 +187,7 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
     const can = fr.locator('#window .v2-card.can');
     if (await can.count()) {
       await can.first().click(); await p.waitForTimeout(200);
+      const fxView = bought ? null : await frame().evaluate(() => { const g = document.querySelector('#world').__wm?.getState?.(); return g ? { x: g.x, z: g.z, d: g.dist } : null; });
       await fr.locator('#window [data-act=v2-buy]:not([disabled])').click();
       if (!bought) {   // 건설 연출(2026-12-09): 창이 닫히고 카드가 날아간 뒤 지도에서 건물이 솟고 이름표가 뜬다.
         // GPU 없는 검사 환경은 가까운 지도 그리기가 아주 느려(캡처 수십 초) 문서 상태를 바로 읽어 확인하고, 캡처는 참고용
@@ -194,9 +195,14 @@ const check = (ok, what) => { if (!ok) fail.push(what); };
         const fx = await frame().evaluate(() => ({ card: document.querySelectorAll('.v2-fx.go .v2-fx-card').length, label: (document.querySelector('.v2-fx .v2-fx-label')?.textContent || '').replace(/\s+/g, ' '),
           win: !document.querySelector('#window').hidden }));
         console.log('build fx:', JSON.stringify(fx));
+        // 연출이 끝나면 카메라가 원래 보던 곳으로 돌아온다(느린 기기에서 확대 단계가 늦어도, 2026-12-13)
+        const cam = () => frame().evaluate(() => { const g = document.querySelector('#world').__wm?.getState?.(); return g ? { x: g.x, z: g.z, d: g.dist } : null; });
+        const cam0 = fxView;
         check(fx.card === 1, 'build fx: card flies'); check(!fx.win, 'build fx: window closes'); check(/(지었어요|펼쳤어요)!/.test(fx.label), 'build fx: label');
         await p.screenshot({ path: `${OUT}/v2-3f-fx-${W}.png` });
         await fr.locator('.v2-fx .v2-fx-card').waitFor({ state: 'detached', timeout: 60000 }).catch(() => fail.push('build fx: cleared'));
+        if (cam0) { let c = null; for (let i = 0; i < 40; i++) { c = await cam(); if (c && Math.abs(c.d - cam0.d) < 0.5 && Math.hypot(c.x - cam0.x, c.z - cam0.z) < 0.5) break; await p.waitForTimeout(1000); }
+          console.log('camera before/after build:', JSON.stringify(cam0), JSON.stringify(c)); check(c && Math.abs(c.d - cam0.d) < 0.5 && Math.hypot(c.x - cam0.x, c.z - cam0.z) < 0.5, 'build fx: camera returns'); }
       } else await p.waitForTimeout(500);
       bought++;
     }

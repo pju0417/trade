@@ -2084,6 +2084,8 @@ function createWorldMap(container, THREE, opts) {
           { at: 0, x: (n.cx + spot.x) / 2, z: (n.cz + spot.z) / 2 + 0.6, d: wide, dur: 1.2 },
           { at: 1.5, x: spot.x, z: spot.z + 0.15, d: close, dur: 1.5 },
           { at: 3.05, x: spot.x, z: spot.z + 0.1, d: close * 0.82, dur: BUILD_T + 0.6 }] };
+        // 원래 보던 곳으로: 같은 차례 안에 넣어야 느린 기기에서도 확대 단계 뒤에 온다
+        if (opts.back) CAM.steps.push({ at: opts.back.at || 7.2, x: opts.back.x, z: opts.back.z, d: opts.back.d, dur: 1.4 });
       } else flyTo(spot.x, spot.z + 0.6, opts.dist || 7, opts.flyDur || 1.1);
     }
     return spot;

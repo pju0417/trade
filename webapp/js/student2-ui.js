@@ -609,8 +609,8 @@ export function createV2(ctx) {
     const view = w?.getState ? w.getState() : null;
     // 국토 전체 → 건설 자리로 확대(1.5초씩) → 기초·비계·크레인과 함께 한 층씩 올라감(2.6초) → 원래 보던 곳으로
     const pol = c.kind === 'policy', dur = calm() ? 3600 : pol ? 6400 : 7400;
-    if (w?.celebrate) w.celebrate(s.country, { kind: c.kind, good: c.prod, site: true, fly: !calm(), zoomIn: true, dist: pol ? 3.2 : 2.1, delay: calm() ? 0 : 3.05 });
-    if (view && !calm()) setTimeout(() => ctx.world?.()?.flyTo(view.x, view.z, view.dist, 1.4), dur - 200);
+    const back = view && !calm() ? { x: view.x, z: view.z, d: view.dist, at: (dur - 200) / 1000 } : null;
+    if (w?.celebrate) w.celebrate(s.country, { kind: c.kind, good: c.prod, site: true, fly: !calm(), zoomIn: true, dist: pol ? 3.2 : 2.1, delay: calm() ? 0 : 3.05, back });
     if (!fxLayer) { fxLayer = document.createElement('div'); fxLayer.className = 'v2-fx'; document.body.appendChild(fxLayer); }
     const verb = c.kind === 'policy' ? '펼쳤어요' : '지었어요';
     const r = from && from.width ? from : { left: innerWidth / 2 - 70, top: innerHeight / 2 - 98, width: 140, height: 196 };

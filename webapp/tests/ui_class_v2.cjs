@@ -133,7 +133,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
       await closeFun(p); await closeAdv(p, n, `R${round} trade`);
       const t0 = await top(p); if (!t0.includes(`${round}/8라운드`) || !t0.includes('무역')) note(n, `R${round} trade: top bar '${t0.slice(0, 60)}'`);
       await openSwap(p);
-      await p.locator('#window [data-act=v2-tab][data-tab=board]:visible').first().click({ timeout: 5000, force: true }).catch(async () => { note(n, `R${round} no board tab: window '${(await p.locator('#window').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 100)}'`); await shot(p, { path: `${OUT}/noboard-r${round}-${n}.png` }); });
+      await p.locator('#window [data-act=v2-tab][data-tab=board]:visible').first().click({ timeout: 20000, force: true }).catch(async () => { note(n, `R${round} no board tab: window '${(await p.locator('#window').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 100)}'`); await shot(p, { path: `${OUT}/noboard-r${round}-${n}.png` }); });
       await p.waitForTimeout(300);
       if (round === 1 || round === 5) { await shot(p, {path: `${OUT}/r${round}a-board-${n}.png` }); await vis(p, n, `R${round} board`); }
       // 줄 것: 가장 많은 자원 1개(+필요하면)
