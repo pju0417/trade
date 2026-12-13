@@ -67,7 +67,7 @@ async function vis(page, who, tag) {
   await host.click('button[data-act=new]');
   await host.waitForSelector('.room-card', { timeout: 90000 }); await host.waitForTimeout(800);
   await host.click('button[data-act=sel] >> nth=0'); await host.waitForTimeout(3000);
-  const links = await host.evaluate(() => Object.fromEntries([...document.querySelectorAll('a[href*="student.html"]')].map((a) => [new URL(a.href).searchParams.get('country'), a.href])));
+  const links = await host.evaluate(() => Object.fromEntries([...document.querySelectorAll('a[href*="student.html"]')].map((a) => { const u = new URL(a.href); u.searchParams.set('pin', a.closest('tr').querySelector('.pin').textContent.trim()); return [u.searchParams.get('country'), u.href]; })));
   console.log('links', Object.keys(links));
   await host.screenshot({ path: `${OUT}/t1-room.png`, fullPage: true });
   // ── 학생 3명 접속
@@ -78,7 +78,7 @@ async function vis(page, who, tag) {
     S[n] = p;
   }
   for (const [n, p] of Object.entries(S)) {
-    await p.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 120000 });
+    await p.locator('#game:not([hidden]) .turn-dial').waitFor({ timeout: 120000 }).catch(async (e) => { await p.screenshot({ path: `${OUT}/stuck-join-${n}.png` }); console.log('join stuck', n, p.url(), (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300), log.errors.slice(0, 5)); throw e; });
     await p.screenshot({ path: `${OUT}/s0-intro-${n}.png` });
     await vis(p, n, 'intro');
     await p.locator('#intro-screen .intro-start:not([disabled])').click({ timeout: 120000 });
