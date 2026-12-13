@@ -100,6 +100,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   }
   const closeFun = async (p) => { for (let i = 0; i < 6; i++) { const x = p.locator('#fun:not([hidden]) [data-v2s=next]:visible').last(); if (!(await x.count())) break; await x.click({ timeout: 12000 }).catch(() => {}); await p.waitForTimeout(400); } };
   const closeAdv = async (p, n, tag) => {
+    const sk = p.locator('#advisor [data-adv=tour-skip]:visible'); if (await sk.count()) { log.rounds.push({ who: n, tag, tourStillOpen: true }); await sk.click({ force: true }).catch(() => {}); await p.waitForTimeout(400); }
     const open = p.locator('#advisor .advisor-bubble:visible, #advisor [data-adv=close]:visible');
     if (await open.count()) { const txt = (await p.locator('#advisor').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120); log.rounds.push({ who: n, tag, advisorAutoOpen: txt }); await p.locator('#advisor [data-adv=close]').click({ force: true }).catch(() => {}); await p.waitForTimeout(300); }
   };
@@ -178,8 +179,8 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
         if (await buy.count()) {
           await buy.click(); built[n] = true;
           await p.waitForTimeout(1200);
-          if (round <= 2) await shot(p, {path: `${OUT}/r${round}f-buildfx-${n}.png` });
-          await p.locator('.v2-fx .v2-fx-card').waitFor({ state: 'detached', timeout: 60000 }).catch(() => {});
+          if (round === 1) await shot(p, {path: `${OUT}/r${round}f-buildfx-${n}.png` });
+          await p.locator('.v2-fx .v2-fx-card').waitFor({ state: 'detached', timeout: 20000 }).catch(() => {});
         }
       }
       const close = p.locator('#window [data-act=close], #window .win-close'); if (await close.count()) await close.first().click().catch(() => {});
@@ -195,7 +196,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
     }
     const rinfo = { round, accepted, built: Object.keys(built) };
     for (const [n, p] of Object.entries(S)) rinfo[n] = (await top(p)).slice(0, 90);
-    log.rounds.push(rinfo); console.log(JSON.stringify(rinfo));
+    log.rounds.push(rinfo); console.log(JSON.stringify(rinfo)); fs.writeFileSync(`${OUT}/class.json`, JSON.stringify(log, null, 1));
     if (round === 4) await shot(host, {path: `${OUT}/t3-r4.png`, fullPage: true });
   }
   // ── 결과

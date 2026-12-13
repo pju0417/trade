@@ -6,7 +6,7 @@
 //   const cls = new ClassHost({ engine, server, storage, onChange })
 //   await cls.create({ students: ['Tropia', 'Oilia', 'Mineria'], rooms: 3, settings })   // or cls.restore(meta)
 //   cls.rooms                      Map code -> RoomHost (room.tokens = {Tropia: '4821', ...})
-//   await cls.advance(code) / cls.advanceAll() / cls.pause() / cls.resume() / cls.setSettings({...})
+//   await cls.advance(code, stage?) / cls.advanceAll({code: stage}?) / cls.pause() / cls.resume() / cls.setSettings({...})
 //   cls.tick()                     call about twice a second (startTicker() does it in the browser)
 //
 // Progress modes (settings.mode):
@@ -243,7 +243,7 @@ export class RoomHost {
     const left = (t) => (t === null ? null : Math.max(0, paused ? t : t - now));
     const need = this.required();
     return {
-      code: this.code, mode: this.mode(), paused,
+      code: this.code, mode: this.mode(), paused, stage: this.stage,
       ready: need.filter((n) => this.ready.has(n)), need,
       countdown_ms: left(this.countdownAt), deadline_ms: left(this.deadline),
       phase_seconds: this.cls.settings.timer[this.view ? this.view.phase : ''] || null,
@@ -370,12 +370,13 @@ export class ClassHost {
     return r;
   }
 
-  advance(code) { return this.room(code).advance('teacher'); }
+  // stage: 선생님 화면에 보이던 단계 번호. 그사이 저절로 넘어갔으면 이 누름은 버린다(한 단계를 건너뛰지 않게)
+  advance(code, stage) { const r = this.room(code); return r.advance('teacher', stage ?? r.stage); }
 
-  async advanceAll() {
+  async advanceAll(stages = {}) {
     const out = {};
     for (const [code, r] of this.rooms) {
-      if (r.view && r.view.phase !== 'finished') out[code] = await r.advance('teacher');
+      if (r.view && r.view.phase !== 'finished') out[code] = await r.advance('teacher', stages[code] ?? r.stage);
     }
     return out;
   }

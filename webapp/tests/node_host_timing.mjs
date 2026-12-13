@@ -2,6 +2,7 @@
 //   T1 timer running out and a teacher click at the same moment advance only once (trading is not skipped)
 //   T2 while paused, students cannot act (ready marks still work)
 //   T3 after a reload (restore), the remaining time and ready marks of the same phase come back
+//   T5 a teacher click made on a stale screen (the room already moved on by itself) is dropped
 //   T4 defaults fit the lesson plan (round time at most 5 minutes)
 import assert from 'assert/strict';
 import { ClassHost, DEFAULT_SETTINGS } from '../js/host.js';
@@ -80,6 +81,15 @@ assert.deepEqual(info.ready, ['Tropia'], 'ready marks restored');
 await cls2.resume(); T += 21_000; await cls2.tick();
 assert.equal(`${room2.view.round}:${room2.view.phase}`, '2:trading');
 console.log('T3 ok: remaining time and ready marks survive a reload');
+
+// T5: the teacher screen showed stage s; the room advanced by itself before the click arrived → the click is dropped
+const seen = room2.info().stage; const before = `${room2.view.round}:${room2.view.phase}`;
+await cls2.advance(room2.code);                      // e.g. the ready countdown advanced the room
+const late = await cls2.advance(room2.code, seen);    // the teacher's click from the old screen
+assert.equal(late.ok, false); assert.notEqual(`${room2.view.round}:${room2.view.phase}`, before);
+const all = await cls2.advanceAll({ [room2.code]: seen }); assert.equal(all[room2.code].ok, false, 'advanceAll with a stale stage is dropped too');
+const now2 = `${room2.view.round}:${room2.view.phase}`; await cls2.advanceAll({ [room2.code]: room2.info().stage }); assert.notEqual(`${room2.view.round}:${room2.view.phase}`, now2);
+console.log('T5 ok: stale teacher click does not skip a phase');
 
 // T4: default timer fits the plan (≤ 5 min per round)
 const t = DEFAULT_SETTINGS.timer;

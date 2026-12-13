@@ -128,7 +128,7 @@ function dashboard() {
       <div><dt>준비한 나라</dt><dd>${info.ready.length}/${info.need.length}<span class="ready-bar"><i style="width:${readyPct}%"></i></span></dd></div>
       <div><dt>접속</dt><dd>${r.online.length}대</dd></div><div><dt>기다리는 제안</dt><dd>${v.pending_offers}개</dd></div></dl>
       <p class="clock next-clock" data-room="${esc(r.code)}" data-time="countdown_ms"></p>
-      <div class="actions">${v.phase === 'finished' ? '' : `<button data-act="adv" data-code="${esc(r.code)}">${uiIcon('check')} 이 방 다음 단계</button>`}
+      <div class="actions">${v.phase === 'finished' ? '' : `<button data-act="adv" data-code="${esc(r.code)}" data-stage="${info.stage}">${uiIcon('check')} 이 방 다음 단계</button>`}
       <button data-act="sel" data-code="${esc(r.code)}" aria-expanded="${selected === r.code}">자세히</button></div>
     </article>`;
   }).join('');
@@ -136,7 +136,7 @@ function dashboard() {
   render($('#app'), `
     <header class="cover host-cover"><div class="cover-title"><span class="host-emblem">${uiIcon('control')}</span><div><p class="eyebrow">${esc(srv.name)} · 접속 ${S.server_online}/${srv.capacity}명</p>
       <h1><span class="plaque">수업 ${esc(S.cls)}</span> ${S.paused ? '<span class="tag attention">일시정지</span>' : ''}</h1></div></div>
-      <div class="actions primary-actions"><button data-act="advall">${uiIcon('check')} 모든 방 다음 단계</button>
+      <div class="actions primary-actions"><button data-act="advall" data-stages='${esc(JSON.stringify(Object.fromEntries(S.rooms.map((r) => [r.code, r.info.stage]))))}'>${uiIcon('check')} 모든 방 다음 단계</button>
        <button data-act="${S.paused ? 'resume-all' : 'pause'}">${uiIcon(S.paused ? 'trading' : 'pause')} ${S.paused ? '다시 시작' : '모든 방 일시정지'}</button></div>
       <div class="actions secondary-actions"><button data-act="pins" aria-expanded="${Boolean(drafts.showPins)}">${uiIcon('mail')} 접속 정보 전체 보기</button>
        <button data-act="finish">${uiIcon('finished')} 수업 끝내기</button><button data-act="leave">${uiIcon('cross')} 처음 화면으로</button></div>
@@ -265,11 +265,12 @@ async function act(el) {
     return setup();
   }
   if (!cls) return;
-  if (a === 'adv') { const r = await cls.advance(el.dataset.code); lastMsg = r.msg; }
+  if (a === 'adv') { const r = await cls.advance(el.dataset.code, el.dataset.stage === undefined ? undefined : Number(el.dataset.stage)); lastMsg = r.msg; }
   else if (a === 'advall') {
     const pending = S.rooms.reduce((x, r) => x + r.view.pending_offers, 0);
     if (pending && !confirm(`기다리는 제안이 ${pending}개 있어요. 거래 단계가 끝나면 취소돼요. 넘어갈까요?`)) return;
-    await cls.advanceAll(); lastMsg = '모든 방을 다음 단계로 넘겼어요.';
+    let stages = {}; try { stages = JSON.parse(el.dataset.stages || '{}'); } catch (e) { stages = {}; }
+    await cls.advanceAll(stages); lastMsg = '모든 방을 다음 단계로 넘겼어요.';
   } else if (a === 'pause') { await cls.pause(); lastMsg = '모든 방을 멈췄어요. 시간도 멈춰요.'; }
   else if (a === 'resume-all') { await cls.resume(); lastMsg = '다시 시작했어요.'; }
   else if (a === 'settings') {
