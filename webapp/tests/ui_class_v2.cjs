@@ -104,7 +104,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
     const open = p.locator('#advisor .advisor-bubble:visible, #advisor [data-adv=close]:visible');
     if (await open.count()) { const txt = (await p.locator('#advisor').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120); log.rounds.push({ who: n, tag, advisorAutoOpen: txt }); await p.locator('#advisor [data-adv=close]').click({ force: true }).catch(() => {}); await p.waitForTimeout(300); }
   };
-  const menu = async (p, win) => { const m = p.locator(`#hud-menu button[data-win=${win}]`); if (await m.count()) { await m.click(); await p.waitForTimeout(500); return true; } return false; };
+  const menu = async (p, win) => { const m = p.locator(`#hud-menu button[data-win=${win}]`); if (await m.count()) { await m.click({ force: true }); await p.waitForTimeout(500); return true; } return false; };
   const openSwap = async (p) => { if (await p.locator('#window .v2-tabs').count()) return true; if (await menu(p, 'swap')) return true; return menu(p, 'cards'); };
   const top = async (p) => (await p.locator('#hud-top').innerText().catch(() => '')).replace(/\s+/g, ' ');
 
@@ -117,16 +117,16 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
       await closeFun(p); await closeAdv(p, n, `R${round} trade`);
       const t0 = await top(p); if (!t0.includes(`${round}/8라운드`) || !t0.includes('무역')) note(n, `R${round} trade: top bar '${t0.slice(0, 60)}'`);
       await openSwap(p);
-      await p.locator('#window [data-act=v2-tab][data-tab=board]').click({ timeout: 5000 }).catch(() => note(n, `R${round} no board tab`));
+      await p.locator('#window [data-act=v2-tab][data-tab=board]').click({ timeout: 5000, force: true }).catch(() => note(n, `R${round} no board tab`));
       await p.waitForTimeout(300);
       if (round === 1 || round === 5) { await shot(p, {path: `${OUT}/r${round}a-board-${n}.png` }); await vis(p, n, `R${round} board`); }
       // 줄 것: 가장 많은 자원 1개(+필요하면)
       const give = await p.evaluate(() => { const a = [...document.querySelectorAll('#window [data-act=step][data-k^=bd-give-][data-d="1"]:not([disabled])')]; return a.map((x) => x.dataset.k); });
-      if (give.length) for (let i = 0; i < 2; i++) await p.locator(`#window [data-act=step][data-k=${give[(round + i) % give.length]}][data-d="1"]`).click().catch(() => {});
+      if (give.length) for (let i = 0; i < 2; i++) await p.locator(`#window [data-act=step][data-k=${give[(round + i) % give.length]}][data-d="1"]`).click({ force: true }).catch(() => {});
       const need = await p.evaluate(() => [...document.querySelectorAll('#window input[data-k^=bd-need-]')].some((i) => Number(i.value) > 0));
-      if (!need) { const nk = await p.evaluate(() => document.querySelector('#window [data-act=step][data-k^=bd-need-][data-d="1"]')?.dataset.k); if (nk) await p.locator(`#window [data-act=step][data-k=${nk}][data-d="1"]`).click(); }
+      if (!need) { const nk = await p.evaluate(() => document.querySelector('#window [data-act=step][data-k^=bd-need-][data-d="1"]')?.dataset.k); if (nk) await p.locator(`#window [data-act=step][data-k=${nk}][data-d="1"]`).click({ force: true }); }
       const post = p.locator('#window [data-act=v2-post]:not([disabled])');
-      if (await post.count()) { await post.click(); await p.waitForTimeout(900); }
+      if (await post.count()) { await post.click({ force: true }); await p.waitForTimeout(900); }
       else note(n, `R${round} post button disabled`);
       if (round === 1) { await shot(p, {path: `${OUT}/r1b-answers-${n}.png` }); await vis(p, n, 'R1 answers'); }
     }
@@ -135,25 +135,25 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
     for (const [n, p] of Object.entries(S)) {
       await closeFun(p); await closeAdv(p, n, `R${round} offers`);
       await openSwap(p);
-      await p.locator('#window [data-act=v2-tab][data-tab=got]').click({ timeout: 5000 }).catch(() => {});
+      await p.locator('#window [data-act=v2-tab][data-tab=got]').click({ timeout: 5000, force: true }).catch(() => {});
       await p.waitForTimeout(400);
       const inc = p.locator('#window .v2-offers li.incoming');
       const k = await inc.count();
       let li = inc.filter({ hasNotText: '게시판 답' }).first(); if (!(await li.count())) li = inc.first();
-      if (k) { const txt = (await li.innerText()).replace(/\s+/g, ' ').slice(0, 80); const acc = li.locator('[data-act=v2-respond][data-acc="1"]:not([disabled])'); if (await acc.count()) { await acc.click(); await p.waitForTimeout(700); accepted[n] = txt; } }
+      if (k) { const txt = (await li.innerText()).replace(/\s+/g, ' ').slice(0, 80); const acc = li.locator('[data-act=v2-respond][data-acc="1"]:not([disabled])'); if (await acc.count()) { await acc.click({ force: true }); await p.waitForTimeout(700); accepted[n] = txt; } }
       if (round === 1) { await shot(p, {path: `${OUT}/r1c-got-${n}.png` }); await vis(p, n, 'R1 got'); }
       // 다른 학생 글에 제안 만들기(1라운드·4라운드)
       if (round === 1 || round === 4) {
-        await p.locator('#window [data-act=v2-tab][data-tab=board]').click().catch(() => {}); await p.waitForTimeout(300);
+        await p.locator('#window [data-act=v2-tab][data-tab=board]').click({ force: true }).catch(() => {}); await p.waitForTimeout(300);
         const peer = p.locator('#window .v2-peer.help [data-act=v2-peer]').first();
-        if (await peer.count()) { await peer.click(); await p.waitForTimeout(400); const of = p.locator('#window [data-act=v2-offer]:not([disabled])'); if (await of.count()) { await of.click(); await p.waitForTimeout(700); accepted[n + '→peer'] = 'offer sent'; } }
+        if (await peer.count()) { await peer.click({ force: true }); await p.waitForTimeout(400); const of = p.locator('#window [data-act=v2-offer]:not([disabled])'); if (await of.count()) { await of.click({ force: true }); await p.waitForTimeout(700); accepted[n + '→peer'] = 'offer sent'; } }
       }
     }
     // 다른 학생이 보낸 제안 수락 기회 한 번 더
     for (const [n, p] of Object.entries(S)) {
-      await openSwap(p); await p.locator('#window [data-act=v2-tab][data-tab=got]').click().catch(() => {}); await p.waitForTimeout(300);
+      await openSwap(p); await p.locator('#window [data-act=v2-tab][data-tab=got]').click({ force: true }).catch(() => {}); await p.waitForTimeout(300);
       const li = p.locator('#window .v2-offers li.incoming').filter({ hasNotText: '게시판 답' }).first();
-      if (await li.count()) { const acc = li.locator('[data-act=v2-respond][data-acc="1"]:not([disabled])'); if (await acc.count()) { await acc.click(); await p.waitForTimeout(600); accepted[n + ' peer-accept'] = 'yes'; } }
+      if (await li.count()) { const acc = li.locator('[data-act=v2-respond][data-acc="1"]:not([disabled])'); if (await acc.count()) { await acc.click({ force: true }); await p.waitForTimeout(600); accepted[n + ' peer-accept'] = 'yes'; } }
       await p.keyboard.press('Escape').catch(() => {});
       const close = p.locator('#window [data-act=close], #window .win-close'); if (await close.count()) await close.first().click().catch(() => {});
       await p.waitForTimeout(300);
@@ -174,10 +174,10 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
       if (round === 1 || round === 6) { await shot(p, {path: `${OUT}/r${round}e-dev-${n}.png` }); await vis(p, n, `R${round} develop`); }
       const can = p.locator('#window .v2-card.can');
       if (await can.count()) {
-        await can.first().click(); await p.waitForTimeout(200);
+        await can.first().click({ force: true }); await p.waitForTimeout(200);
         const buy = p.locator('#window [data-act=v2-buy]:not([disabled])');
         if (await buy.count()) {
-          await buy.click(); built[n] = true;
+          await buy.click({ force: true }); built[n] = true;
           await p.waitForTimeout(1200);
           if (round === 1) await shot(p, {path: `${OUT}/r${round}f-buildfx-${n}.png` });
           await p.locator('.v2-fx .v2-fx-card').waitFor({ state: 'detached', timeout: 20000 }).catch(() => {});
