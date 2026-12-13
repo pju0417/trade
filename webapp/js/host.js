@@ -141,7 +141,8 @@ export class RoomHost {
       // 시간이 끝나 자동으로 넘어간 순간 선생님도 눌렀다면 두 번째 요청은 버린다(거래 단계를 건너뛰지 않게)
       if (stage !== this.stage) return { ok: false, msg: '이미 다음 단계로 넘어갔어요.' };
       const r = await this.engine.apply(this.code, { type: 'advance' });
-      if (r.ok) { this.stage += 1; this.lastAdvance = { reason, at: this.cls.now() }; }
+      // 넘어가면 준비 카운트다운·시간을 바로 지운다(선생님이 누른 뒤 카운트다운이 끝나 한 번 더 넘어가지 않게)
+      if (r.ok) { this.stage += 1; this.lastAdvance = { reason, at: this.cls.now() }; this.countdownAt = null; this.deadline = null; }
       return r;
     }).then(async (r) => { await this._schedulePublish(); return r; });
   }
@@ -200,6 +201,7 @@ export class RoomHost {
       if (this.countdownAt === null) {
         const ms = this.cls.settings.countdownSec * 1000;
         this.countdownAt = this.cls.paused ? ms : this.cls.now() + ms;
+        this.countdownStage = this.stage;   // 카운트다운은 시작한 그 단계만 넘긴다
       }
     } else {
       this.countdownAt = null;
@@ -233,9 +235,10 @@ export class RoomHost {
     if (this.countdownAt !== null && now >= this.countdownAt) reason = 'ready';
     else if (this.deadline !== null && now >= this.deadline) reason = 'timer';
     if (!reason) return null;
+    const stage = reason === 'ready' && this.countdownStage !== undefined ? this.countdownStage : this.stage;
     this.countdownAt = null; this.deadline = null;
     this._ticking = true;
-    return this.advance(reason, this.stage).finally(() => { this._ticking = false; });
+    return this.advance(reason, stage).finally(() => { this._ticking = false; });
   }
 
   info(now = this.cls.now()) {

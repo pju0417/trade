@@ -3,12 +3,14 @@
 //   T2 while paused, students cannot act (ready marks still work)
 //   T3 after a reload (restore), the remaining time and ready marks of the same phase come back
 //   T5 a teacher click made on a stale screen (the room already moved on by itself) is dropped
+//   T6 the teacher clicks during the ready countdown: the countdown must not advance a second time
 //   T4 defaults fit the lesson plan (round time at most 5 minutes)
 import assert from 'assert/strict';
 import { ClassHost, DEFAULT_SETTINGS } from '../js/host.js';
 import { MemoryHub } from '../js/transport.js';
 
 const PH = ['listing', 'trading', 'invest'];
+let viewDelay = 0;   // T6: a slow engine (Pyodide) leaves time between an advance and the new phase being published
 function fakeEngine() {
   const S = new Map();
   const view = (s) => ({ round: s.r, phase: s.r > 9 ? 'finished' : PH[s.p], students: s.students });
@@ -20,7 +22,7 @@ function fakeEngine() {
       if (a.type === 'advance') { s.p += 1; if (s.p > 2) { s.p = 0; s.r += 1; } return { ok: true }; }
       return { ok: true, msg: 'done' };
     },
-    views: async (room, countries) => ({ teacher: view(S.get(room)), students: Object.fromEntries(countries.map((n) => [n, view(S.get(room))])) }),
+    views: async (room, countries) => (viewDelay && await new Promise((r) => setTimeout(r, viewDelay)), { teacher: view(S.get(room)), students: Object.fromEntries(countries.map((n) => [n, view(S.get(room))])) }),
     view: async (room) => view(S.get(room)),
     log: async (room) => S.get(room).log.slice(),
     drop: async (room) => { S.delete(room); return { ok: true }; },
@@ -90,6 +92,22 @@ assert.equal(late.ok, false); assert.notEqual(`${room2.view.round}:${room2.view.
 const all = await cls2.advanceAll({ [room2.code]: seen }); assert.equal(all[room2.code].ok, false, 'advanceAll with a stale stage is dropped too');
 const now2 = `${room2.view.round}:${room2.view.phase}`; await cls2.advanceAll({ [room2.code]: room2.info().stage }); assert.notEqual(`${room2.view.round}:${room2.view.phase}`, now2);
 console.log('T5 ok: stale teacher click does not skip a phase');
+
+// T6: everyone is ready (mode 'ready', countdown running), the teacher clicks first; the countdown ending later must not advance again
+await cls2.setSettings({ mode: 'ready', firstRoundTeacher: false });
+for (const n of room2.required()) await room2._setReady(n, true);
+assert.notEqual(room2.info().countdown_ms, null, 'countdown started');
+const p0 = `${room2.view.round}:${room2.view.phase}`;
+viewDelay = 50;
+const st0 = room2.stage, adv = cls2.advance(room2.code, st0);
+while (room2.stage === st0) await new Promise((r) => setImmediate(r));   // the teacher's advance is done, the new phase is not published yet
+T += 5_000; await cls2.tick(); await adv;
+const p1 = `${room2.view.round}:${room2.view.phase}`; assert.notEqual(p1, p0);
+T += 5_000; await cls2.tick();
+assert.equal(room2.stage, st0 + 1, 'countdown after a teacher click does not skip the next phase');
+assert.equal(`${room2.view.round}:${room2.view.phase}`, p1);
+viewDelay = 0;
+console.log('T6 ok: teacher click during the ready countdown advances once');
 
 // T4: default timer fits the plan (≤ 5 min per round)
 const t = DEFAULT_SETTINGS.timer;
