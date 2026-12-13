@@ -123,7 +123,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   const top = async (p) => (await p.locator('#hud-top').innerText().catch(() => '')).replace(/\s+/g, ' ');
 
   // 1라운드는 선생님이 넘김(설정 '첫 라운드는 선생님이'): 모두 준비했는데 단계가 그대로면 교사가 '모두 넘기기'
-  const teacherNext = async (want) => { await host.waitForTimeout(2500); if ((await hostKey()).includes(want)) return; const bt = host.locator('button[data-act=advall]'); if (await bt.count()) { await bt.first().click().catch(() => {}); log.rounds.push({ teacherAdvanced: want }); phaseLog.push(`${new Date().toISOString().slice(11, 19)} TEACHER CLICK`); } };
+  const teacherNext = async (want) => { await host.waitForTimeout(2500); let k = ''; for (let i = 0; i < 10 && !k; i++) { k = await hostKey(); if (!k) await host.waitForTimeout(300); } if (!k || k.includes(want)) return; const bt = host.locator('button[data-act=advall]'); if (await bt.count()) { await bt.first().click().catch(() => {}); log.rounds.push({ teacherAdvanced: want }); phaseLog.push(`${new Date().toISOString().slice(11, 19)} TEACHER CLICK`); } };
   const poller = setInterval(() => { pollPhase().catch(() => {}); }, 700);
   for (let round = 1; round <= ROUNDS; round++) {
     console.log('round', round);
