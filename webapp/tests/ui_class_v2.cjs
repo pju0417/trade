@@ -104,6 +104,8 @@ async function vis(page, who, tag) {
   const openSwap = async (p) => { if (await p.locator('#window .v2-tabs').count()) return true; if (await menu(p, 'swap')) return true; return menu(p, 'cards'); };
   const top = async (p) => (await p.locator('#hud-top').innerText().catch(() => '')).replace(/\s+/g, ' ');
 
+  // 1라운드는 선생님이 넘김(설정 '첫 라운드는 선생님이'): 모두 준비했는데 단계가 그대로면 교사가 '모두 넘기기'
+  const teacherNext = async (want) => { await host.waitForTimeout(1500); const p0 = Object.values(S)[0]; if ((await top(p0)).includes(want)) return; const bt = host.locator('button[data-act=advall]'); if (await bt.count()) { await bt.first().click().catch(() => {}); log.rounds.push({ teacherAdvanced: want }); } };
   for (let round = 1; round <= ROUNDS; round++) {
     console.log('round', round);
     // ── 무역 단계
@@ -155,6 +157,7 @@ async function vis(page, who, tag) {
       await p.waitForTimeout(300);
     }
     if (round === 1) { await host.waitForTimeout(800); await host.screenshot({ path: `${OUT}/t2-r1-trade.png`, fullPage: true }); }
+    await teacherNext('개발');
     // ── 개발 단계
     const built = {};
     for (const [n, p] of Object.entries(S)) {
@@ -180,6 +183,7 @@ async function vis(page, who, tag) {
       await p.locator('.turn-dial[data-on="1"]').click({ timeout: 20000 }).catch(async () => { note(n, `R${round} develop: ready dial not clickable`); await p.screenshot({ path: `${OUT}/stuck-dev-r${round}-${n}.png` }); });
       await p.waitForTimeout(300);
     }
+    await teacherNext(round < 8 ? `${round + 1}/8라운드` : '결과');
     // 다음 라운드 결과 카드
     for (const [n, p] of Object.entries(S)) {
       await p.locator('#fun:not([hidden]) .v2-recap').waitFor({ timeout: 40000 }).catch(() => note(n, `R${round} no recap card`));
