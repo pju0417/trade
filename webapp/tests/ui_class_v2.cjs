@@ -77,7 +77,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
   // 방 단계는 교사 화면 방 카드에서 읽는다('3R 무역'). 단계가 바뀔 때마다 기록
   const hostKey = async () => (await host.locator('.room-card .room-phase').first().innerText().catch(() => '')).trim();
   const phaseLog = []; let lastKey = '';
-  const pollPhase = async () => { const k = await hostKey(); if (k && k !== lastKey) { phaseLog.push(`${new Date().toISOString().slice(11, 19)} ${k}`); lastKey = k; } };
+  const pollPhase = async () => { const k = await hostKey(); if (k && k !== lastKey) { const why = await host.locator('.room-card .room-phase').first().getAttribute('data-last').catch(() => ''); phaseLog.push(`${new Date().toISOString().slice(11, 19)} ${k} (by ${why})`); lastKey = k; log.phaseLog = phaseLog; } };
   // 이 PC(GPU 없음)에서 3D 지도 3개가 동시에 돌면 화면이 수십 초씩 밀린다 → 지금 조작하는 학생 탭만 깨우고 나머지는 얼려 둔다
   // (얼린 탭은 수업 중 화면을 안 보는 학생과 같다. 깨우면 밀린 메시지를 받아 지금 단계로 따라온다)
   const cdp = {};
@@ -124,7 +124,7 @@ const shot = (p, o) => p.screenshot({ ...o, timeout: 120000 }).catch((e) => log.
 
   // 1라운드는 선생님이 넘김(설정 '첫 라운드는 선생님이'): 모두 준비했는데 단계가 그대로면 교사가 '모두 넘기기'
   const teacherNext = async (want) => { await host.waitForTimeout(2500); let k = ''; for (let i = 0; i < 10 && !k; i++) { k = await hostKey(); if (!k) await host.waitForTimeout(300); } if (!k || k.includes(want)) return; const bt = host.locator('button[data-act=advall]'); if (await bt.count()) { await bt.first().click().catch(() => {}); log.rounds.push({ teacherAdvanced: want }); phaseLog.push(`${new Date().toISOString().slice(11, 19)} TEACHER CLICK`); } };
-  const poller = setInterval(() => { pollPhase().catch(() => {}); }, 700);
+  const poller = setInterval(() => { pollPhase().catch(() => {}); }, 400);
   for (let round = 1; round <= ROUNDS; round++) {
     console.log('round', round);
     // ── 무역 단계
