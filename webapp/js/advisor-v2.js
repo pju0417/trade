@@ -62,10 +62,23 @@ export function adviceFor2(S, stage = 'coach') {
       const miss = Object.entries(near.missing).filter(([, q]) => q);
       const who = holder(S, miss.map(([r]) => r));
       T('near-' + near.id, '', coach
-        ? `<b>${esc(near.name)}</b>까지 ${miss.map(([r, q]) => `${icon(r)} ${L(r)} <b>${q}개</b>`).join(', ')}만 더 있으면 돼요.${who ? ` <b>${esc(S.names[who])}</b>에 많아요.` : ''}`
+        ? `<b>${esc(near.name)}</b>까지 ${miss.map(([r, q]) => `${icon(r)} ${L(r)} <b>${q}개</b>`).join(', ')}만 더 있으면 돼요. <b>게시판</b>에 올리면 다른 나라가 제안해요.`
         : `<b>${esc(near.name)}</b>에 무엇이 모자랄까요? 누가 가지고 있을까요?`,
-      coach ? ['목표로 정하고 무역', 'seek:' + near.id] : ['시설·정책 보기', 'cards']);
+      coach ? ['목표로 정하고 게시판', 'board:' + near.id] : ['시설·정책 보기', 'cards']);
     }
+    // 게시판(2026-12-13): 답이 없었으면 고치는 법, 다른 학생 글에 줄 수 있으면 알려 줌, 신뢰도 하트
+    if (S.post) {
+      const ans = S.offers.filter((o) => o.post === S.post.id);
+      if (!ans.length) T('post-none', '', coach ? '게시판에 답이 없었어요. <b>줄 수 있는 것</b>을 늘리거나 <b>가치</b>를 올려 다시 올려 봐요.' : '게시판에 답이 없었어요. 무엇을 바꿔 볼까요?', ['게시판 열기', 'swap']);
+    }
+    const peer = (S.board || []).find((p) => Object.entries(p.need).some(([r]) => (S.stock[r] || 0) > 0));
+    if (peer) {
+      const r = Object.keys(peer.need).find((x) => (S.stock[x] || 0) > 0);
+      T('peer-' + peer.country, '', coach ? `<b>${esc(S.names[peer.country])}</b>${jo(S.names[peer.country], '이', '가')} 게시판에서 ${icon(r)} ${L(r)}${jo(L(r), '을', '를')} 찾아요. 우리가 줄 수 있어요.`
+        : `게시판에 다른 학생의 글이 있어요. 도와줄 수 있을까요?`, ['게시판 보기', 'swap']);
+    }
+    if (coach && S.round >= 2 && Object.values(S.trust || {}).some((k) => k > 0))
+      T('trust', '', '하트가 쌓인 나라는 우리에게 조금 손해여도 <b>받아 줘요</b>.', ['게시판 열기', 'swap']);
     if (coach && !tips.length) T('ok-ex', 'happy', '무역할 것이 없으면 <b>준비 완료</b>를 눌러요.');
   }
   if (S.phase === 'buy') {
@@ -87,7 +100,8 @@ export function tour2(S, NAME) {
     { show: '', target: '#hud-top .hud-stock', text: '위쪽은 <b>창고</b>야. 자원은 라운드마다 생기고, <b>12개</b>까지 둘 수 있어.' },
     { show: 'cards', target: '#window', text: '자원을 내고 <b>시설</b>을 짓거나 <b>정책</b>을 펼치면 점수가 올라. 지을 카드를 <b>목표</b>로 정해 둬!' },
     { show: 'cards', target: '#window .v2-steps', text: '라운드는 <b>① 무역 → ② 개발 → ③ 정산</b> 순서야. 지금 할 일은 여기 적혀 있어.' },
-    { show: 'swap', target: '#window', text: '모자란 자원은 다른 나라와 <b>무역</b>해.' },
+    { show: 'swap', target: '#window .v2-tray.need', text: '모자란 자원은 <b>게시판</b>에 올려. <b>필요한 것</b>과 <b>줄 수 있는 것</b>을 고르면 돼.' },
+    { show: 'swap', target: '#window [data-act=v2-post]', text: '올리면 다른 나라가 <b>제안</b>을 보내. <b>받은 제안</b>에서 골라 수락해!' },
     { show: '', target: '#hud-top .v2-food', text: '라운드 끝에 국민이 <b>식량</b>을 먹어. 모자라면 생활 점수가 떨어져.' },
     { show: '', target: '#hud-turn', text: '할 일을 마치면 <b>준비 완료</b>를 눌러.' },
     { show: '', target: '#advisor .advisor-face', text: '헷갈리면 나를 눌러!' },

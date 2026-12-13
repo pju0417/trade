@@ -7,7 +7,7 @@ F2 추종 평균 <= 생각하는 학생 평균 - 5                (조언이 생
 F3 추종 학생 생활 점수 평균 >= 20 (25점 만점)         (식량 경고가 제 역할을 한다)
 관찰: '보통'(1라운드만 코치, 2라운드부터는 질문·경고뿐이라 경고만 따름)과 '경고만' 추종, 나라별 차이, 거절된 제안 수
 
-추종 학생이 하는 일(조언 그대로):
+추종 학생이 하는 일(조언 그대로). E20(2026-12-13)부터 선장 버튼이 게시판을 열어 아래 무역은 게시판으로 한다(_board):
 - 무역: 식량이 모자라면 식량을, '가장 가까운 카드'(nearest)의 모자란 자원을 '많이 가진 나라'(holder) 한 곳에 달라고 한다.
   줄 것은 조언이 말하지 않으므로 학생이 고르는 꼴로 흉내: 카드·식량에 안 쓰는 자원 중 많은 것부터 같은 개수,
   거절되면 하나 더 얹어 한 번 더(그래도 거절이면 그만). 금화는 얹지 않는다.
@@ -83,24 +83,36 @@ class Follower(T.Brain):
             self.refused += 1
         return False
 
-    def propose(self, g, c, brains, order):
+    def _board(self, g, c, brains, order, need):
+        """선장 버튼이 여는 게시판(E20): 필요한 것 = need, 줄 수 있는 것 = 카드·식량에 안 쓰는 것 전부, 상한 기본, 금화 0. 온 답을 차례로 받는다."""
+        give = self.surplus(g, c)
+        for r in need:
+            give.pop(r, None)
+        give = +give
+        if not give:
+            return 0
         done = 0
+        ais = [n for n in order if n not in g.students]
+        for n, out, get, pay in T.board_answers(g, brains, c.name, need, give, 0, ais, T.BOARD_CAP):
+            try:
+                g.trade(n, c.name, out, get, -pay); done += 1
+            except T.RuleError:
+                continue
+        if not done:
+            self.refused += 1
+        return done
+
+    def propose(self, g, c, brains, order):
+        if getattr(self, 'posted', None) == g.r:      # 같은 라운드에 한 번만(학생이 조언 하나에 한 번 올림)
+            return 0
+        self.posted = g.r
+        need = Counter()
         short = self.keep(g, c)['_food_short']
         if short:
-            f = max(T.FOOD, key=lambda x: sum(g.n[p].count(x) for p in order if p != c.name))
-            p = max((p for p in order if p != c.name), key=lambda p: g.n[p].count(f))
-            k = min(short, g.n[p].count(f))
-            if k and self._ask(g, c, brains, p, Counter({f: k})):
-                done += 1
+            need[min(T.FOOD, key=lambda x: c.count(x))] += short
         if self.coach(g) and self.target and self.target in self.cards(g, c):
-            miss = g.missing(c, self.target)
-            if miss:
-                p = max((p for p in order if p != c.name), key=lambda p: sum(g.n[p].count(r) for r in miss))
-                want = Counter({r: min(q, g.n[p].count(r)) for r, q in miss.items()})
-                want = +want
-                if want and self._ask(g, c, brains, p, want):
-                    done += 1
-        return done
+            need.update(g.missing(c, self.target))
+        return self._board(g, c, brains, order, +need) if need else 0
 
     def buy(self, g, c):
         ok = [x for x in self.cards(g, c) if g.can_pay(c, x)]

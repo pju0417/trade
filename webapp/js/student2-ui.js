@@ -479,6 +479,10 @@ export function createV2(ctx) {
   // 선장 조언 버튼: 'swap' | 'swap:got' | 'seek:카드'
   function advise(a) {
     if (a.startsWith('seek:')) return seek(a.slice(5));
+    if (a.startsWith('board:')) {   // 선장 '목표로 정하고 게시판': 목표 카드를 정하고 게시판(필요한 것은 목표 카드를 따라감)
+      if (exchange() && cardById(a.slice(6))) { ctx.drafts['v2-cart'] = a.slice(6); delete ctx.drafts['bd-edit']; }
+      delete ctx.drafts['sw-tab']; delete ctx.drafts['sw-to']; reply = null; ctx.openWin('swap'); return true;
+    }
     if (a === 'swap:got') ctx.drafts['sw-tab'] = 'got'; else delete ctx.drafts['sw-tab'];   // 'swap'은 게시판부터
     if (a === 'swap:got') delete ctx.drafts['sw-to'];
     reply = null; ctx.openWin('swap'); return true;

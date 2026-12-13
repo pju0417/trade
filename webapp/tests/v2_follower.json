@@ -1,67 +1,67 @@
 {
  "coach_refused_per_game": [
-  25.8,
-  31.0
+  4.4,
+  3.9
  ],
  "coach": {
-  "Tropia": 63.8,
-  "Mechania": 84.0,
-  "Mineria": 57.7,
-  "Grainia": 70.7,
-  "Oilia": 65.5,
-  "Technia": 72.4
+  "Tropia": 60.8,
+  "Mechania": 83.1,
+  "Mineria": 52.1,
+  "Grainia": 65.5,
+  "Oilia": 66.6,
+  "Technia": 66.9
  },
  "coach_life": {
-  "Tropia": 22.8,
-  "Mechania": 20.9,
-  "Mineria": 20.5,
-  "Grainia": 24.1,
-  "Oilia": 19.0,
-  "Technia": 18.2
+  "Tropia": 22.9,
+  "Mechania": 21.3,
+  "Mineria": 20.0,
+  "Grainia": 24.6,
+  "Oilia": 16.7,
+  "Technia": 18.4
  },
- "coach_mean": 69.0,
+ "coach_mean": 65.8,
  "normal_refused_per_game": [
-  17.5,
-  21.9
+  4.1,
+  3.3
  ],
  "normal": {
-  "Tropia": 59.9,
-  "Mechania": 84.9,
-  "Mineria": 50.2,
-  "Grainia": 65.6,
-  "Oilia": 53.7,
-  "Technia": 62.2
+  "Tropia": 56.0,
+  "Mechania": 84.4,
+  "Mineria": 47.1,
+  "Grainia": 60.0,
+  "Oilia": 58.0,
+  "Technia": 60.2
  },
  "normal_life": {
-  "Tropia": 23.2,
+  "Tropia": 24.0,
   "Mechania": 20.7,
-  "Mineria": 20.3,
-  "Grainia": 24.2,
-  "Oilia": 17.2,
-  "Technia": 20.3
+  "Mineria": 19.7,
+  "Grainia": 24.5,
+  "Oilia": 15.1,
+  "Technia": 18.9
  },
- "normal_mean": 62.8,
+ "normal_mean": 61.0,
  "warn_refused_per_game": [
-  7.1,
-  10.5
+  2.1,
+  2.2
  ],
  "warn": {
-  "Tropia": 56.2,
-  "Mechania": 84.6,
-  "Mineria": 44.7,
-  "Grainia": 62.2,
-  "Oilia": 39.7,
-  "Technia": 62.0
+  "Tropia": 55.3,
+  "Mechania": 83.8,
+  "Mineria": 44.2,
+  "Grainia": 52.5,
+  "Oilia": 52.4,
+  "Technia": 58.7
  },
  "warn_life": {
-  "Tropia": 24.0,
-  "Mechania": 20.0,
-  "Mineria": 19.9,
-  "Grainia": 24.4,
-  "Oilia": 16.6,
-  "Technia": 20.4
+  "Tropia": 24.1,
+  "Mechania": 20.6,
+  "Mineria": 19.5,
+  "Grainia": 25.0,
+  "Oilia": 15.1,
+  "Technia": 20.3
  },
- "warn_mean": 58.2,
+ "warn_mean": 57.8,
  "smart_refused_per_game": [
   0,
   0
@@ -106,7 +106,7 @@
  "solo_mean": 33.6,
  "F1_pass": true,
  "F2_pass": true,
- "F3_life": 20.9,
+ "F3_life": 20.6,
  "F3_pass": true,
  "coach_many_rounds": 2
 }
