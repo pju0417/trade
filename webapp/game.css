@@ -19,6 +19,11 @@
 .game .btn.bad:hover { background: linear-gradient(180deg, #f08a6c, #c9533a); }
 .game-world { position: absolute; inset: 0; }
 .game-world.fallback { overflow: auto; padding: 72px 12px 12px 84px; background: #0f2936; }
+/* 2D 지도(WebGL이 없을 때 world-map.js): 위의 '.game button' 초기화가 나라 이름표 카드의 바탕·테두리를 지워
+   어두운 글씨가 바다·땅 위에 그대로 놓이던 것을 되돌린다(atlas.css의 이름표 카드와 같은 모양). */
+.game .map-country { min-height: 52px; background: linear-gradient(115deg, #f4e7bdf2, #d8c89bf2); border: 1px solid #9d8650; border-radius: 2px; color: #293f36; box-shadow: inset 0 0 0 2px #f8eed066, 0 3px 9px #102e3999; }
+.game .map-country:hover { background: linear-gradient(115deg, #fff3cd, #e6d4a7); border-color: #edcf7e; box-shadow: 0 0 0 2px #cbb27588, 0 3px 12px #0b263b88; }
+.game .map-country.our-country { background: linear-gradient(115deg, #385c43f7, #213e35f7); border: 2px solid #efcc7f; color: #fff0c0; box-shadow: inset 0 0 0 2px #b4a46b55, 0 0 0 4px #d7bf7833, 0 4px 12px #0b293399; }
 .ui-icon { width: 1.2em; height: 1.2em; flex: none; }
 
 /* shared panel look */
